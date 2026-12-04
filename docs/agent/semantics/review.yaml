@@ -1,0 +1,13 @@
+{
+  "version": "expert-review-v1",
+  "threshold": 0.60,
+  "uncertainty_floor": 0.70,
+  "base_scores": {
+    "units": 0.15,
+    "revision": 0.25,
+    "numeric": 0.40,
+    "dates": 0.45,
+    "terminology": 0.65,
+    "modality": 0.75
+  }
+}

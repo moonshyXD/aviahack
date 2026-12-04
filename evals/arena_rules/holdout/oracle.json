@@ -1,0 +1,141 @@
+{
+  "amendment": {
+    "states": {
+      "2028-08-31": [
+        {
+          "target": "perechen.txt#7.4",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "osnova.txt#1.7",
+            "vypusk.txt#4.1"
+          ]
+        },
+        {
+          "target": "perechen.txt#7.5",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "osnova.txt#1.7",
+            "vypusk.txt#4.2"
+          ]
+        },
+        {
+          "target": "perechen.txt#7.6",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "osnova.txt#1.7"
+          ]
+        },
+        {
+          "target": "perechen.txt#7.7",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "osnova.txt#1.7"
+          ]
+        }
+      ],
+      "2028-09-01": [
+        {
+          "target": "perechen.txt#7.4",
+          "verdict": "conflict",
+          "months": 10,
+          "basis": [
+            "osnova.txt#1.7"
+          ]
+        },
+        {
+          "target": "perechen.txt#7.5",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "osnova.txt#1.7",
+            "vypusk.txt#4.2"
+          ]
+        },
+        {
+          "target": "perechen.txt#7.6",
+          "verdict": "conflict",
+          "months": 13,
+          "basis": [
+            "osnova.txt#1.7",
+            "dopolnenie.txt#4.3"
+          ]
+        },
+        {
+          "target": "perechen.txt#7.7",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "osnova.txt#1.7"
+          ]
+        }
+      ]
+    },
+    "transitions": [
+      [
+        "2028-08-31",
+        "2028-09-01",
+        [
+          "perechen.txt#7.4",
+          "perechen.txt#7.6"
+        ]
+      ],
+      [
+        "2028-09-01",
+        "2028-09-01",
+        []
+      ]
+    ]
+  },
+  "models": {
+    "states": {
+      "2027-10-19": [
+        {
+          "target": "pravilo.txt#3.4",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "karta.txt#1.2",
+            "listok.txt#1.6"
+          ]
+        },
+        {
+          "target": "pravilo.txt#3.5",
+          "verdict": "conflict",
+          "months": 11,
+          "basis": [
+            "karta.txt#1.2"
+          ]
+        },
+        {
+          "target": "pravilo.txt#3.6",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "karta.txt#1.2"
+          ]
+        }
+      ]
+    },
+    "transitions": []
+  },
+  "authority": {
+    "states": {
+      "2029-01-16": [
+        {
+          "target": "list.txt#7.3",
+          "verdict": "needs_expert",
+          "months": null,
+          "basis": [
+            "staroe.txt#4.1",
+            "novoe.txt#4.2"
+          ]
+        }
+      ]
+    },
+    "transitions": []
+  }
+}

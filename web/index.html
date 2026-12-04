@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Сборщик правок — сверка документов</title>
+  <link rel="stylesheet" href="/styles.css"><script defer src="/app.js"></script>
+</head><body>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">≋</span> Сборщик правок</div>
+  <button id="bell" class="bell" aria-label="Уведомления" aria-expanded="false" aria-controls="inbox">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4"/></svg>
+    <span id="badge" hidden>0</span></button>
+  <section id="inbox" class="inbox" hidden aria-label="Уведомления"><h2>Уведомления</h2><div id="alerts"></div></section>
+</header>
+<main><div class="title"><div><h1>Сверка документов</h1><p id="subtitle">Комплекты и история проверок</p></div>
+  <button id="create" class="primary">Загрузить комплект</button></div>
+  <p id="feedback" role="status" hidden></p>
+  <section class="toolbar" aria-label="Выбор комплекта">
+    <label>Комплект<select id="sets" aria-label="Комплект"></select></label>
+    <button id="revise" disabled>Новая редакция</button>
+    <form id="search"><label>Поиск по тексту<input id="query" type="search" placeholder="Термин или фраза"></label><button>Найти</button></form>
+  </section>
+  <section id="matches" hidden aria-label="Результаты поиска"></section>
+  <div class="grid"><section class="panel"><div class="section-title"><h2>Результаты сверки</h2><span id="count"></span></div>
+    <div id="coverage" class="notice" hidden></div>
+    <label class="filter">Показывать<select id="filter"><option value="">Все результаты</option><option value="conflict">Расхождения</option><option value="expert">Нужно решение эксперта</option><option value="compatible">Совместимые</option></select></label>
+    <div id="cards"></div></section>
+    <article id="detail" class="panel" aria-live="polite"><h2>Карточка проверки</h2><p>Выберите пункт в результатах сверки.</p></article>
+  </div>
+</main>
+<dialog id="upload"><form id="upload-form">
+  <div class="section-title"><h2 id="form-title">Загрузить комплект</h2><button type="button" class="x" id="close" aria-label="Закрыть">×</button></div>
+  <label id="name-row">Название комплекта<input id="set-name" autocomplete="off"></label>
+  <label id="old-row" hidden>Изменение комплекта<select id="old-file"></select></label>
+  <label>Дата анализа<input id="as-of" type="date" required></label>
+  <label>Документы<input id="files" type="file" accept=".txt,.pdf,.docx" multiple required></label>
+  <div id="preview" hidden></div><p id="form-feedback" role="status"></p>
+  <button id="submit" class="primary">Запустить сверку</button>
+</form></dialog>
+</body></html>

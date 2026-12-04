@@ -228,7 +228,10 @@ class RevisionTests(unittest.TestCase):
         self.assertEqual(new.work.reused_extractions, 0)
         self.assertEqual(new.work.reused_findings, 0)
         self.before["analysis_date"] = "2026-03-01"
-        self.assertEqual(self.analyzer.analyze(LocalSnapshot(self.before), old).work.checked, 5)
+        selected = LocalSnapshot(self.before)
+        incremental = self.analyzer.analyze(selected, old)
+        self.assertEqual(incremental.work.checked, 0)
+        self.assertEqual(incremental.findings(), self.analyzer.analyze(selected).findings())
 
     def test_revisions_cli(self):
         result = cli("revisions", EXAMPLES / "before.json", EXAMPLES / "after.json")

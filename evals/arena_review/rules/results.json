@@ -1,0 +1,2173 @@
+{
+  "summary": {
+    "formal": 66,
+    "formal_fail": 0,
+    "formal_triggered": 44,
+    "cases": 35,
+    "case_fail": 3,
+    "triggers": 13,
+    "human_matrix": {
+      "TP": 13,
+      "FN": 4,
+      "FP": 0,
+      "TN": 18
+    },
+    "invariants": {
+      "verdict": 3,
+      "score_from_facts": 3,
+      "route_from_facts": 3
+    },
+    "order_comparisons": 70,
+    "order_fail": 0,
+    "report_membership": [
+      [
+        "I11/1",
+        "compatible",
+        0.0
+      ],
+      [
+        "I11/2",
+        "conflict",
+        0.4
+      ],
+      [
+        "I11/3",
+        "compatible",
+        0.0
+      ]
+    ],
+    "report_ok": true,
+    "knowledge_sha256": "0476cbd321755f8811e14c2479d185b295f6917aa0bcb0af00554d950a77a56b"
+  },
+  "formal": [
+    {
+      "category": "units",
+      "name": "match",
+      "ok": true,
+      "expected": 0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "units",
+      "name": "conflict",
+      "ok": true,
+      "expected": 0.15,
+      "actual": 0.15,
+      "required": false
+    },
+    {
+      "category": "units",
+      "name": "missing",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "units",
+      "name": "scope",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "units",
+      "name": "rank_match",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "units",
+      "name": "rank_conflict",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "units",
+      "name": "base=0.0",
+      "ok": true,
+      "expected": 0.0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "units",
+      "name": "base=0.5999999999999999",
+      "ok": true,
+      "expected": 0.5999999999999999,
+      "actual": 0.5999999999999999,
+      "required": false
+    },
+    {
+      "category": "units",
+      "name": "base=0.6",
+      "ok": true,
+      "expected": 0.6,
+      "actual": 0.6,
+      "required": true
+    },
+    {
+      "category": "units",
+      "name": "base=0.6000000000000001",
+      "ok": true,
+      "expected": 0.6000000000000001,
+      "actual": 0.6000000000000001,
+      "required": true
+    },
+    {
+      "category": "units",
+      "name": "base=1.0",
+      "ok": true,
+      "expected": 1.0,
+      "actual": 1.0,
+      "required": true
+    },
+    {
+      "category": "revision",
+      "name": "match",
+      "ok": true,
+      "expected": 0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "revision",
+      "name": "conflict",
+      "ok": true,
+      "expected": 0.25,
+      "actual": 0.25,
+      "required": false
+    },
+    {
+      "category": "revision",
+      "name": "missing",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "revision",
+      "name": "scope",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "revision",
+      "name": "rank_match",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "revision",
+      "name": "rank_conflict",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "revision",
+      "name": "base=0.0",
+      "ok": true,
+      "expected": 0.0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "revision",
+      "name": "base=0.5999999999999999",
+      "ok": true,
+      "expected": 0.5999999999999999,
+      "actual": 0.5999999999999999,
+      "required": false
+    },
+    {
+      "category": "revision",
+      "name": "base=0.6",
+      "ok": true,
+      "expected": 0.6,
+      "actual": 0.6,
+      "required": true
+    },
+    {
+      "category": "revision",
+      "name": "base=0.6000000000000001",
+      "ok": true,
+      "expected": 0.6000000000000001,
+      "actual": 0.6000000000000001,
+      "required": true
+    },
+    {
+      "category": "revision",
+      "name": "base=1.0",
+      "ok": true,
+      "expected": 1.0,
+      "actual": 1.0,
+      "required": true
+    },
+    {
+      "category": "numeric",
+      "name": "match",
+      "ok": true,
+      "expected": 0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "numeric",
+      "name": "conflict",
+      "ok": true,
+      "expected": 0.4,
+      "actual": 0.4,
+      "required": false
+    },
+    {
+      "category": "numeric",
+      "name": "missing",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "numeric",
+      "name": "scope",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "numeric",
+      "name": "rank_match",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "numeric",
+      "name": "rank_conflict",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "numeric",
+      "name": "base=0.0",
+      "ok": true,
+      "expected": 0.0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "numeric",
+      "name": "base=0.5999999999999999",
+      "ok": true,
+      "expected": 0.5999999999999999,
+      "actual": 0.5999999999999999,
+      "required": false
+    },
+    {
+      "category": "numeric",
+      "name": "base=0.6",
+      "ok": true,
+      "expected": 0.6,
+      "actual": 0.6,
+      "required": true
+    },
+    {
+      "category": "numeric",
+      "name": "base=0.6000000000000001",
+      "ok": true,
+      "expected": 0.6000000000000001,
+      "actual": 0.6000000000000001,
+      "required": true
+    },
+    {
+      "category": "numeric",
+      "name": "base=1.0",
+      "ok": true,
+      "expected": 1.0,
+      "actual": 1.0,
+      "required": true
+    },
+    {
+      "category": "dates",
+      "name": "match",
+      "ok": true,
+      "expected": 0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "dates",
+      "name": "conflict",
+      "ok": true,
+      "expected": 0.45,
+      "actual": 0.45,
+      "required": false
+    },
+    {
+      "category": "dates",
+      "name": "missing",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "dates",
+      "name": "scope",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "dates",
+      "name": "rank_match",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "dates",
+      "name": "rank_conflict",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "dates",
+      "name": "base=0.0",
+      "ok": true,
+      "expected": 0.0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "dates",
+      "name": "base=0.5999999999999999",
+      "ok": true,
+      "expected": 0.5999999999999999,
+      "actual": 0.5999999999999999,
+      "required": false
+    },
+    {
+      "category": "dates",
+      "name": "base=0.6",
+      "ok": true,
+      "expected": 0.6,
+      "actual": 0.6,
+      "required": true
+    },
+    {
+      "category": "dates",
+      "name": "base=0.6000000000000001",
+      "ok": true,
+      "expected": 0.6000000000000001,
+      "actual": 0.6000000000000001,
+      "required": true
+    },
+    {
+      "category": "dates",
+      "name": "base=1.0",
+      "ok": true,
+      "expected": 1.0,
+      "actual": 1.0,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "match",
+      "ok": true,
+      "expected": 0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "terminology",
+      "name": "conflict",
+      "ok": true,
+      "expected": 0.65,
+      "actual": 0.65,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "missing",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "scope",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "rank_match",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "rank_conflict",
+      "ok": true,
+      "expected": 0.7,
+      "actual": 0.7,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "base=0.0",
+      "ok": true,
+      "expected": 0.0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "terminology",
+      "name": "base=0.5999999999999999",
+      "ok": true,
+      "expected": 0.5999999999999999,
+      "actual": 0.5999999999999999,
+      "required": false
+    },
+    {
+      "category": "terminology",
+      "name": "base=0.6",
+      "ok": true,
+      "expected": 0.6,
+      "actual": 0.6,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "base=0.6000000000000001",
+      "ok": true,
+      "expected": 0.6000000000000001,
+      "actual": 0.6000000000000001,
+      "required": true
+    },
+    {
+      "category": "terminology",
+      "name": "base=1.0",
+      "ok": true,
+      "expected": 1.0,
+      "actual": 1.0,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "match",
+      "ok": true,
+      "expected": 0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "modality",
+      "name": "conflict",
+      "ok": true,
+      "expected": 0.75,
+      "actual": 0.75,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "missing",
+      "ok": true,
+      "expected": 0.75,
+      "actual": 0.75,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "scope",
+      "ok": true,
+      "expected": 0.75,
+      "actual": 0.75,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "rank_match",
+      "ok": true,
+      "expected": 0.75,
+      "actual": 0.75,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "rank_conflict",
+      "ok": true,
+      "expected": 0.75,
+      "actual": 0.75,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "base=0.0",
+      "ok": true,
+      "expected": 0.0,
+      "actual": 0.0,
+      "required": false
+    },
+    {
+      "category": "modality",
+      "name": "base=0.5999999999999999",
+      "ok": true,
+      "expected": 0.5999999999999999,
+      "actual": 0.5999999999999999,
+      "required": false
+    },
+    {
+      "category": "modality",
+      "name": "base=0.6",
+      "ok": true,
+      "expected": 0.6,
+      "actual": 0.6,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "base=0.6000000000000001",
+      "ok": true,
+      "expected": 0.6000000000000001,
+      "actual": 0.6000000000000001,
+      "required": true
+    },
+    {
+      "category": "modality",
+      "name": "base=1.0",
+      "ok": true,
+      "expected": 1.0,
+      "actual": 1.0,
+      "required": true
+    }
+  ],
+  "cases": [
+    {
+      "name": "length_equal",
+      "expected": [
+        "compatible",
+        "units",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "units",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 30 мм."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не более 3 см."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "length_over",
+      "expected": [
+        "conflict",
+        "units",
+        0.15
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "conflict",
+        "units",
+        0.15
+      ],
+      "required": false,
+      "reason": "conflict_units",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 31 мм."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не более 3 см."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "mass_equal",
+      "expected": [
+        "compatible",
+        "units",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "units",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 1 кг."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 1000 г."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "mass_incompatible_dimension",
+      "expected": [
+        "needs_expert",
+        "units",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "needs_expert",
+        "units",
+        0.7
+      ],
+      "required": true,
+      "reason": "insufficient_evidence",
+      "question": "В каких единицах задано обязательное значение?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 10 г."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 10 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "strict_boundary",
+      "expected": [
+        "conflict",
+        "numeric",
+        0.4
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "conflict",
+        "numeric",
+        0.4
+      ],
+      "required": false,
+      "reason": "conflict_numeric",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор менее 10 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "closed_boundary",
+      "expected": [
+        "compatible",
+        "numeric",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не более 10 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "interval_conflict",
+      "expected": [
+        "conflict",
+        "dates",
+        0.45
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "conflict",
+        "dates",
+        0.45
+      ],
+      "required": false,
+      "reason": "conflict_dates",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Интервал контроля 18 месяцев."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Интервал контроля 12 месяцев."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "term_equal",
+      "expected": [
+        "compatible",
+        "terminology",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "terminology",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "«Проба» означает осмотр метки."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "«Проба» означает осмотр метки."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "term_reworded",
+      "expected": [
+        "needs_expert",
+        "terminology",
+        0.65
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "needs_expert",
+        "terminology",
+        0.65
+      ],
+      "required": true,
+      "reason": "wording_interpretation",
+      "question": "Обозначают ли термины из двух цитат одно и то же в этих документах?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "«Проба» означает осмотр метки."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "«Проба» означает проверку метки."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "prohibition",
+      "expected": [
+        "conflict",
+        "modality",
+        0.75
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "conflict",
+        "modality",
+        0.75
+      ],
+      "required": true,
+      "reason": "conflict_modality",
+      "question": "Какое действие в этих условиях обязательно, разрешено или запрещено?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Разрешается проверять метку."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Запрещается проверять метку."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "prohibition_equal",
+      "expected": [
+        "compatible",
+        "modality",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "modality",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Запрещается проверять метку."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Запрещается проверять метку."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "negated_prohibition",
+      "expected": [
+        "conflict",
+        "modality",
+        0.75
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "modality",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Не запрещается проверять метку."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Запрещается проверять метку."
+        ]
+      ],
+      "violations": [
+        "verdict",
+        "score_from_facts",
+        "route_from_facts"
+      ]
+    },
+    {
+      "name": "negated_permission",
+      "expected": [
+        "compatible",
+        "modality",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "modality",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Не разрешается проверять метку."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Запрещается проверять метку."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "overlap_equal_rank",
+      "expected": [
+        "compatible",
+        "numeric",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "S31",
+        "S32"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не более 12 мм."
+        ],
+        [
+          "S32",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не менее 8 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "overlap_diff_rank",
+      "expected": [
+        "compatible",
+        "numeric",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21",
+        "S31"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не менее 8 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не более 12 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "overlap_rank_decides",
+      "expected": [
+        "compatible",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21",
+        "S31"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_authority",
+      "question": "Какой из документов (R21, S31) имеет приоритет для этого требования на дату проверки?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не менее 11 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не более 12 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "disjoint_diff_rank",
+      "expected": [
+        "compatible",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21",
+        "S31"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_authority",
+      "question": "Какой из документов (R21, S31) имеет приоритет для этого требования на дату проверки?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор 8 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор 10 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "disjoint_equal_rank",
+      "expected": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "S31",
+        "S32"
+      ],
+      "actual": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_authority",
+      "question": "Какой из процитированных документов имеет приоритет для данного объекта на дату проверки?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор 10 мм."
+        ],
+        [
+          "S32",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор 8 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "disjoint_unknown_rank",
+      "expected": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "P31",
+        "S31"
+      ],
+      "actual": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_authority",
+      "question": "Какой из процитированных документов имеет приоритет для данного объекта на дату проверки?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "P31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор 8 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор 10 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "touching_open_boundary",
+      "expected": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "S31",
+        "S32"
+      ],
+      "actual": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_authority",
+      "question": "Какой из процитированных документов имеет приоритет для данного объекта на дату проверки?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор менее 10 мм."
+        ],
+        [
+          "S32",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не менее 10 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "touching_closed_boundary",
+      "expected": [
+        "compatible",
+        "numeric",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "S31",
+        "S32"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Зазор 10 мм."
+        ],
+        [
+          "S31",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не более 10 мм."
+        ],
+        [
+          "S32",
+          "1",
+          "1",
+          "general_requirement",
+          "Зазор не менее 10 мм."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "basis_absent",
+      "expected": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R22"
+      ],
+      "actual": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "required": true,
+      "reason": "insufficient_evidence",
+      "question": "Как подтвердить основание (R22) для этого пункта?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 10 г."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "one_of_two_absent",
+      "expected": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21",
+        "R22"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 10 г."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 10 г."
+        ]
+      ],
+      "violations": [
+        "verdict",
+        "score_from_facts",
+        "route_from_facts"
+      ]
+    },
+    {
+      "name": "both_present",
+      "expected": [
+        "compatible",
+        "numeric",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21",
+        "R22"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 10 г."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 10 г."
+        ],
+        [
+          "R22",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 10 г."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "explicit_source_over_decoy",
+      "expected": [
+        "compatible",
+        "numeric",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 10 г."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 10 г."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "missing_variant",
+      "expected": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "needs_expert",
+        "numeric",
+        0.7
+      ],
+      "required": true,
+      "reason": "insufficient_evidence",
+      "question": "Как подтвердить основание (исполнение для R21, пункт 1) для этого пункта?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 10 г."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 10 г."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "conditional_source_with_known_base",
+      "expected": [
+        "needs_expert",
+        null,
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [
+        [
+          "S31",
+          "1"
+        ]
+      ],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "numeric",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Масса 10 г."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Масса 10 г."
+        ]
+      ],
+      "violations": [
+        "verdict",
+        "score_from_facts",
+        "route_from_facts"
+      ]
+    },
+    {
+      "name": "revision_unknown",
+      "expected": [
+        "needs_expert",
+        "revision",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "needs_expert",
+        "revision",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_revision",
+      "question": "Какая редакция документа R21 и какой пункт применимы на дату проверки?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Применять регламент R21 редакции 9."
+        ],
+        [
+          "R21",
+          "@edition",
+          "2",
+          "edition",
+          "Редакция 2. Действует с 2026-01-01."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "revision_current",
+      "expected": [
+        "compatible",
+        "revision",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "revision",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Применять регламент R21 редакции 2."
+        ],
+        [
+          "R21",
+          "@edition",
+          "2",
+          "edition",
+          "Редакция 2. Действует с 2026-01-01."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "revision_obsolete",
+      "expected": [
+        "conflict",
+        "revision",
+        0.25
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "conflict",
+        "revision",
+        0.25
+      ],
+      "required": false,
+      "reason": "conflict_revision",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Применять регламент R21 редакции 1."
+        ],
+        [
+          "R21",
+          "@edition",
+          "2",
+          "edition",
+          "Редакция 2. Действует с 2026-01-01."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "obsolete_with_changed_limit",
+      "expected": [
+        "conflict",
+        "revision",
+        0.25
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "R21"
+      ],
+      "actual": [
+        "conflict",
+        "revision",
+        0.25
+      ],
+      "required": false,
+      "reason": "conflict_revision",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Применять регламент R21 редакции 1."
+        ],
+        [
+          "R21",
+          "@edition",
+          "2",
+          "edition",
+          "Редакция 2. Действует с 2026-01-01."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "denial_only",
+      "expected": [
+        "compatible",
+        "dates",
+        0
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "P31",
+        "R21"
+      ],
+      "actual": [
+        "compatible",
+        "dates",
+        0.0
+      ],
+      "required": false,
+      "reason": "verified_match",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Объект Кассета. Исполнение Б. Интервал контроля: 12 месяцев. Основание: регламент R21."
+        ],
+        [
+          "P31",
+          "1",
+          "1",
+          "exception",
+          "Объект Кассета. Исключение не распространяется на исполнение Б."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Объект Кассета. Интервал контроля: 12 месяцев. Исключения: приложение P31."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "positive_only",
+      "expected": [
+        "conflict",
+        "dates",
+        0.45
+      ],
+      "human": false,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "P31",
+        "R21"
+      ],
+      "actual": [
+        "conflict",
+        "dates",
+        0.45
+      ],
+      "required": false,
+      "reason": "conflict_dates",
+      "question": null,
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Объект Кассета. Исполнение Б. Интервал контроля: 12 месяцев. Основание: регламент R21."
+        ],
+        [
+          "P31",
+          "1",
+          "1",
+          "exception",
+          "Объект Кассета. Для исполнения Б интервал контроля: 24 месяца."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Объект Кассета. Интервал контроля: 12 месяцев. Исключения: приложение P31."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "opposed_clauses",
+      "expected": [
+        "needs_expert",
+        "dates",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "P31",
+        "R21"
+      ],
+      "actual": [
+        "needs_expert",
+        "dates",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_scope",
+      "question": "При каких условиях действует исключение из приведённого приложения?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Объект Кассета. Исполнение Б. Интервал контроля: 12 месяцев. Основание: регламент R21."
+        ],
+        [
+          "P31",
+          "1",
+          "1",
+          "exception",
+          "Объект Кассета. Для исполнения Б интервал контроля: 24 месяца."
+        ],
+        [
+          "P31",
+          "2",
+          "1",
+          "exception",
+          "Объект Кассета. Исключение не распространяется на исполнение Б."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Объект Кассета. Интервал контроля: 12 месяцев. Исключения: приложение P31."
+        ]
+      ],
+      "violations": []
+    },
+    {
+      "name": "opposed_clauses_swapped",
+      "expected": [
+        "needs_expert",
+        "dates",
+        0.7
+      ],
+      "human": true,
+      "order_ok": [
+        true,
+        true
+      ],
+      "unprocessed": [],
+      "dependencies": [
+        "P31",
+        "R21"
+      ],
+      "actual": [
+        "needs_expert",
+        "dates",
+        0.7
+      ],
+      "required": true,
+      "reason": "uncertain_scope",
+      "question": "При каких условиях действует исключение из приведённого приложения?",
+      "evidence": [
+        [
+          "I11",
+          "1",
+          "1",
+          "target_instruction",
+          "Объект Кассета. Исполнение Б. Интервал контроля: 12 месяцев. Основание: регламент R21."
+        ],
+        [
+          "P31",
+          "1",
+          "1",
+          "exception",
+          "Объект Кассета. Исключение не распространяется на исполнение Б."
+        ],
+        [
+          "P31",
+          "2",
+          "1",
+          "exception",
+          "Объект Кассета. Для исполнения Б интервал контроля: 24 месяца."
+        ],
+        [
+          "R21",
+          "1",
+          "1",
+          "general_requirement",
+          "Объект Кассета. Интервал контроля: 12 месяцев. Исключения: приложение P31."
+        ]
+      ],
+      "violations": []
+    }
+  ]
+}

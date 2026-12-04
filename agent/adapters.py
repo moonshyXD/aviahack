@@ -2,13 +2,19 @@ import hashlib
 import json
 import re
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
+from urllib.parse import quote
 
+from .compound import operation, requirement_key, split_requirements
+from .document_input import DocumentSection
 from .domain import Address, Claim
+from .natural import SECTION_LINK, explicit_references, extract_natural, normalized, object_name
 from .ports import Entry, Knowledge, Section
+from .review import ReviewPolicy
 
 
 def digest(value: object) -> str:
@@ -41,12 +47,28 @@ def read_knowledge(directory: Path) -> Knowledge:
     rules = catalog.get("rule_ids")
     if not isinstance(rules, dict) or set(rules) != {"general_interval", "explicit_exception", "missing_evidence"}:
         raise ValueError("Неизвестный набор правил каталога.")
-    key = digest([business, glossary, index, contract, revisions, catalog])
-    return Knowledge(business, glossary, index, catalog["version"], key)
+    durations = catalog.get("duration_parameters")
+    if not isinstance(durations, dict) or not durations:
+        raise ValueError("Каталогу требуется словарь видов продолжительности.")
+    for name, pattern in durations.items():
+        if not re.fullmatch(r"[a-z][a-z_]*", name) or not isinstance(pattern, str) or not pattern:
+            raise ValueError("Некорректное описание параметра продолжительности.")
+        try:
+            re.compile(pattern, re.I)
+        except re.error as error:
+            raise ValueError(f"Некорректное правило параметра {name}.") from error
+    review_data = json.loads((directory / "semantics/review.yaml").read_text(encoding="utf-8"))
+    if not isinstance(review_data, dict) or set(review_data) != {"version", "threshold", "uncertainty_floor", "base_scores"}:
+        raise ValueError("Некорректный каталог правил участия эксперта.")
+    review_policy = ReviewPolicy(**review_data)
+    key = digest([business, glossary, index, contract, revisions, catalog, review_data])
+    return Knowledge(business, glossary, index, catalog["version"], key, review_policy, tuple(durations.items()))
 
 
 class LocalSnapshot:
-    def __init__(self, data: object):
+    def __init__(self, data: object, *, natural: bool = False, warnings=()):
+        self.warnings = tuple(warnings)
+        self.documents = {}
         if not isinstance(data, dict) or not isinstance(data.get("sections"), list):
             raise ValueError("Ожидается объект JSON с массивом sections.")
         self.analysis_date = data.get("analysis_date", date.today().isoformat())
@@ -54,6 +76,7 @@ class LocalSnapshot:
             raise ValueError("analysis_date должна быть строкой.")
         self.analysis_date = date.fromisoformat(self.analysis_date).isoformat()
         sections = {}
+        seen = set()
         versions = {}
         for row in data["sections"]:
             keys = ("doc_id", "version", "section_id", "text")
@@ -65,13 +88,45 @@ class LocalSnapshot:
             version = row["version"]
             if versions.setdefault(address.doc_id, version) != version:
                 raise ValueError(f"В снимке несколько редакций {address.doc_id}.")
-            if address in sections:
+            if address in seen:
                 raise ValueError(f"Адрес пункта повторяется: {address}.")
+            seen.add(address)
             context = {k: row[k] for k in (
                 "parent", "parent_id", "heading", "context", "valid_from", "valid_to", "priority",
             ) if k in row}
-            entry = Entry(address, version, digest([row["text"], context]))
-            sections[address] = Section(entry, row["text"])
+            if natural:
+                metadata = {k: row[k] for k in ("role", "object_id", "variant", "priority", "basis", "heading")}
+                metadata["columns"] = tuple(row.get("columns", ()))
+                prior_versions = tuple(v for v in row.get("prior_versions", ()) if v != "не указана")
+                context.update(metadata, source_file=row["source_file"], prior_versions=prior_versions)
+                if address.doc_id not in self.documents or address.section_id == "@edition":
+                    self.documents[address.doc_id] = dict(
+                        doc_id=address.doc_id, version=version, source_file=row["source_file"],
+                        metadata_quotes=row["metadata_quotes"],
+                    )
+                case_id = "/".join(quote(part, safe="") for part in (address.doc_id, address.section_id))
+                entry = Entry(address, version, digest([row["text"], context]),
+                              case_id=case_id, source_file=row["source_file"], prior_versions=prior_versions,
+                              source_version=row.get("source_version", ""))
+                section = DocumentSection(entry, row["text"], **metadata)
+                parts = split_requirements(section)
+                if not parts:
+                    kind = operation(section.text)
+                    logical_id = case_id + "~" + quote(requirement_key(section.text, kind), safe="") if kind else case_id
+                    sections[address] = replace(section, entry=replace(entry, requirement_id=logical_id))
+                for key, part in parts:
+                    logical = replace(address, fragment=key)
+                    if logical in sections:
+                        raise ValueError(f"Неоднозначный адрес требования: {logical}.")
+                    content = digest([part.text, part.object_id, part.variant, part.basis, part.heading,
+                                      part.role, part.priority, part.condition, part.entry.scope_quote])
+                    logical_id = case_id + "~" + quote(key, safe="")
+                    child = replace(part.entry, address=logical, content_key=content,
+                                    case_id=logical_id, requirement_id=logical_id)
+                    sections[logical] = replace(part, entry=child)
+            else:
+                entry = Entry(address, version, digest([row["text"], context]))
+                sections[address] = Section(entry, row["text"])
         self._sections = MappingProxyType(sections)
 
     def manifest(self) -> tuple[Entry, ...]:
@@ -86,8 +141,8 @@ NAME = r"(?:[^.]|\.(?=[^\s.]))+?"
 OBJECT = r"Объект\s+(?P<object>" + NAME + r")\.\s*"
 VARIANT = r"Исполнение\s+(?P<variant>" + NAME + r")\.\s*"
 INTERVAL = r"Интервал\s+контроля\s*:\s*" + MONTHS + r"\."
-BASIS = r"\s*Основание\s*:\s*регламент\s+(?P<ref>\S(?:.*?\S)?)\."
-APPENDIX = r"\s*Исключения\s*:\s*приложение\s+(?P<ref>\S(?:.*?\S)?)\."
+BASIS = r"\s*Основание\s*:\s*регламент\s+(?P<ref>" + NAME + r")\."
+APPENDIX = r"\s*Исключения\s*:\s*приложение\s+(?P<ref>" + NAME + r")\."
 GRAMMAR = {
     "instruction": OBJECT + VARIANT + INTERVAL + "(?:" + BASIS + ")?",
     "general": OBJECT + INTERVAL + "(?:" + APPENDIX + ")?",
@@ -98,7 +153,7 @@ PATTERNS = [(kind, re.compile(pattern, re.I)) for kind, pattern in GRAMMAR.items
 
 
 class GrammarExtractor:
-    version = "mock-calendar-months-v1"
+    version = "local-russian-requirements-v6"
 
     def extract(self, section: Section, knowledge: Knowledge) -> Claim:
         text = section.text.strip()
@@ -108,10 +163,24 @@ class GrammarExtractor:
                 fields = match.groupdict()
                 months = fields.get("months")
                 ref = fields.get("ref")
-                return Claim(
+                claim = Claim(
                     kind, fields["object"].strip(), (fields.get("variant") or "").strip(),
                     int(months) if months else None, (ref,) if ref else (), match.group(),
                 )
+                if isinstance(section, DocumentSection):
+                    if section.basis and not ref:
+                        return extract_natural(section, knowledge.duration_patterns)
+                    if ref and (SECTION_LINK.search(text) or explicit_references(text)[0] != (ref,)):
+                        return extract_natural(section, knowledge.duration_patterns)
+                    if section.role and section.role != kind and not (
+                        section.role == "exception" and kind == "denial"
+                    ):
+                        return extract_natural(section, knowledge.duration_patterns)
+                    return replace(claim, object_id=object_name(claim.object_id),
+                                   variant=normalized(claim.variant), priority=section.priority)
+                return claim
+        if isinstance(section, DocumentSection):
+            return extract_natural(section, knowledge.duration_patterns)
         partial = re.match(OBJECT + VARIANT, text, re.I)
         if partial:
             return Claim("instruction", partial["object"], partial["variant"], quote=text)
@@ -121,10 +190,14 @@ class GrammarExtractor:
 class ScopeSearch:
     def __init__(self, claims: Mapping[Address, Claim]):
         self.by_scope = defaultdict(list)
+        self.by_object = defaultdict(list)
         for address, claim in sorted(claims.items()):
-            if claim.kind in {"exception", "denial", "general"}:
+            if claim.kind in {"exception", "denial", "general"} or (address.fragment and claim.kind == "unknown"):
                 self.by_scope[claim.object_id, claim.variant].append(address)
+                self.by_object[claim.object_id].append(address)
 
     def search(self, instruction: Claim) -> tuple[Address, ...]:
         obj = instruction.object_id
+        if not instruction.variant:
+            return tuple(self.by_object[obj])
         return tuple(self.by_scope[obj, ""] + self.by_scope[obj, instruction.variant])

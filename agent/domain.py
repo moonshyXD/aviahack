@@ -1,15 +1,18 @@
-"""Immutable facts and deterministic calendar-month rules for the v1 grammar."""
+"""Immutable claims, source evidence and deterministic requirement comparisons."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
+from .constraints import Limit, consistent
+from .review import ExpertReview, ReviewPolicy
 
-Kind = Literal["instruction", "general", "exception", "denial", "unknown"]
+Kind = Literal["instruction", "general", "exception", "denial", "unknown", "edition"]
 
 
 @dataclass(frozen=True, order=True)
 class Address:
     doc_id: str
     section_id: str
+    fragment: str = ""
 
 
 @dataclass(frozen=True)
@@ -20,11 +23,37 @@ class Claim:
     months: int | None = None
     references: tuple[str, ...] = ()
     quote: str = ""
+    parameter: str = "interval"
+    amount: str = ""
+    unit: str = ""
+    operator: str = "eq"
+    reference_version: str = ""
+    priority: int = 0
+    reference_section: str = ""
+    excluded_variants: tuple[str, ...] = ()
+    model: str = ""
+    items: tuple[str, ...] = ()
+    exception_references: tuple[str, ...] = ()
+    condition: str = ""
+    ambiguous_variant: str = ""
 
     def covers(self, instruction: "Claim") -> bool:
-        return self.object_id == instruction.object_id and (
-            not self.variant or self.variant == instruction.variant
-        )
+        return bool(self.object_id) and self.object_id == instruction.object_id and (
+            not self.variant or self.variant == instruction.variant or instruction.variant in self.excluded_variants
+        ) and (not self.model or self.model == instruction.model) and (
+            not self.items or not instruction.items or bool(set(self.items).intersection(instruction.items))
+        ) and (self.kind == "denial" or self.parameter == instruction.parameter)
+
+    def missing_scope(self, instruction: "Claim") -> str:
+        missing = []
+        if self.model and not instruction.model:
+            missing.append("модель")
+        if self.variant and not instruction.variant:
+            missing.append("исполнение")
+        if missing and self.covers(replace(instruction, model=instruction.model or self.model,
+                                           variant=instruction.variant or self.variant)):
+            return " и ".join(missing)
+        return ""
 
 
 @dataclass(frozen=True)
@@ -34,6 +63,13 @@ class Evidence:
     section_id: str
     quote: str
     role: str
+    source_file: str = ""
+    fragment: str = ""
+    scope_quote: str = ""
+
+    @property
+    def address(self) -> Address:
+        return Address(self.doc_id, self.section_id, self.fragment)
 
 
 @dataclass(frozen=True)
@@ -50,6 +86,22 @@ class Finding:
     recommended_months: int | None
     evidence: tuple[Evidence, ...]
     reason: str
+    type: str = "dates"
+    severity: str = "review"
+    confidence: str = "low"
+    proposal: str | None = None
+    expert_review: ExpertReview | None = None
+    requirement_id: str = ""
+
+
+def align_cases(previous: dict[str, str], current: dict[str, str]) -> dict[str, str]:
+    """Public card addresses can change when a clause acquires a second requirement."""
+    pairs = {key: key for key in previous.keys() & current.keys()}
+    old_ids = {logical: key for key, logical in previous.items() if logical and key not in pairs}
+    for key in current.keys() - pairs.keys():
+        if current[key] in old_ids:
+            pairs[key] = old_ids.pop(current[key])
+    return pairs
 
 
 def compare_interval(
@@ -57,31 +109,128 @@ def compare_interval(
     general: tuple[SourceFact, ...],
     exceptions: tuple[SourceFact, ...],
     gaps: tuple[str, ...],
+    policy: ReviewPolicy,
+    supporting: tuple[SourceFact, ...] = (),
+    overridden: frozenset[Address] = frozenset(),
 ) -> Finding:
-    evidence = tuple(fact.evidence for fact in (target, *general, *exceptions))
+    evidence = tuple(fact.evidence for fact in (target, *general, *exceptions, *supporting))
     case = target.evidence.section_id
 
-    def unresolved(reason: str) -> Finding:
-        return Finding(case, "needs_expert", "missing_evidence", None, evidence, reason)
+    parameter = target.claim.parameter
+    category = "dates" if parameter in {"interval", "deadline"} or parameter.startswith(("duration:", "interval:")) else "numeric"
+    if parameter.startswith("modality:"):
+        category = "modality"
+    elif parameter.startswith("term:"):
+        category = "terminology"
 
-    if target.claim.months is None:
-        return unresolved("Требуется точный срок инструкции в календарных месяцах.")
+    def unresolved(reason: str, cause: str = "insufficient_evidence", question: str = "") -> Finding:
+        review = policy.assess(category, "needs_expert", cause, question)
+        return Finding(case, "needs_expert", "missing_evidence", None, evidence, reason, category,
+                       expert_review=review)
+
     if gaps:
-        return unresolved("Уточните основание: " + ", ".join(sorted(set(gaps))))
+        missing = ", ".join(sorted(set(gaps)))
+        disputed = [fact.claim.ambiguous_variant for fact in general if fact.claim.ambiguous_variant and
+                    (not target.claim.variant or target.claim.variant == fact.claim.ambiguous_variant)]
+        if disputed:
+            action = parameter.partition(":")[2] if parameter.startswith("interval:") else "проверки"
+            return unresolved("Неясно, на какую операцию распространяется исключение.", "uncertain_scope",
+                              f"Относится ли исключение для исполнения {disputed[0].upper()} к операции {action}?")
+        variants = sorted({f.claim.variant.upper() for f in general if f.claim.missing_scope(target.claim)
+                           and f.claim.variant and not target.claim.variant})
+        if variants:
+            return unresolved("Не указано исполнение, от которого зависит применимое требование.", "uncertain_scope",
+                              "Какое исполнение у объекта инструкции? В основании указаны " + ", ".join(variants) + ".")
+        return unresolved("Уточните основание: " + missing, question=f"Как подтвердить основание ({missing}) для этого пункта?")
     if not general:
-        return unresolved("Требуется инструкция и применимый пункт регламента с точным сроком.")
+        return unresolved("Нужен применимый пункт документа с исходным требованием.")
 
-    positive = tuple(f for f in exceptions if f.claim.kind == "exception")
-    denied_docs = {f.evidence.doc_id for f in exceptions if f.claim.kind == "denial"}
+    positive = tuple(f for f in exceptions if f.claim.kind == "exception"
+                     and target.claim.variant not in f.claim.excluded_variants)
+    denied_docs = {f.evidence.doc_id for f in exceptions if f.claim.kind == "denial"
+                   or target.claim.variant in f.claim.excluded_variants}
     if any(f.evidence.doc_id in denied_docs for f in positive):
-        return unresolved("Требуется уточнить противоречивые условия одного приложения.")
+        return unresolved("Требуется уточнить противоречивые условия одного приложения.", "uncertain_scope",
+                          "При каких условиях действует исключение из приведённого приложения?")
 
     decisive = positive or general
-    values = {f.claim.months for f in decisive}
-    if len(values) != 1:
-        return unresolved("Требуется установить приоритет несовместимых применимых сроков.")
-    months = decisive[0].claim.months
+    ranked = False
+    if not positive and all(f.claim.priority > 0 for f in decisive):
+        rank = max(f.claim.priority for f in decisive)
+        decisive = tuple(f for f in decisive if f.claim.priority == rank)
+        ranked = len(decisive) < len(general)
+    decisive = tuple(f for f in (*decisive, *supporting)
+                     if f.evidence.address not in overridden)
+    if not decisive:
+        return unresolved("Не удалось установить действующее основание.")
+    conditions = sorted({f.claim.condition for f in decisive
+                         if f.claim.condition and f.claim.condition.casefold() != target.claim.condition.casefold()})
+    if conditions:
+        return unresolved("В основании есть условие, которое требуется подтвердить.", "uncertain_scope",
+                          "Применимо ли к этой инструкции условие «" + "», «".join(conditions) + "»?")
     rule = "explicit_exception" if positive else "general_interval"
-    verdict = "compatible" if months == target.claim.months else "conflict"
-    reason = "Действует исключение для исполнения." if positive else "Действует общий срок регламента."
-    return Finding(case, verdict, rule, months if verdict == "conflict" else None, evidence, reason)
+    if not positive and category != "dates":
+        rule = "applicable_requirement"
+    basis = "явное исключение" if positive else "применимое требование"
+    uncertain_priority = False
+    recommendation = None
+    if category in {"modality", "terminology"}:
+        values = {f.claim.amount.casefold().strip() for f in decisive}
+        uncertain_priority = ranked and len({f.claim.amount.casefold().strip() for f in general}) > 1
+        if "" in values or len(values) != 1 or not target.claim.amount:
+            return unresolved("Не хватает однозначного определения или условия применимости.")
+        expected = next(iter(values))
+        actual = target.claim.amount.casefold().strip()
+        compatible = expected == actual
+        if category == "terminology" and not compatible:
+            return unresolved("Определения различаются. Эксперту нужно проверить эквивалентность формулировок.",
+                              "uncertain_authority" if uncertain_priority else "wording_interpretation")
+        modal = {"must": "обязательно", "may": "разрешено", "optional": "можно не выполнять",
+                 "must_not": "запрещено"}
+        if category == "modality" and (expected not in modal or actual not in modal):
+            return unresolved("Не удалось однозначно определить обязательность действия.")
+        if category == "modality":
+            compatible = compatible or (expected == "may" and actual == "must")
+            if expected == "may" and actual == "optional":
+                return unresolved("Разрешение действия и разрешение пропустить его требуют уточнения.")
+        target_label = modal.get(actual, actual)
+        expected_label = modal.get(expected, expected)
+    else:
+        try:
+            observed = Limit.of(target.claim)
+            limits = tuple(Limit.of(f.claim) for f in decisive)
+        except ValueError as error:
+            return unresolved(str(error))
+        if any(x.dimension != observed.dimension for x in limits):
+            category = "units"
+            return unresolved("Указаны несопоставимые единицы. Нужна связь между величинами.")
+        if category == "numeric" and any(x.unit != observed.unit for x in limits):
+            category = "units"
+        if not consistent(limits):
+            return unresolved("Требуется установить приоритет несовместимых применимых требований.", "uncertain_authority",
+                              "Какой из процитированных документов имеет приоритет для данного объекта на дату проверки?")
+        if ranked:
+            try:
+                all_limits = tuple(Limit.of(f.claim) for f in general)
+                uncertain_priority = any(x.dimension != observed.dimension for x in all_limits) or not consistent(all_limits)
+                if all(x.permits(observed) for x in limits):
+                    uncertain_priority |= not all(x.permits(observed) for x in all_limits)
+            except ValueError:
+                uncertain_priority = True
+        compatible = all(x.permits(observed) for x in limits)
+        target_label = observed.label
+        expected_label = " и ".join(dict.fromkeys(x.label for x in limits))
+        exact = next((x for x in limits if x.operator == "eq"), None)
+        if exact and exact.dimension == "calendar" and exact.value.denominator == 1:
+            recommendation = int(exact.value)
+    verdict = "compatible" if compatible else "conflict"
+    expected_sentence = expected_label.rstrip(".") + "."
+    reason = f"В инструкции {target_label}, {basis} задаёт {expected_sentence}"
+    proposal = None if compatible else f"Привести пункт к условию: {expected_sentence}"
+    review = policy.assess(category, verdict)
+    if uncertain_priority:
+        ids = ", ".join(sorted({f.evidence.doc_id for f in general}))
+        review = policy.assess(category, verdict, "uncertain_authority",
+                               f"Какой из документов ({ids}) имеет приоритет для этого требования на дату проверки?")
+    return Finding(case, verdict, rule, recommendation if not compatible else None, evidence,
+                   reason, category, "info" if compatible else "medium", "high", proposal, review)

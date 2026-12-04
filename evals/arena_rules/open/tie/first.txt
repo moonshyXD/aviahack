@@ -1,0 +1,8 @@
+created_for_testing: true
+doc_id: R35
+version: 2
+effective_from: 2027-03-05
+
+Регламент R35
+
+1.1. Объект Мята. Интервал контроля: 10 месяцев.

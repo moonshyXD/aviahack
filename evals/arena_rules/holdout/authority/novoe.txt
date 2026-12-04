@@ -1,0 +1,8 @@
+created_for_testing: true
+doc_id: C87
+version: 1
+effective_from: 2028-01-01
+
+Положение C87
+
+4.2. Объект Иней. Интервал контроля: 23 месяцев.

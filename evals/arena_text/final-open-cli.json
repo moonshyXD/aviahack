@@ -1,0 +1,626 @@
+{
+  "findings": [
+    {
+      "case_id": "I45/2.1",
+      "verdict": "conflict",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I45",
+          "version": "1",
+          "section_id": "2.1",
+          "quote": "Объект Ярус. Сверяйте журнал каждые 8 месяцев согласно регламенту R73.",
+          "role": "target_instruction",
+          "source_file": "участок.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.1",
+          "quote": "Объект Ярус. Журнал сверяют не реже одного раза в 6 месяцев.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции = 8 мес., применимое требование задаёт ≤ 6 мес..",
+      "type": "dates",
+      "severity": "medium",
+      "confidence": "high",
+      "proposal": "Привести пункт к условию: ≤ 6 мес.."
+    },
+    {
+      "case_id": "I45/2.2",
+      "verdict": "compatible",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I45",
+          "version": "1",
+          "section_id": "2.2",
+          "quote": "Объект Ярус. Журнал сверяйте каждые 6 месяцев согласно регламенту R73.",
+          "role": "target_instruction",
+          "source_file": "участок.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.1",
+          "quote": "Объект Ярус. Журнал сверяют не реже одного раза в 6 месяцев.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции = 6 мес., применимое требование задаёт ≤ 6 мес..",
+      "type": "dates",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null
+    },
+    {
+      "case_id": "I45/2.3",
+      "verdict": "conflict",
+      "rule_id": "applicable_requirement",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I45",
+          "version": "1",
+          "section_id": "2.3",
+          "quote": "Объект Папка. Масса заполненной папки составляет 2200 г согласно регламенту R73.",
+          "role": "target_instruction",
+          "source_file": "участок.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.2",
+          "quote": "Объект Папка. Масса заполненной папки не должна превышать 2 кг.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции = 2200 г, применимое требование задаёт ≤ 2 кг.",
+      "type": "units",
+      "severity": "medium",
+      "confidence": "high",
+      "proposal": "Привести пункт к условию: ≤ 2 кг."
+    },
+    {
+      "case_id": "I45/2.4",
+      "verdict": "conflict",
+      "rule_id": "applicable_requirement",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I45",
+          "version": "1",
+          "section_id": "2.4",
+          "quote": "Объект Поле. Рабочую копию описи разрешено хранить в общем каталоге согласно регламенту R73.",
+          "role": "target_instruction",
+          "source_file": "участок.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.3",
+          "quote": "Объект Поле. Рабочую копию описи запрещено хранить в общем каталоге.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции разрешено, применимое требование задаёт запрещено.",
+      "type": "modality",
+      "severity": "medium",
+      "confidence": "high",
+      "proposal": "Привести пункт к условию: запрещено."
+    },
+    {
+      "case_id": "I56/2.1",
+      "verdict": "conflict",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I56",
+          "version": "1",
+          "section_id": "2.1",
+          "quote": "Объект Ярус. По регламенту R73 между двумя последовательными сверками журнала\nдолжно проходить ровно восемь месяцев.",
+          "role": "target_instruction",
+          "source_file": "кладовая.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.1",
+          "quote": "Объект Ярус. Журнал сверяют не реже одного раза в 6 месяцев.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции = 8 мес., применимое требование задаёт ≤ 6 мес..",
+      "type": "dates",
+      "severity": "medium",
+      "confidence": "high",
+      "proposal": "Привести пункт к условию: ≤ 6 мес.."
+    },
+    {
+      "case_id": "I56/2.2",
+      "verdict": "compatible",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I56",
+          "version": "1",
+          "section_id": "2.2",
+          "quote": "Объект Ярус. Выполняйте сверку журнала раз в 3 месяца по регламенту R73.",
+          "role": "target_instruction",
+          "source_file": "кладовая.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.1",
+          "quote": "Объект Ярус. Журнал сверяют не реже одного раза в 6 месяцев.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции = 3 мес., применимое требование задаёт ≤ 6 мес..",
+      "type": "dates",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null
+    },
+    {
+      "case_id": "I56/2.3",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I56",
+          "version": "1",
+          "section_id": "2.3",
+          "quote": "Объект Ярус. При расхождении отметок сверку журнала проводят через 3 или 8 месяцев согласно регламенту R73. Выбор зависит от категории, которая в журнале не указана.",
+          "role": "target_instruction",
+          "source_file": "кладовая.txt"
+        }
+      ],
+      "reason": "Уточните основание: R73",
+      "type": "numeric",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null
+    },
+    {
+      "case_id": "I67/3.1.1",
+      "verdict": "conflict",
+      "rule_id": "applicable_requirement",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I67",
+          "version": "1",
+          "section_id": "3.1.1",
+          "quote": "3.1.1. Папка    2300 г                       R73",
+          "role": "target_instruction",
+          "source_file": "ведомость.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.2",
+          "quote": "Объект Папка. Масса заполненной папки не должна превышать 2 кг.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции = 2300 г, применимое требование задаёт ≤ 2 кг.",
+      "type": "units",
+      "severity": "medium",
+      "confidence": "high",
+      "proposal": "Привести пункт к условию: ≤ 2 кг."
+    },
+    {
+      "case_id": "I67/3.1.2",
+      "verdict": "compatible",
+      "rule_id": "applicable_requirement",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I67",
+          "version": "1",
+          "section_id": "3.1.2",
+          "quote": "3.1.2. Папка    2000 г                       R73",
+          "role": "target_instruction",
+          "source_file": "ведомость.txt"
+        },
+        {
+          "doc_id": "R73",
+          "version": "1",
+          "section_id": "1.2.2",
+          "quote": "Объект Папка. Масса заполненной папки не должна превышать 2 кг.",
+          "role": "general_requirement",
+          "source_file": "регламент.txt"
+        }
+      ],
+      "reason": "В инструкции = 2000 г, применимое требование задаёт ≤ 2 кг.",
+      "type": "units",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null
+    },
+    {
+      "case_id": "I78/4.1",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I78",
+          "version": "1",
+          "section_id": "4.1",
+          "quote": "Объект Строка. Порядок переноса условных знаков см. в рукописной схеме на обороте листа. Схема утрачена.",
+          "role": "target_instruction",
+          "source_file": "опись.txt"
+        }
+      ],
+      "reason": "Уточните основание: ссылка на регламент",
+      "type": "numeric",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null
+    }
+  ],
+  "dependencies": {
+    "I45/2.1": [
+      "R73"
+    ],
+    "I45/2.2": [
+      "R73"
+    ],
+    "I45/2.3": [
+      "R73"
+    ],
+    "I45/2.4": [
+      "R73"
+    ],
+    "I56/2.1": [
+      "R73"
+    ],
+    "I56/2.2": [
+      "R73"
+    ],
+    "I56/2.3": [
+      "R73"
+    ],
+    "I67/3.1.1": [
+      "R73"
+    ],
+    "I67/3.1.2": [
+      "R73"
+    ],
+    "I78/4.1": []
+  },
+  "trace": [
+    {
+      "tool": "extract_section",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.4"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I56",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I56",
+      "version": "1",
+      "section_id": "2.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I56",
+      "version": "1",
+      "section_id": "2.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I56",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I67",
+      "version": "1",
+      "section_id": "3.1.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I67",
+      "version": "1",
+      "section_id": "3.1.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I67",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I78",
+      "version": "1",
+      "section_id": "4.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I78",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.3"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I45",
+      "version": "1",
+      "section_id": "2.4"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.3"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I56",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I56",
+      "version": "1",
+      "section_id": "2.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I56",
+      "version": "1",
+      "section_id": "2.3"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I67",
+      "version": "1",
+      "section_id": "3.1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I67",
+      "version": "1",
+      "section_id": "3.1.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R73",
+      "version": "1",
+      "section_id": "1.2.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I78",
+      "version": "1",
+      "section_id": "4.1"
+    }
+  ],
+  "coverage": {
+    "total_sections": 18,
+    "unprocessed": [
+      {
+        "doc_id": "I56",
+        "section_id": "2.3",
+        "version": "1",
+        "source_file": "кладовая.txt",
+        "reason": "Не удалось извлечь однозначное требование из текста инструкции."
+      },
+      {
+        "doc_id": "I78",
+        "section_id": "4.1",
+        "version": "1",
+        "source_file": "опись.txt",
+        "reason": "Не удалось извлечь однозначное требование из текста инструкции."
+      }
+    ],
+    "empty_reason": null
+  },
+  "warnings": [
+    "кладовая.txt: текст прочитан в Windows-1251."
+  ],
+  "documents": [
+    {
+      "doc_id": "I45",
+      "version": "1",
+      "source_file": "участок.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I45",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I45. Участок приёмки"
+      ]
+    },
+    {
+      "doc_id": "I56",
+      "version": "1",
+      "source_file": "кладовая.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I56",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I56. Кладовая"
+      ]
+    },
+    {
+      "doc_id": "I67",
+      "version": "1",
+      "source_file": "ведомость.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I67",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I67. Ведомость контроля массы по регламенту R73",
+        "Контроль заполненных папок",
+        "Пункт    Объект    Масса заполненной папки    Основание"
+      ]
+    },
+    {
+      "doc_id": "I78",
+      "version": "1",
+      "source_file": "опись.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I78",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I78. Ручная сверка"
+      ]
+    },
+    {
+      "doc_id": "R73",
+      "version": "1",
+      "source_file": "регламент.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: R73",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Регламент R73. Учёт складских журналов"
+      ]
+    }
+  ],
+  "work": {
+    "extracted": 18,
+    "reused_extractions": 0,
+    "checked": 10,
+    "reused_findings": 0
+  },
+  "context": {
+    "analysis_date": "2026-07-15",
+    "knowledge_sha256": "1b002320d97bee48774fa55838202ee5eb65fee924a504bf70dc3928a297b224",
+    "catalog_version": "intervals-v1",
+    "extractor_version": "local-russian-requirements-v2",
+    "policy_version": "document-policy-v3"
+  }
+}

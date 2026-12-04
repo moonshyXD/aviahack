@@ -1,0 +1,640 @@
+{
+  "findings": [
+    {
+      "case_id": "I75/4.1",
+      "verdict": "compatible",
+      "rule_id": "explicit_exception",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.1",
+          "quote": "Объект Свод. У шкафа исполнения Б сверяйте журнал каждые 9 месяцев согласно регламенту R65.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        },
+        {
+          "doc_id": "R65",
+          "version": "1",
+          "section_id": "1.1",
+          "quote": "Объект Свод. Журнал сверяют не реже одного раза в 5 месяцев. Особые сроки для отдельных исполнений указаны в приложении P35.",
+          "role": "general_requirement",
+          "source_file": "R65-v1.txt"
+        },
+        {
+          "doc_id": "P35",
+          "version": "2",
+          "section_id": "3.1",
+          "quote": "Объект Свод. Для шкафа исполнения Б допускается перерыв между проверками до 9 месяцев включительно. На исполнение А исключение не распространяется.",
+          "role": "exception",
+          "source_file": "P35-v2.txt"
+        }
+      ],
+      "reason": "В инструкции = 9 мес., явное исключение задаёт ≤ 9 мес.",
+      "type": "dates",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.0,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "verified_match",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      }
+    },
+    {
+      "case_id": "I75/4.2",
+      "verdict": "conflict",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.2",
+          "quote": "Объект Свод. Сверяйте журнал шкафа каждые 9 месяцев согласно регламенту R65. Буква исполнения на табличке стёрлась.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        },
+        {
+          "doc_id": "R65",
+          "version": "1",
+          "section_id": "1.1",
+          "quote": "Объект Свод. Журнал сверяют не реже одного раза в 5 месяцев. Особые сроки для отдельных исполнений указаны в приложении P35.",
+          "role": "general_requirement",
+          "source_file": "R65-v1.txt"
+        }
+      ],
+      "reason": "В инструкции = 9 мес., применимое требование задаёт ≤ 5 мес.",
+      "type": "dates",
+      "severity": "medium",
+      "confidence": "high",
+      "proposal": "Привести пункт к условию: ≤ 5 мес.",
+      "expert_review": {
+        "score": 0.45,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "conflict_dates",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      }
+    },
+    {
+      "case_id": "I75/4.3",
+      "verdict": "conflict",
+      "rule_id": "obsolete_reference",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.3",
+          "quote": "Объект Борт. Сверяйте журнал каждые 4 месяца согласно пункту 3.2 приложения P35 в редакции 1.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        },
+        {
+          "doc_id": "P35",
+          "version": "2",
+          "section_id": "3.2",
+          "quote": "Объект Борт. Журнал сверяют один раз в 4 месяца.",
+          "role": "general_requirement",
+          "source_file": "P35-v2.txt"
+        },
+        {
+          "doc_id": "P35",
+          "version": "2",
+          "section_id": "@edition",
+          "quote": "version: 2",
+          "role": "edition",
+          "source_file": "P35-v2.txt"
+        }
+      ],
+      "reason": "В ссылке редакция 1; на дату анализа действует 2.",
+      "type": "revision",
+      "severity": "high",
+      "confidence": "high",
+      "proposal": "Проверить применимость пункта и обновить ссылку на P35, редакцию 2.",
+      "expert_review": {
+        "score": 0.25,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "conflict_revision",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      }
+    },
+    {
+      "case_id": "I75/4.4",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.4",
+          "quote": "Объект Нить. Масса полной тары составляет 2400 г согласно регламенту R86. Экземпляр регламента участка ещё не поступил.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        }
+      ],
+      "reason": "Уточните основание: R86",
+      "type": "numeric",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R86) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      }
+    },
+    {
+      "case_id": "I75/4.5",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.5",
+          "quote": "Объект Ромб. Опись передайте в архив 25 ноября 2026 года согласно регламенту R65. Пометка о смене утрачена.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        }
+      ],
+      "reason": "Уточните основание: R65",
+      "type": "dates",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R65) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      }
+    },
+    {
+      "case_id": "I75/4.6",
+      "verdict": "compatible",
+      "rule_id": "applicable_requirement",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.6",
+          "quote": "Объект Скоба. Копию ведомости разрешено хранить в общем каталоге согласно регламенту R65.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        },
+        {
+          "doc_id": "R65",
+          "version": "1",
+          "section_id": "1.5",
+          "quote": "Объект Скоба. Копию ведомости разрешено хранить в общем каталоге.",
+          "role": "general_requirement",
+          "source_file": "R65-v1.txt"
+        }
+      ],
+      "reason": "В инструкции разрешено, применимое требование задаёт разрешено.",
+      "type": "modality",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.0,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "verified_match",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      }
+    },
+    {
+      "case_id": "I75/4.7",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.7",
+          "quote": "Объект Тесьма. Отмерьте для ложемента 50 мм согласно регламенту R65. В местной описи ложемент выписан отдельно от вкладыша, графа взаимозаменяемости пуста.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        },
+        {
+          "doc_id": "R65",
+          "version": "1",
+          "section_id": "1.2",
+          "quote": "Объект Тесьма. Способ крепления выбирают по местному описанию. Длина вкладыша составляет 50 мм.",
+          "role": "different_parameter",
+          "source_file": "R65-v1.txt"
+        }
+      ],
+      "reason": "В указанном основании нормируется другой параметр. Нужно основание для требования инструкции.",
+      "type": "numeric",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "different_parameter",
+        "question": "Какой пункт нормирует именно тот параметр, который указан в инструкции?",
+        "policy_version": "expert-review-v1"
+      }
+    },
+    {
+      "case_id": "I75/4.8",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I75",
+          "version": "1",
+          "section_id": "4.8",
+          "quote": "Объект Борт. Между двумя сверками журнала должно пройти не более четырёх месяцев. Основание приведено в действующем приложении P35, пункт 3.2.",
+          "role": "target_instruction",
+          "source_file": "I75-v1.txt"
+        },
+        {
+          "doc_id": "P35",
+          "version": "2",
+          "section_id": "3.2",
+          "quote": "Объект Борт. Журнал сверяют один раз в 4 месяца.",
+          "role": "different_parameter",
+          "source_file": "P35-v2.txt"
+        },
+        {
+          "doc_id": "P35",
+          "version": "2",
+          "section_id": "3.2",
+          "quote": "Объект Борт. Журнал сверяют один раз в 4 месяца.",
+          "role": "general_requirement",
+          "source_file": "P35-v2.txt"
+        }
+      ],
+      "reason": "В указанном основании нормируется другой параметр. Нужно основание для требования инструкции.",
+      "type": "modality",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.75,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "different_parameter",
+        "question": "Какой пункт нормирует именно тот параметр, который указан в инструкции?",
+        "policy_version": "expert-review-v1"
+      }
+    }
+  ],
+  "dependencies": {
+    "I75/4.1": [
+      "P35",
+      "R65"
+    ],
+    "I75/4.2": [
+      "P35",
+      "R65"
+    ],
+    "I75/4.3": [
+      "P35"
+    ],
+    "I75/4.4": [
+      "R86"
+    ],
+    "I75/4.5": [
+      "R65"
+    ],
+    "I75/4.6": [
+      "R65"
+    ],
+    "I75/4.7": [
+      "R65"
+    ],
+    "I75/4.8": [
+      "P35"
+    ]
+  },
+  "trace": [
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.4"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.5"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.6"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.7"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.8"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "3.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "3.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.4"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.5"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.6"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "3.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.3"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "3.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.4"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.5"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.6"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.5"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.7"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R65",
+      "version": "1",
+      "section_id": "1.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.8"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "3.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I75",
+      "version": "1",
+      "section_id": "4.8"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "P35",
+      "version": "2",
+      "section_id": "3.2"
+    }
+  ],
+  "coverage": {
+    "total_sections": 19,
+    "unprocessed": [
+      {
+        "doc_id": "I75",
+        "section_id": "4.7",
+        "version": "1",
+        "source_file": "I75-v1.txt",
+        "reason": "Не удалось извлечь однозначное требование из текста инструкции."
+      },
+      {
+        "doc_id": "R65",
+        "section_id": "1.4",
+        "version": "1",
+        "source_file": "R65-v1.txt",
+        "reason": "Не распознаны роль пункта или применимое требование."
+      },
+      {
+        "doc_id": "R65",
+        "section_id": "1.6",
+        "version": "1",
+        "source_file": "R65-v1.txt",
+        "reason": "Не распознаны роль пункта или применимое требование."
+      }
+    ],
+    "empty_reason": null
+  },
+  "warnings": [],
+  "documents": [
+    {
+      "doc_id": "I75",
+      "version": "1",
+      "source_file": "I75-v1.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I75",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I75. Сверка после смены"
+      ]
+    },
+    {
+      "doc_id": "P35",
+      "version": "2",
+      "source_file": "P35-v2.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: P35",
+        "version: 2",
+        "effective_from: 2026-09-01",
+        "Приложение P35 к регламенту R65. Вторая редакция",
+        "С 1 сентября 2026 года полностью заменяет первую редакцию."
+      ]
+    },
+    {
+      "doc_id": "R65",
+      "version": "1",
+      "source_file": "R65-v1.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: R65",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Регламент R65. Участок приёмки"
+      ]
+    }
+  ],
+  "work": {
+    "extracted": 19,
+    "reused_extractions": 0,
+    "checked": 8,
+    "reused_findings": 0
+  },
+  "context": {
+    "analysis_date": "2026-10-01",
+    "knowledge_sha256": "0476cbd321755f8811e14c2479d185b295f6917aa0bcb0af00554d950a77a56b",
+    "catalog_version": "intervals-v2",
+    "extractor_version": "local-russian-requirements-v3",
+    "policy_version": "document-policy-v6"
+  }
+}

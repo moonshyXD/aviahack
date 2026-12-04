@@ -1,0 +1,750 @@
+{
+  "findings": [
+    {
+      "case_id": "I91/2.1~interval",
+      "verdict": "conflict",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I91",
+          "version": "1",
+          "section_id": "2.1",
+          "quote": "Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I91-v1.txt",
+          "fragment": "interval",
+          "scope_quote": ""
+        },
+        {
+          "doc_id": "R87",
+          "version": "1",
+          "section_id": "1.1",
+          "quote": "Между проверками журнала должно пройти не более 3 месяцев.",
+          "role": "general_requirement",
+          "source_file": "R87-v1.txt",
+          "fragment": "interval",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "В инструкции = 5 мес., применимое требование задаёт ≤ 3 мес.",
+      "type": "dates",
+      "severity": "medium",
+      "confidence": "high",
+      "proposal": "Привести пункт к условию: ≤ 3 мес.",
+      "expert_review": {
+        "score": 0.45,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "conflict_dates",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I91/2.1~interval"
+    },
+    {
+      "case_id": "I91/2.1~storage",
+      "verdict": "compatible",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I91",
+          "version": "1",
+          "section_id": "2.1",
+          "quote": "Храните журнал 9 месяцев.",
+          "role": "target_instruction",
+          "source_file": "I91-v1.txt",
+          "fragment": "storage",
+          "scope_quote": ""
+        },
+        {
+          "doc_id": "R87",
+          "version": "1",
+          "section_id": "1.1",
+          "quote": "Журнал хранят ровно 9 месяцев.",
+          "role": "general_requirement",
+          "source_file": "R87-v1.txt",
+          "fragment": "storage",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "В инструкции = 9 мес., применимое требование задаёт = 9 мес.",
+      "type": "dates",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.0,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "verified_match",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I91/2.1~storage"
+    },
+    {
+      "case_id": "I91/2.2",
+      "verdict": "compatible",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I91",
+          "version": "1",
+          "section_id": "2.2",
+          "quote": "Объект Атлас. Проверяйте журнал каждые 3 месяца согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I91-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        },
+        {
+          "doc_id": "R87",
+          "version": "1",
+          "section_id": "1.1",
+          "quote": "Между проверками журнала должно пройти не более 3 месяцев.",
+          "role": "general_requirement",
+          "source_file": "R87-v1.txt",
+          "fragment": "interval",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "В инструкции = 3 мес., применимое требование задаёт ≤ 3 мес.",
+      "type": "dates",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.0,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "verified_match",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I91/2.2~interval"
+    },
+    {
+      "case_id": "I91/2.3",
+      "verdict": "compatible",
+      "rule_id": "general_interval",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I91",
+          "version": "1",
+          "section_id": "2.3",
+          "quote": "Объект Атлас. Копируйте журнал каждые 3 месяца согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I91-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        },
+        {
+          "doc_id": "R87",
+          "version": "1",
+          "section_id": "1.1",
+          "quote": "Между проверками журнала должно пройти не более 3 месяцев.",
+          "role": "general_requirement",
+          "source_file": "R87-v1.txt",
+          "fragment": "interval",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "В инструкции = 3 мес., применимое требование задаёт ≤ 3 мес.",
+      "type": "dates",
+      "severity": "info",
+      "confidence": "high",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.0,
+        "threshold": 0.6,
+        "required": false,
+        "reason_code": "verified_match",
+        "question": null,
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I91/2.3"
+    },
+    {
+      "case_id": "I92/3.1",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I92",
+          "version": "1",
+          "section_id": "3.1",
+          "quote": "Объект Пихта. Исполнение Б. Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I92-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "Уточните основание: R87",
+      "type": "dates",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R87) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I92/3.1~interval%7C%D0%B1"
+    },
+    {
+      "case_id": "I92/3.2",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I92",
+          "version": "1",
+          "section_id": "3.2",
+          "quote": "Объект Пихта. Исполнение А. Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I92-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "Уточните основание: R87",
+      "type": "dates",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R87) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I92/3.2~interval%7C%D0%B0"
+    },
+    {
+      "case_id": "I92/3.3",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I92",
+          "version": "1",
+          "section_id": "3.3",
+          "quote": "Объект Пихта. Исполнение не указано. Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I92-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "Уточните основание: R87",
+      "type": "numeric",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R87) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I92/3.3~interval%7C%D0%BD%D0%B5"
+    },
+    {
+      "case_id": "I92/3.4",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I92",
+          "version": "1",
+          "section_id": "3.4",
+          "quote": "Объект Пихта. Исполнение Б. Храните журнал 7 месяцев согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I92-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        },
+        {
+          "doc_id": "R87",
+          "version": "1",
+          "section_id": "1.2",
+          "quote": "Объект Пихта. Для исполнения Б действуют оба требования. Журнал хранят ровно 7 месяцев. Между проверками журнала должно пройти не более 4 месяцев.",
+          "role": "unresolved_requirement",
+          "source_file": "R87-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "Уточните основание: R87, R87, пункт 1.2",
+      "type": "dates",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R87, R87, пункт 1.2) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I92/3.4~storage%7C%D0%B1"
+    },
+    {
+      "case_id": "I93/4.1",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I93",
+          "version": "1",
+          "section_id": "4.1",
+          "quote": "Объект Ярус. Исполнение А. Проверяйте реестр каждые 5 месяцев согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I93-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "Уточните основание: R87",
+      "type": "dates",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R87) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I93/4.1~interval%7C%D0%B0"
+    },
+    {
+      "case_id": "I93/4.2",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "I93",
+          "version": "1",
+          "section_id": "4.2",
+          "quote": "Объект Ярус. Исполнение Б. Проверяйте реестр каждые 5 месяцев согласно регламенту R87.",
+          "role": "target_instruction",
+          "source_file": "I93-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        },
+        {
+          "doc_id": "R87",
+          "version": "1",
+          "section_id": "1.4",
+          "quote": "Объект Ярус. Реестр проверяют каждые 4 месяца и копируют каждые 7 месяцев, кроме исполнения Б.",
+          "role": "unresolved_requirement",
+          "source_file": "R87-v1.txt",
+          "fragment": "",
+          "scope_quote": ""
+        }
+      ],
+      "reason": "Уточните основание: R87, R87, пункт 1.4",
+      "type": "dates",
+      "severity": "review",
+      "confidence": "low",
+      "proposal": null,
+      "expert_review": {
+        "score": 0.7,
+        "threshold": 0.6,
+        "required": true,
+        "reason_code": "insufficient_evidence",
+        "question": "Как подтвердить основание (R87, R87, пункт 1.4) для этого пункта?",
+        "policy_version": "expert-review-v1"
+      },
+      "requirement_id": "I93/4.2~interval%7C%D0%B1"
+    }
+  ],
+  "dependencies": {
+    "I91/2.1~interval": [
+      "R87"
+    ],
+    "I91/2.1~storage": [
+      "R87"
+    ],
+    "I91/2.2": [
+      "R87"
+    ],
+    "I91/2.3": [
+      "R87"
+    ],
+    "I92/3.1": [
+      "R87"
+    ],
+    "I92/3.2": [
+      "R87"
+    ],
+    "I92/3.3": [
+      "R87"
+    ],
+    "I92/3.4": [
+      "R87"
+    ],
+    "I93/4.1": [
+      "R87"
+    ],
+    "I93/4.2": [
+      "R87"
+    ]
+  },
+  "trace": [
+    {
+      "tool": "extract_section",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.4"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I93",
+      "version": "1",
+      "section_id": "4.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I93",
+      "version": "1",
+      "section_id": "4.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "I93",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.2"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.3"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.4"
+    },
+    {
+      "tool": "extract_section",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "@edition"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I91",
+      "version": "1",
+      "section_id": "2.3"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.3"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I92",
+      "version": "1",
+      "section_id": "3.4"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I93",
+      "version": "1",
+      "section_id": "4.1"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "I93",
+      "version": "1",
+      "section_id": "4.2"
+    },
+    {
+      "tool": "verify_quote",
+      "doc_id": "R87",
+      "version": "1",
+      "section_id": "1.4"
+    }
+  ],
+  "coverage": {
+    "total_sections": 17,
+    "unprocessed": [
+      {
+        "doc_id": "I92",
+        "section_id": "3.3",
+        "version": "1",
+        "source_file": "I92-v1.txt",
+        "reason": "Не удалось извлечь однозначное требование из текста инструкции."
+      },
+      {
+        "doc_id": "R87",
+        "section_id": "1.2",
+        "version": "1",
+        "source_file": "R87-v1.txt",
+        "reason": "Не распознаны роль пункта или применимое требование."
+      },
+      {
+        "doc_id": "R87",
+        "section_id": "1.3",
+        "version": "1",
+        "source_file": "R87-v1.txt",
+        "reason": "Не распознаны роль пункта или применимое требование."
+      },
+      {
+        "doc_id": "R87",
+        "section_id": "1.4",
+        "version": "1",
+        "source_file": "R87-v1.txt",
+        "reason": "Не распознаны роль пункта или применимое требование."
+      }
+    ],
+    "empty_reason": null
+  },
+  "warnings": [],
+  "documents": [
+    {
+      "doc_id": "I91",
+      "version": "1",
+      "source_file": "I91-v1.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I91",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I91. Архив читального зала"
+      ]
+    },
+    {
+      "doc_id": "I92",
+      "version": "1",
+      "source_file": "I92-v1.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I92",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I92. Проверки в читальном зале"
+      ]
+    },
+    {
+      "doc_id": "I93",
+      "version": "1",
+      "source_file": "I93-v1.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: I93",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Инструкция I93. Учёт реестра"
+      ]
+    },
+    {
+      "doc_id": "R87",
+      "version": "1",
+      "source_file": "R87-v1.txt",
+      "metadata_quotes": [
+        "created_for_testing: true",
+        "doc_id: R87",
+        "version: 1",
+        "effective_from: 2025-01-01",
+        "Регламент R87. Учёт в читальном зале"
+      ]
+    }
+  ],
+  "work": {
+    "extracted": 19,
+    "reused_extractions": 0,
+    "checked": 10,
+    "reused_findings": 0
+  },
+  "context": {
+    "analysis_date": "2026-06-30",
+    "knowledge_sha256": "477e2423919574c7184813821e15629d85ccd9c0bb36da62f9f6cde0b72b34f6",
+    "catalog_version": "intervals-v3",
+    "extractor_version": "local-russian-requirements-v5",
+    "policy_version": "document-policy-v8"
+  }
+}

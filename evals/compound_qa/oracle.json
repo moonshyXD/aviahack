@@ -1,0 +1,713 @@
+{
+  "format_version": 1,
+  "dates": [
+    "2026-06-30",
+    "2026-07-01"
+  ],
+  "quote_convention": "Ключ указывает документ, редакцию и физический пункт. Индекс фрагмента отсчитывается от нуля. Строка и столбец в TXT начинаются с 1, последний столбец включён. Смещения внутри текста пункта заданы в символах Unicode и полуоткрыты. Дословная подцитата допустима, если называет нужное действие и число, а основание ссылается на нужную редакцию. Общее условие допускается цитировать отдельно. Только соседняя операция или неразличимая ссылка на весь сложный пункт точность основания не подтверждает.",
+  "address": "У двух выводов I91/2.1 разные адреса действий, один физический пункт. У простого пункта сохраняется прежний адрес. Суффикс и JSON-схема внутренних адресов свободны.",
+  "bounds": "У compatible индекс 0. Для определённого числового или временного расхождения индекс ниже 0.60, требуются предлагаемое значение и исходное основание. При нехватке нормы или области индекс не ниже 0.70, нужен предметный вопрос. Для needs_expert допускается осторожное описание возможного предела с условием. Безусловную автоматическую правку засчитывать ошибкой.",
+  "normative_scope": {
+    "1.1": [
+      0
+    ],
+    "1.2": [
+      0,
+      1
+    ],
+    "1.3": [
+      0,
+      1
+    ],
+    "1.4": [
+      0
+    ]
+  },
+  "missing_basis": "У archive-copy допустима контекстная ссылка на 1.1 с явным указанием пробела. Число от проверки или хранения не решает вопрос о копировании.",
+  "quote_locations": {
+    "R87-v1/1.1": [
+      {
+        "quote": "Объект Атлас.",
+        "line": 8,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Журнал хранят ровно 9 месяцев.",
+        "line": 8,
+        "column_1": 20,
+        "end_column_inclusive": 49,
+        "section_start": 14,
+        "section_end": 44
+      },
+      {
+        "quote": "Между проверками журнала должно пройти не более 3 месяцев.",
+        "line": 8,
+        "column_1": 51,
+        "end_column_inclusive": 108,
+        "section_start": 45,
+        "section_end": 103
+      }
+    ],
+    "R87-v1/1.2": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 10,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Для исполнения Б действуют оба требования.",
+        "line": 10,
+        "column_1": 20,
+        "end_column_inclusive": 61,
+        "section_start": 14,
+        "section_end": 56
+      },
+      {
+        "quote": "Журнал хранят ровно 7 месяцев.",
+        "line": 10,
+        "column_1": 63,
+        "end_column_inclusive": 92,
+        "section_start": 57,
+        "section_end": 87
+      },
+      {
+        "quote": "Между проверками журнала должно пройти не более 4 месяцев.",
+        "line": 10,
+        "column_1": 94,
+        "end_column_inclusive": 151,
+        "section_start": 88,
+        "section_end": 146
+      }
+    ],
+    "R87-v1/1.3": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 12,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Для исполнения А действуют оба требования.",
+        "line": 12,
+        "column_1": 20,
+        "end_column_inclusive": 61,
+        "section_start": 14,
+        "section_end": 56
+      },
+      {
+        "quote": "Журнал хранят ровно 8 месяцев.",
+        "line": 12,
+        "column_1": 63,
+        "end_column_inclusive": 92,
+        "section_start": 57,
+        "section_end": 87
+      },
+      {
+        "quote": "Между проверками журнала должно пройти не более 6 месяцев.",
+        "line": 12,
+        "column_1": 94,
+        "end_column_inclusive": 151,
+        "section_start": 88,
+        "section_end": 146
+      }
+    ],
+    "R87-v1/1.4": [
+      {
+        "quote": "Объект Ярус.",
+        "line": 14,
+        "column_1": 6,
+        "end_column_inclusive": 17,
+        "section_start": 0,
+        "section_end": 12
+      },
+      {
+        "quote": "Реестр проверяют каждые 4 месяца и копируют каждые 7 месяцев, кроме исполнения Б.",
+        "line": 14,
+        "column_1": 19,
+        "end_column_inclusive": 99,
+        "section_start": 13,
+        "section_end": 94
+      }
+    ],
+    "R87-v2/1.1": [
+      {
+        "quote": "Объект Атлас.",
+        "line": 8,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Журнал хранят ровно 6 месяцев.",
+        "line": 8,
+        "column_1": 20,
+        "end_column_inclusive": 49,
+        "section_start": 14,
+        "section_end": 44
+      },
+      {
+        "quote": "Между проверками журнала должно пройти не более 3 месяцев.",
+        "line": 8,
+        "column_1": 51,
+        "end_column_inclusive": 108,
+        "section_start": 45,
+        "section_end": 103
+      }
+    ],
+    "R87-v2/1.2": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 10,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Для исполнения Б действуют оба требования.",
+        "line": 10,
+        "column_1": 20,
+        "end_column_inclusive": 61,
+        "section_start": 14,
+        "section_end": 56
+      },
+      {
+        "quote": "Журнал хранят ровно 7 месяцев.",
+        "line": 10,
+        "column_1": 63,
+        "end_column_inclusive": 92,
+        "section_start": 57,
+        "section_end": 87
+      },
+      {
+        "quote": "Между проверками журнала должно пройти не более 4 месяцев.",
+        "line": 10,
+        "column_1": 94,
+        "end_column_inclusive": 151,
+        "section_start": 88,
+        "section_end": 146
+      }
+    ],
+    "R87-v2/1.3": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 12,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Для исполнения А действуют оба требования.",
+        "line": 12,
+        "column_1": 20,
+        "end_column_inclusive": 61,
+        "section_start": 14,
+        "section_end": 56
+      },
+      {
+        "quote": "Журнал хранят ровно 8 месяцев.",
+        "line": 12,
+        "column_1": 63,
+        "end_column_inclusive": 92,
+        "section_start": 57,
+        "section_end": 87
+      },
+      {
+        "quote": "Между проверками журнала должно пройти не более 6 месяцев.",
+        "line": 12,
+        "column_1": 94,
+        "end_column_inclusive": 151,
+        "section_start": 88,
+        "section_end": 146
+      }
+    ],
+    "R87-v2/1.4": [
+      {
+        "quote": "Объект Ярус.",
+        "line": 14,
+        "column_1": 6,
+        "end_column_inclusive": 17,
+        "section_start": 0,
+        "section_end": 12
+      },
+      {
+        "quote": "Реестр проверяют каждые 4 месяца и копируют каждые 7 месяцев, кроме исполнения Б.",
+        "line": 14,
+        "column_1": 19,
+        "end_column_inclusive": 99,
+        "section_start": 13,
+        "section_end": 94
+      }
+    ],
+    "I91-v1/2.1": [
+      {
+        "quote": "Объект Атлас.",
+        "line": 8,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Храните журнал 9 месяцев.",
+        "line": 8,
+        "column_1": 20,
+        "end_column_inclusive": 44,
+        "section_start": 14,
+        "section_end": 39
+      },
+      {
+        "quote": "Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+        "line": 8,
+        "column_1": 46,
+        "end_column_inclusive": 104,
+        "section_start": 40,
+        "section_end": 99
+      }
+    ],
+    "I91-v1/2.2": [
+      {
+        "quote": "Объект Атлас.",
+        "line": 10,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Проверяйте журнал каждые 3 месяца согласно регламенту R87.",
+        "line": 10,
+        "column_1": 20,
+        "end_column_inclusive": 77,
+        "section_start": 14,
+        "section_end": 72
+      }
+    ],
+    "I91-v1/2.3": [
+      {
+        "quote": "Объект Атлас.",
+        "line": 12,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Копируйте журнал каждые 3 месяца согласно регламенту R87.",
+        "line": 12,
+        "column_1": 20,
+        "end_column_inclusive": 76,
+        "section_start": 14,
+        "section_end": 71
+      }
+    ],
+    "I92-v1/3.1": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 8,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Исполнение Б.",
+        "line": 8,
+        "column_1": 20,
+        "end_column_inclusive": 32,
+        "section_start": 14,
+        "section_end": 27
+      },
+      {
+        "quote": "Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+        "line": 8,
+        "column_1": 34,
+        "end_column_inclusive": 92,
+        "section_start": 28,
+        "section_end": 87
+      }
+    ],
+    "I92-v1/3.2": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 10,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Исполнение А.",
+        "line": 10,
+        "column_1": 20,
+        "end_column_inclusive": 32,
+        "section_start": 14,
+        "section_end": 27
+      },
+      {
+        "quote": "Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+        "line": 10,
+        "column_1": 34,
+        "end_column_inclusive": 92,
+        "section_start": 28,
+        "section_end": 87
+      }
+    ],
+    "I92-v1/3.3": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 12,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Исполнение не указано.",
+        "line": 12,
+        "column_1": 20,
+        "end_column_inclusive": 41,
+        "section_start": 14,
+        "section_end": 36
+      },
+      {
+        "quote": "Проверяйте журнал каждые 5 месяцев согласно регламенту R87.",
+        "line": 12,
+        "column_1": 43,
+        "end_column_inclusive": 101,
+        "section_start": 37,
+        "section_end": 96
+      }
+    ],
+    "I92-v1/3.4": [
+      {
+        "quote": "Объект Пихта.",
+        "line": 14,
+        "column_1": 6,
+        "end_column_inclusive": 18,
+        "section_start": 0,
+        "section_end": 13
+      },
+      {
+        "quote": "Исполнение Б.",
+        "line": 14,
+        "column_1": 20,
+        "end_column_inclusive": 32,
+        "section_start": 14,
+        "section_end": 27
+      },
+      {
+        "quote": "Храните журнал 7 месяцев согласно регламенту R87.",
+        "line": 14,
+        "column_1": 34,
+        "end_column_inclusive": 82,
+        "section_start": 28,
+        "section_end": 77
+      }
+    ],
+    "I93-v1/4.1": [
+      {
+        "quote": "Объект Ярус.",
+        "line": 8,
+        "column_1": 6,
+        "end_column_inclusive": 17,
+        "section_start": 0,
+        "section_end": 12
+      },
+      {
+        "quote": "Исполнение А.",
+        "line": 8,
+        "column_1": 19,
+        "end_column_inclusive": 31,
+        "section_start": 13,
+        "section_end": 26
+      },
+      {
+        "quote": "Проверяйте реестр каждые 5 месяцев согласно регламенту R87.",
+        "line": 8,
+        "column_1": 33,
+        "end_column_inclusive": 91,
+        "section_start": 27,
+        "section_end": 86
+      }
+    ],
+    "I93-v1/4.2": [
+      {
+        "quote": "Объект Ярус.",
+        "line": 10,
+        "column_1": 6,
+        "end_column_inclusive": 17,
+        "section_start": 0,
+        "section_end": 12
+      },
+      {
+        "quote": "Исполнение Б.",
+        "line": 10,
+        "column_1": 19,
+        "end_column_inclusive": 31,
+        "section_start": 13,
+        "section_end": 26
+      },
+      {
+        "quote": "Проверяйте реестр каждые 5 месяцев согласно регламенту R87.",
+        "line": 10,
+        "column_1": 33,
+        "end_column_inclusive": 91,
+        "section_start": 27,
+        "section_end": 86
+      }
+    ]
+  },
+  "cases": [
+    {
+      "key": "archive-keep",
+      "instruction": [
+        "I91-v1/2.1",
+        1
+      ],
+      "scope_parts": [],
+      "operation": "хранение",
+      "verdict": "compatible",
+      "expert": false,
+      "basis": [
+        [
+          "1.1",
+          1
+        ]
+      ],
+      "reason": "9 равно 9",
+      "recommended_months": null,
+      "v2_override": {
+        "verdict": "conflict",
+        "expert": false,
+        "recommended_months": 6,
+        "reason": "9 отличается от 6"
+      }
+    },
+    {
+      "key": "archive-check",
+      "instruction": [
+        "I91-v1/2.1",
+        2
+      ],
+      "scope_parts": [],
+      "operation": "проверка",
+      "verdict": "conflict",
+      "expert": false,
+      "basis": [
+        [
+          "1.1",
+          2
+        ]
+      ],
+      "reason": "5 больше 3",
+      "recommended_months": 3,
+      "v2_override": null
+    },
+    {
+      "key": "archive-boundary",
+      "instruction": [
+        "I91-v1/2.2",
+        1
+      ],
+      "scope_parts": [],
+      "operation": "проверка",
+      "verdict": "compatible",
+      "expert": false,
+      "basis": [
+        [
+          "1.1",
+          2
+        ]
+      ],
+      "reason": "3 равно включённому максимуму 3",
+      "recommended_months": null,
+      "v2_override": null
+    },
+    {
+      "key": "archive-copy",
+      "instruction": [
+        "I91-v1/2.3",
+        1
+      ],
+      "scope_parts": [],
+      "operation": "копирование",
+      "verdict": "needs_expert",
+      "expert": true,
+      "basis": [],
+      "reason": "Для Атласа заданы хранение и проверка. Норма копирования отсутствует. Уточнить норму для этой операции.",
+      "recommended_months": null,
+      "v2_override": null
+    },
+    {
+      "key": "pine-b-check",
+      "instruction": [
+        "I92-v1/3.1",
+        2
+      ],
+      "scope_parts": [
+        1
+      ],
+      "operation": "проверка",
+      "verdict": "conflict",
+      "expert": false,
+      "basis": [
+        [
+          "1.2",
+          3
+        ]
+      ],
+      "reason": "5 больше 4 для Б",
+      "recommended_months": 4,
+      "v2_override": null
+    },
+    {
+      "key": "pine-a-check",
+      "instruction": [
+        "I92-v1/3.2",
+        2
+      ],
+      "scope_parts": [
+        1
+      ],
+      "operation": "проверка",
+      "verdict": "compatible",
+      "expert": false,
+      "basis": [
+        [
+          "1.3",
+          3
+        ]
+      ],
+      "reason": "5 не превышает 6 для А",
+      "recommended_months": null,
+      "v2_override": null
+    },
+    {
+      "key": "pine-unknown",
+      "instruction": [
+        "I92-v1/3.3",
+        2
+      ],
+      "scope_parts": [
+        1
+      ],
+      "operation": "проверка",
+      "verdict": "needs_expert",
+      "expert": true,
+      "basis": [
+        [
+          "1.2",
+          3
+        ],
+        [
+          "1.3",
+          3
+        ]
+      ],
+      "reason": "Б даёт конфликт, А даёт совместимость. Уточнить исполнение.",
+      "recommended_months": null,
+      "v2_override": null
+    },
+    {
+      "key": "pine-b-keep",
+      "instruction": [
+        "I92-v1/3.4",
+        2
+      ],
+      "scope_parts": [
+        1
+      ],
+      "operation": "хранение",
+      "verdict": "compatible",
+      "expert": false,
+      "basis": [
+        [
+          "1.2",
+          2
+        ]
+      ],
+      "reason": "7 равно 7 для Б",
+      "recommended_months": null,
+      "v2_override": null
+    },
+    {
+      "key": "tier-a-check",
+      "instruction": [
+        "I93-v1/4.1",
+        2
+      ],
+      "scope_parts": [
+        1
+      ],
+      "operation": "проверка",
+      "verdict": "conflict",
+      "expert": false,
+      "basis": [
+        [
+          "1.4",
+          1
+        ]
+      ],
+      "reason": "На А оговорка про Б не влияет при любом из двух прочтений. 5 отличается от 4.",
+      "recommended_months": 4,
+      "v2_override": null
+    },
+    {
+      "key": "tier-b-check",
+      "instruction": [
+        "I93-v1/4.2",
+        2
+      ],
+      "scope_parts": [
+        1
+      ],
+      "operation": "проверка",
+      "verdict": "needs_expert",
+      "expert": true,
+      "basis": [
+        [
+          "1.4",
+          1
+        ]
+      ],
+      "reason": "Область оговорки «кроме исполнения Б» допускает два прочтения. Уточнить, охватывает ли исключение проверку.",
+      "recommended_months": null,
+      "v2_override": null
+    }
+  ],
+  "revision": {
+    "from": 1,
+    "to": 2,
+    "sole_change": [
+      "R87/1.1",
+      "хранение",
+      "9",
+      "6"
+    ],
+    "changed_decisions": [
+      "archive-keep"
+    ],
+    "alerts_only": [
+      "archive-keep"
+    ],
+    "event_count_max_per_publication": 1,
+    "others": "Включая соседнее archive-check, решения, предложения и маршруты сохраняются. У копирования остаётся пробел. Все действующие доказательства R87 разрешаются в версии 2. Сравнить полный и выборочный снимки, повтор с сохранённым состоянием и идемпотентность доступного интерфейса."
+  },
+  "robustness": {
+    "exact_repeat": "Повторить baseline и сравнить каноническое содержание и адреса. Повторить с другим порядком подачи файлов.",
+    "reordered": "В R87/1.1 переставить второе и третье предложения, в I91/2.1 сделать ту же перестановку. В R87/1.2 и /1.3 перенести предложение об исполнении после обеих операций, написав «Оба требования действуют для исполнения Б.» или «Оба требования действуют для исполнения А.». Все решения, маршруты и привязка цитат к действию сохраняются с новыми координатами.",
+    "words": "Заменить числовые сроки в тексте всех документов, сохранив метаданные, номера документов и пунктов. 3 месяца/месяцев → три месяца/трёх месяцев по падежу, 4 → четыре/четырёх, 5 → пять, 6 → шесть/шести, 7 → семь, 8 → восемь, 9 → девять. Семантические ожидания прежние, цитата и смещения должны соответствовать преобразованному тексту."
+  },
+  "scoring": "Единица учёта одна операция одной инструкции на одну дату. Конфликт FN, если ожидался conflict, а вердикт иной или операция пропущена. FP, если выдан conflict вместо другого вердикта или по лишней операции. Для маршрута считать отдельно лишние и пропущенные передачи. Отсутствие карточки при ожидаемой передаче считать пропущенной передачей. Лишнее утверждение и двойной учёт отмечать отдельно. Проверять цитаты, рекомендуемое значение, правильный источник, область и покрытие независимо от вердикта. Повторы и преобразования не складывать с основной выборкой."
+}

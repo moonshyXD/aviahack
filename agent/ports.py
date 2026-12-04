@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from .domain import Address, Claim
+from .review import ReviewPolicy
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,12 @@ class Entry:
     address: Address
     version: str
     content_key: str
+    case_id: str = ""
+    source_file: str = ""
+    prior_versions: tuple[str, ...] = ()
+    source_version: str = ""
+    requirement_id: str = ""
+    scope_quote: str = ""
 
 
 @dataclass(frozen=True)
@@ -31,6 +38,8 @@ class Knowledge:
     index: str
     catalog_version: str
     fingerprint: str
+    review_policy: ReviewPolicy
+    duration_patterns: tuple[tuple[str, str], ...] = ()
 
 
 class Snapshot(Protocol):

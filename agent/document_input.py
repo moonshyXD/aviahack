@@ -1,0 +1,301 @@
+"""Read local text-bearing documents and retain their section and file addresses."""
+
+import codecs
+import re
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
+
+from .ports import Section
+from .calendar_dates import single_date
+
+
+@dataclass(frozen=True)
+class DocumentSection(Section):
+    role: str
+    object_id: str
+    variant: str
+    priority: int
+    basis: str
+    heading: str
+    columns: tuple[tuple[str, str], ...] = ()
+    condition: str = ""
+    ambiguous_variant: str = ""
+
+
+DOCUMENT_TYPES = {
+    "инструкция": ("instruction", 0), "руководство": ("instruction", 0),
+    "регламент": ("general", 1), "стандарт": ("general", 2),
+    "норматив": ("general", 3), "нормативный документ": ("general", 3), "нормативный акт": ("general", 3),
+    "положение": ("general", 0), "технологическая карта": ("instruction", 0), "приложение": ("exception", 0),
+}
+TYPES = "|".join(sorted(DOCUMENT_TYPES, key=len, reverse=True))
+TITLE = re.compile(rf"^(?:(?:тип(?: документа)?|вид(?: документа)?|документ|название(?: документа)?|наименование(?: документа)?)\s*:\s*)?(?:(?:рабочая|технологическая|эксплуатационная|техническая|технический|отраслевой|государственный)\s+)?(?P<kind>{TYPES})\b", re.I)
+CODE = r"(?:[A-ZА-ЯЁ]{1,12}(?:[-‑–/][A-Za-zА-Яа-яЁё0-9]+)+(?:\.\d+)*|[A-ZА-ЯЁ]{1,8}\d+(?:\.\d+)*)"
+NUMBER = re.compile(r"^[ \t]*(?:(?:п\.|пункт)\s*)?(\d+(?:\.\d+)*)(?:[.)](?=\s|$)|(?=\s|$))[ \t]*", re.I | re.M)
+VERSION = re.compile(r"\b(?:редакци[яи]|ред\.|версия|version)(?:\s+от)?\s*[:№]?\s*(\d+(?:[.\-/]\d+)*|[A-ZА-ЯЁ](?!\w))\b", re.I)
+EFFECTIVE = re.compile(r"(?:действует\s+с|вступает\s+в\s+силу\s+с|(?:дата\s+)?вступления\s+в\s+силу|введ[её]н[ао]?\s+с|начало\s+действия|effective_from)\s*[:=]?\s*(\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})", re.I)
+ID_FIELD = re.compile(r"^(?:doc_id|id(?: документа)?|код(?: документа)?|шифр(?: документа)?|идентификатор(?: документа)?|обозначение(?: документа)?)\s*[:=]\s*(.+)$", re.I)
+OBJECT_FIELD = re.compile(r"^(?:объект(?: контроля| проверки)?|изделие|object_id)\s*[:=]\s*(.+)$", re.I)
+VARIANT_FIELD = re.compile(r"^(?:исполнение|модификация|вариант|variant)\s*[:=]\s*(.+)$", re.I)
+BASIS_FIELD = re.compile(r"^(?:основание|нормативное основание|ссылочный документ)\s*:\s*(.+)$", re.I)
+
+
+def read_docx(path: Path) -> str:
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    try:
+        with ZipFile(path) as archive:
+            document = ElementTree.fromstring(archive.read("word/document.xml"))
+    except (KeyError, BadZipFile, ElementTree.ParseError, RuntimeError) as error:
+        raise ValueError(f"{path.name}: не удалось прочитать основной текст DOCX.") from error
+
+    def blocks(node):
+        if node.tag == ns + "p":
+            fragments = []
+            for element in node.iter():
+                if element.tag == ns + "t" and element.text:
+                    fragments.append(element.text)
+                elif element.tag in (ns + "tab", ns + "br", ns + "cr"):
+                    fragments.append("\t" if element.tag == ns + "tab" else "\n")
+            yield "".join(fragments)
+        elif node.tag == ns + "tr":
+            yield "\t".join("\n".join(blocks(cell)) for cell in node.findall(ns + "tc"))
+        else:
+            for child in node:
+                yield from blocks(child)
+
+    return "\n".join(blocks(document))
+
+
+def read_pdf(path: Path) -> tuple[str, list[str]]:
+    try:
+        from pypdf import PdfReader
+        from pypdf.errors import PyPdfError
+    except ImportError as error:
+        raise ValueError("Для PDF установите pypdf из requirements.txt.") from error
+    try:
+        with path.open("rb") as stream:
+            pages = [page.extract_text() or "" for page in PdfReader(stream).pages]
+    except (PyPdfError, ValueError, KeyError) as error:
+        raise ValueError(f"{path.name}: не удалось прочитать текст PDF.") from error
+    missing = [f"{path.name}: на странице {i} нет извлекаемого текста."
+               for i, page in enumerate(pages, 1) if not page.strip()]
+    return "\n".join(pages), missing
+
+
+def read_text(path: Path) -> tuple[str, list[str]]:
+    suffix = path.suffix.lower()
+    if suffix == ".txt":
+        data = path.read_bytes()
+        warnings = []
+        if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+            text = data.decode("utf-16")
+        else:
+            try:
+                text = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text = data.decode("cp1251")
+                if not re.search(r"[А-Яа-яЁё]", text):
+                    raise ValueError(f"{path.name}: неизвестная кодировка TXT.")
+                warnings.append(f"{path.name}: текст прочитан в Windows-1251.")
+        if re.search(r"[\x00-\x08\x0e-\x1f\x7f-\x9f]", text):
+            raise ValueError(f"{path.name}: управляющие байты в текстовом файле.")
+        return text, warnings
+    if suffix == ".docx":
+        return read_docx(path), []
+    if suffix == ".pdf":
+        return read_pdf(path)
+    raise ValueError(f"{path.name}: поддерживаются TXT, DOCX, PDF и снимок JSON.")
+
+
+def title_id(suffix: str) -> str:
+    quoted = re.match(r'[«"]([^»"]+)[»"]', suffix)
+    if quoted:
+        return quoted[1]
+    identifier = re.match(rf"(?:(?i:организации|предприятия)\s+)?({CODE}|[A-ZА-ЯЁ]{{1,8}})(?=$|[,;(.\s])", suffix)
+    return identifier[1] if identifier else ""
+
+
+AMENDMENT_ACTION = re.compile(r"\b(отменить|исключить|сохранить|дополнить|добавить)\b", re.I)
+LOCATOR = r"\d+(?:\.\d+)*"
+POINT = r"(?:пункт(?:ы|а)?\s+|пп?\.\s*)"
+LOCATORS = re.compile(rf"{POINT}{LOCATOR}(?:(?:\s*,\s*(?:и\s+)?|\s+(?:и|а также)\s+)(?:{POINT})?{LOCATOR})*", re.I)
+
+
+def amendment_actions(line: str, fields: dict) -> bool:
+    actions = list(AMENDMENT_ACTION.finditer(line))
+    for i, action in enumerate(actions):
+        verb = action[1].casefold()
+        if verb in {"дополнить", "добавить"}:
+            continue
+        end = actions[i + 1].start() if i + 1 < len(actions) else len(line)
+        body = re.sub(r"(?:\s+и|\s+а также)?[\s,;.]*$", "", line[action.end():end].strip())
+        if not LOCATORS.fullmatch(body) or re.search(r"\bне\s*$", line[:action.start()], re.I):
+            fields["amendment_uncertain"] = True
+            continue
+        key = "retained" if verb == "сохранить" else "removed"
+        fields[key] = tuple(dict.fromkeys((*fields[key], *re.findall(LOCATOR, body))))
+    return bool(actions)
+
+
+def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]]]:
+    fields = dict(doc_id="", version="", effective_from="", effective_until="", edition_text="",
+                  amendment_base="", removed=(), retained=(), amendment_uncertain=False,
+                  role="", priority=0, object_id="", variant="", basis="", heading="", metadata_quotes=[])
+    remaining = []
+    for i, raw in enumerate(header.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        title = TITLE.match(line)
+        if title:
+            fields["heading"] = line
+            fields["role"], fields["priority"] = DOCUMENT_TYPES[title["kind"].casefold()]
+            suffix = line[title.end():].strip(" №:-—")
+            if not fields["doc_id"]:
+                fields["doc_id"] = title_id(suffix)
+        consumed = bool(title) or bool(re.match(r"^таблица\s+\d+\s*[.—:]\s*\D+$", line, re.I))
+        consumed = consumed or bool(re.fullmatch(r"created_for_testing\s*:\s*(?:true|false)", line, re.I))
+        document_id = re.fullmatch(rf"(?i:документ)\s*:\s*({CODE})", line)
+        if document_id:
+            fields["doc_id"] = document_id[1]
+            consumed = True
+        for key, pattern in (("doc_id", ID_FIELD), ("object_id", OBJECT_FIELD),
+                             ("variant", VARIANT_FIELD), ("basis", BASIS_FIELD)):
+            match = pattern.match(line)
+            if match:
+                fields[key] = match[1].strip(" .«»\"")
+                consumed = True
+                break
+        if title or re.match(r"^(?:редакция\b|версия\b|ред\.|version\b)", line, re.I):
+            version = VERSION.search(line)
+            if version:
+                fields["version"] = version[1]
+                fields["edition_text"] = line
+                consumed = True
+        effective = EFFECTIVE.search(line)
+        if effective and (title or consumed or effective.start() == 0):
+            value = effective[1]
+            if "." in value:
+                value = "-".join(reversed(value.split(".")))
+            fields["effective_from"] = date.fromisoformat(value).isoformat()
+            consumed = True
+        dated = single_date(line)
+        if dated and re.match(r"^(?:effective_to\s*[:=]|действует\s+(?:до|по)\b)", line, re.I):
+            fields["effective_until"] = (dated[0] + timedelta(days=1)).isoformat()
+            consumed = True
+        if re.match(r"^(?:опубликован[оа]?\b|дата публикации\s*:|(?:с\s+.+?\s+)?полностью заменяет\s+)", line, re.I):
+            if dated and re.match(r"^с\s+", line, re.I):
+                fields["effective_from"] = dated[0].isoformat()
+            consumed = True
+        amendment = re.search(r"\b(?:дополняет|вносит изменения в)\s+редакцию\s*[№:]?\s*(\d+(?:\.\d+)*)", line, re.I)
+        if amendment:
+            fields["amendment_base"] = amendment[1]
+            consumed = True
+        if fields["amendment_base"]:
+            consumed = amendment_actions(line, fields) or consumed
+        if consumed:
+            fields["metadata_quotes"].append(line)
+        if not consumed or (title and re.search(r"\b(?:устанавливает|предписывает|требует)\b", line, re.I)):
+            remaining.append((i, raw))
+    fields["doc_id"] = fields["doc_id"] or path.stem
+    return fields, remaining
+
+
+TABLE_LABEL = re.compile(
+    r"пункт|номер|идентификатор|объект|изделие|агрегат|узел|исполнение|параметр|характеристика|значение|"
+    r"требование|основание|источник|единиц|масса|зазор|толщина|диаметр|интервал|предельн|допуск|^№|"
+    r"наименование|примечание|документ|величина|вариант|модификация|модель|ссылк|результат|^код|^ед\.\s*изм", re.I)
+
+
+def table_cells(line: str, separator: str) -> list[str]:
+    if separator == "spaces":
+        return re.split(r"\s{2,}", line.strip())
+    return [cell.strip() for cell in line.strip().strip("|").split(separator)]
+
+
+def split_sections(text: str) -> tuple[str, list[dict], list[str]]:
+    header, rows, table_headers = [], [], []
+    labels = []
+    separator = ""
+    current = None
+    started = False
+    for i, line in enumerate(text.splitlines(keepends=True), 1):
+        possible = next((sep for sep in ("|", "\t", ";") if sep in line), "")
+        if not possible and re.search(r" {2,}", line.strip()):
+            possible = "spaces"
+        cells = table_cells(line, possible) if possible else []
+        marker = NUMBER.match(line)
+        header_cells = table_cells(line[marker.end():], possible) if marker and possible else cells
+        if len(header_cells) >= 2 and all(TABLE_LABEL.search(cell) and not re.search(r"\d", cell) for cell in header_cells):
+            if current and "\n" not in current["text"].strip() and len(current["text"].split()) <= 7:
+                title = current["text"].strip()
+                if re.match(r"^(?:таблица|перечень|параметры|показатели|контроль)\b", title, re.I) and not re.search(r"\d|долж|требу|обяз|запрещ|нельзя", title, re.I):
+                    table_headers.append(title)
+                    rows.remove(current)
+            labels, separator = header_cells, possible
+            table_headers.append(line.strip())
+            current = None
+            started = True
+            continue
+        if separator and possible == separator:
+            if re.fullmatch(r"[\s|:;+\-–]+", line):
+                continue
+            if marker and separator == "spaces":
+                cells = table_cells(line[marker.end():], separator)
+                if re.search(r"пункт|^№|^номер", labels[0], re.I):
+                    cells.insert(0, marker[1])
+            if len(cells) == len(labels):
+                columns = tuple(zip(labels, cells))
+                ident = next((value for label, value in columns if re.search(r"пункт|^№|^номер", label, re.I)), "")
+                ident = re.sub(r"^(?:п\.|пункт)\s*", "", ident, flags=re.I).rstrip(".)")
+                rows.append(dict(section_id=ident or (marker[1] if marker else f"абзац-{i}"),
+                                 text=line.strip(), columns=columns))
+                current = None
+                continue
+        if line.strip():
+            labels, separator = [], ""
+        marker = NUMBER.match(line)
+        if marker:
+            current = dict(section_id=marker[1], text=line[marker.end():])
+            rows.append(current)
+            started = True
+        elif current is not None:
+            current["text"] += line
+        elif not started:
+            header.append(line)
+        elif line.strip():
+            rows.append(dict(section_id=f"абзац-{i}", text=line.strip()))
+    return "".join(header), rows, table_headers
+
+
+def document_record(path: Path) -> tuple[dict, list[str]]:
+    text, warnings = read_text(path)
+    if not text.strip():
+        raise ValueError(f"{path.name}: отсутствует извлекаемый текст.")
+    header, body_rows, table_headers = split_sections(text)
+    meta, remaining = header_metadata(header, path)
+    meta["metadata_quotes"].extend(table_headers)
+    identity = dict(doc_id=meta["doc_id"], version=meta["version"] or "не указана")
+    context = {k: meta[k] for k in ("role", "object_id", "variant", "priority", "basis", "heading", "metadata_quotes")}
+    context.update(identity, source_file=path.name)
+    rows = []
+    if meta["edition_text"]:
+        rows.append(dict(context, section_id="@edition", text=meta["edition_text"], role="edition"))
+    for number, line in remaining:
+        rows.append(dict(context, section_id=f"абзац-{number}", text=line.strip()))
+    for item in body_rows:
+        body = item["text"].strip()
+        if body:
+            rows.append({**context, **item, "text": body})
+        else:
+            warnings.append(f"{path.name}, пункт {item['section_id']}: отсутствует текст.")
+    if not rows:
+        warnings.append(f"{path.name}: в документе отсутствует текст пунктов.")
+    if len({row["section_id"] for row in rows}) != len(rows):
+        raise ValueError(f"{path.name}: номер пункта повторяется в одной редакции.")
+    return dict(identity, effective_from=meta["effective_from"], effective_until=meta["effective_until"],
+                amendment_base=meta["amendment_base"], removed=meta["removed"], retained=meta["retained"],
+                amendment_uncertain=meta["amendment_uncertain"], sections=rows), warnings

@@ -1,0 +1,8 @@
+created_for_testing: true
+doc_id: A32
+version: 1
+effective_from: 2026-01-01
+
+Положение A32
+
+4.1. Объект Иней. Интервал контроля: 9 месяцев.

@@ -1,0 +1,197 @@
+{
+  "calendar": {
+    "states": {
+      "2027-02-28": [
+        {
+          "target": "list.txt#2.1",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "atlas.txt#1.1",
+            "bilet.txt#3.1"
+          ]
+        },
+        {
+          "target": "list.txt#2.2",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "atlas.txt#1.1"
+          ]
+        },
+        {
+          "target": "list.txt#2.3",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "atlas.txt#1.2"
+          ]
+        },
+        {
+          "target": "list.txt#2.4",
+          "verdict": "needs_expert",
+          "months": null,
+          "basis": [],
+          "mentions": "R404"
+        }
+      ],
+      "2027-03-01": [
+        {
+          "target": "list.txt#2.1",
+          "verdict": "conflict",
+          "months": 6,
+          "basis": [
+            "atlas.txt#1.1"
+          ]
+        },
+        {
+          "target": "list.txt#2.2",
+          "verdict": "conflict",
+          "months": 9,
+          "basis": [
+            "atlas.txt#1.1",
+            "anons.txt#3.1"
+          ]
+        },
+        {
+          "target": "list.txt#2.3",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "atlas.txt#1.2"
+          ]
+        },
+        {
+          "target": "list.txt#2.4",
+          "verdict": "needs_expert",
+          "months": null,
+          "basis": [],
+          "mentions": "R404"
+        }
+      ]
+    },
+    "transitions": [
+      [
+        "2027-02-28",
+        "2027-03-01",
+        [
+          "list.txt#2.1",
+          "list.txt#2.2"
+        ]
+      ],
+      [
+        "2027-03-01",
+        "2027-03-01",
+        []
+      ],
+      [
+        "2027-03-01",
+        "2027-02-28",
+        [
+          "list.txt#2.1",
+          "list.txt#2.2"
+        ]
+      ]
+    ]
+  },
+  "parallel": {
+    "states": {
+      "2027-04-04": [
+        {
+          "target": "list.txt#8.1",
+          "verdict": "needs_expert",
+          "months": null,
+          "basis": [
+            "metka.txt#4.1",
+            "metka.txt#4.2"
+          ]
+        },
+        {
+          "target": "list.txt#8.2",
+          "verdict": "conflict",
+          "months": 11,
+          "basis": [
+            "cobalt.txt#1.4"
+          ]
+        }
+      ]
+    },
+    "transitions": []
+  },
+  "tie": {
+    "states": {
+      "2027-03-05": [
+        {
+          "target": "list.txt#5.2",
+          "verdict": "needs_expert",
+          "months": null,
+          "basis": []
+        }
+      ]
+    },
+    "transitions": [],
+    "tie": "R35"
+  },
+  "references": {
+    "states": {
+      "2027-05-01": [
+        {
+          "target": "sverka.txt#5.1",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "rannee.txt#1.6"
+          ]
+        },
+        {
+          "target": "sverka.txt#5.2",
+          "verdict": "reference_issue",
+          "months": null,
+          "basis": [],
+          "mentions": "9.9"
+        },
+        {
+          "target": "sverka.txt#5.3",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "rannee.txt#1.6"
+          ]
+        }
+      ],
+      "2027-05-02": [
+        {
+          "target": "sverka.txt#5.1",
+          "verdict": "reference_issue",
+          "months": null,
+          "basis": [],
+          "mentions": "R62"
+        },
+        {
+          "target": "sverka.txt#5.2",
+          "verdict": "reference_issue",
+          "months": null,
+          "basis": [],
+          "mentions": "9.9"
+        },
+        {
+          "target": "sverka.txt#5.3",
+          "verdict": "compatible",
+          "months": null,
+          "basis": [
+            "pozdee.txt#1.6"
+          ]
+        }
+      ]
+    },
+    "transitions": [
+      [
+        "2027-05-01",
+        "2027-05-02",
+        [
+          "sverka.txt#5.1"
+        ]
+      ]
+    ]
+  }
+}
