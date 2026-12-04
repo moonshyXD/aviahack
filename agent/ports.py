@@ -8,6 +8,8 @@ from .domain import Address, Claim
 
 @dataclass(frozen=True)
 class Entry:
+    """content_key identifies the section text and inherited analysis context."""
+
     address: Address
     version: str
     content_key: str
@@ -17,6 +19,9 @@ class Entry:
 class Section:
     entry: Entry
     text: str
+
+    def contains_quote(self, quote: str) -> bool:
+        return isinstance(quote, str) and bool(quote.strip()) and quote in self.text
 
 
 @dataclass(frozen=True)
@@ -29,10 +34,15 @@ class Knowledge:
 
 
 class Snapshot(Protocol):
+    """One immutable manifest with unique addresses and one version per document."""
+
     analysis_date: str
 
     def manifest(self) -> tuple[Entry, ...]: ...
-    def read(self, address: Address) -> Section: ...
+
+    def read(self, address: Address) -> Section:
+        """Return the advertised section, raising KeyError or OSError if unavailable."""
+        ...
 
 
 class Extractor(Protocol):
@@ -42,4 +52,6 @@ class Extractor(Protocol):
 
 
 class CandidateSearch(Protocol):
+    """Return candidate addresses. The result can be incomplete or include stale hits."""
+
     def search(self, instruction: Claim) -> tuple[Address, ...]: ...
