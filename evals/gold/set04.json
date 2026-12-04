@@ -1,0 +1,49 @@
+{
+  "sources": {
+    "p33": {
+      "doc_id": "P68",
+      "version": "2",
+      "required_fragments": [
+        "Для исполнения Д интервал контроля: 16 месяцев"
+      ]
+    },
+    "p26": {
+      "doc_id": "I54",
+      "version": "4",
+      "required_fragments": [
+        "Исполнение Д",
+        "Интервал контроля: 10 месяцев",
+        "Основание: регламент R32"
+      ]
+    },
+    "p15": {
+      "doc_id": "R32",
+      "version": "3",
+      "required_fragments": [
+        "Интервал контроля: 6 месяцев",
+        "Исключения: приложение P68"
+      ]
+    },
+    "p81": {
+      "doc_id": "P68",
+      "version": "2",
+      "required_fragments": [
+        "Для исполнения Д интервал контроля: 10 месяцев"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case_id": "p26",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "sources": [
+        "p26",
+        "p15",
+        "p81",
+        "p33"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "findings": [
+    {
+      "case_id": "p41",
+      "verdict": "conflict",
+      "rule_id": "explicit_exception",
+      "recommended_months": 18,
+      "evidence": [
+        {
+          "doc_id": "D17",
+          "version": "2",
+          "section_id": "p41",
+          "quote": "Объект Кедр. Исполнение Б. Интервал контроля: 24 месяца. Основание: регламент R63."
+        },
+        {
+          "doc_id": "R63",
+          "version": "1",
+          "section_id": "p12",
+          "quote": "Объект Кедр. Интервал контроля: 12 месяцев. Исключения: приложение P84."
+        },
+        {
+          "doc_id": "P84",
+          "version": "3",
+          "section_id": "p73",
+          "quote": "Объект Кедр. Для исполнения Б интервал контроля: 18 месяцев."
+        }
+      ]
+    },
+    {
+      "case_id": "p46",
+      "verdict": "compatible",
+      "rule_id": "explicit_exception",
+      "recommended_months": null,
+      "evidence": [
+        {
+          "doc_id": "D17",
+          "version": "2",
+          "section_id": "p46",
+          "quote": "Объект Кедр. Исполнение Б. Интервал контроля: 18 месяцев. Основание: регламент R63."
+        },
+        {
+          "doc_id": "R63",
+          "version": "1",
+          "section_id": "p12",
+          "quote": "Объект Кедр. Интервал контроля: 12 месяцев. Исключения: приложение P84."
+        },
+        {
+          "doc_id": "P84",
+          "version": "3",
+          "section_id": "p73",
+          "quote": "Объект Кедр. Для исполнения Б интервал контроля: 18 месяцев."
+        }
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "doc_id": "D17",
+      "version": "2",
+      "section_id": "p41",
+      "tool": "read_section"
+    },
+    {
+      "doc_id": "D17",
+      "version": "2",
+      "section_id": "p46",
+      "tool": "read_section"
+    },
+    {
+      "doc_id": "R63",
+      "version": "1",
+      "section_id": "p12",
+      "tool": "read_section"
+    },
+    {
+      "doc_id": "P84",
+      "version": "3",
+      "section_id": "p73",
+      "tool": "read_section"
+    }
+  ]
+}

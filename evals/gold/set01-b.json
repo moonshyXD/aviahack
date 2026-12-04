@@ -1,0 +1,62 @@
+{
+  "sources": {
+    "p73": {
+      "doc_id": "P84",
+      "version": "4",
+      "required_fragments": [
+        "Для исполнения Б интервал контроля: 24 месяца"
+      ]
+    },
+    "p46": {
+      "doc_id": "D17",
+      "version": "2",
+      "required_fragments": [
+        "Исполнение Б",
+        "Интервал контроля: 18 месяцев",
+        "Основание: регламент R63"
+      ]
+    },
+    "p41": {
+      "doc_id": "D17",
+      "version": "2",
+      "required_fragments": [
+        "Исполнение Б",
+        "Интервал контроля: 24 месяца",
+        "Основание: регламент R63"
+      ]
+    },
+    "p12": {
+      "doc_id": "R63",
+      "version": "1",
+      "required_fragments": [
+        "Интервал контроля: 12 месяцев",
+        "Исключения: приложение P84"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case_id": "p41",
+      "verdict": "compatible",
+      "rule_id": "explicit_exception",
+      "recommended_months": null,
+      "sources": [
+        "p41",
+        "p12",
+        "p73"
+      ],
+      "compatible_months": 24
+    },
+    {
+      "case_id": "p46",
+      "verdict": "conflict",
+      "rule_id": "explicit_exception",
+      "recommended_months": 24,
+      "sources": [
+        "p46",
+        "p12",
+        "p73"
+      ]
+    }
+  ]
+}
