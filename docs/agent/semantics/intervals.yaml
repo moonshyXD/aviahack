@@ -1,0 +1,15 @@
+{
+  "version": "intervals-v1",
+  "parameter": "interval",
+  "dimension": "calendar_time",
+  "canonical_unit": "calendar_month",
+  "supported_operators_in_mock": ["equality"],
+  "applicability_dimensions": ["object", "variant"],
+  "evidence_roles": ["target_instruction", "general_requirement", "exception"],
+  "relations": ["refers_to", "exception_to"],
+  "rule_ids": {
+    "general_interval": "Общий срок из применимого регламента",
+    "explicit_exception": "Явное исключение для того же объекта и исполнения",
+    "missing_evidence": "Не хватает основания для однозначного выбора"
+  }
+}
