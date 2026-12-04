@@ -3,6 +3,7 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from http.client import HTTPConnection
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -47,6 +48,8 @@ class HTTP:
             assert resp.status in acceptable, (method, path, resp.status, payload.decode()[:600])
             if resp.status >= 400:
                 assert resp.headers.get_content_type() == "application/problem+json"
+            if resp.status == 201:
+                assert resp.headers["Location"] == "/api/runs/" + json.loads(payload)["run_id"]
             return payload if raw else json.loads(payload)
 
     def get(self, path):
@@ -108,6 +111,58 @@ def verify_candidates(run_id):
         assert Address("R", "1") in port.search(Claim("instruction", object_id="Вал", quote="Интервал контроля"))
 
 
+def check_upload_limit(base):
+    limit = 24 * 1024**2
+    address = urlsplit(base).netloc
+    for chunked in (False, True):
+        conn = HTTPConnection(address, timeout=15)
+        try:
+            if chunked:
+                block = b" " * (256 * 1024)
+                chunks = iter([block] * (limit // len(block)) + [b"x"])
+                conn.request("POST", "/api/sets", body=chunks, headers={"Content-Type": "application/json"},
+                             encode_chunked=True)
+            else:
+                conn.putrequest("POST", "/api/sets")
+                conn.putheader("Content-Type", "application/json")
+                conn.putheader("Content-Length", str(limit + 1))
+                conn.putheader("Expect", "100-continue")
+                conn.endheaders()
+            with conn.getresponse() as response:
+                assert response.status == 413 and json.load(response)["status"] == 413
+        finally:
+            conn.close()
+
+
+def http_contract(http, run_path):
+    endpoint = http.base + "/api/sets"
+    for content, media, status in ((b"{", "application/json", 400), (b"{}", "text/plain", 415),
+                                   (b"{}", "application/vnd.test+json", 422)):
+        try:
+            urlopen(Request(endpoint, data=content, headers={"Content-Type": media}), timeout=10)
+        except HTTPError as exc:
+            with exc:
+                assert exc.code == status and exc.headers.get_content_type() == "application/problem+json"
+                error = json.load(exc)
+                assert error["type"] == "about:blank" and error["status"] == status and error["detail"]
+        else:
+            raise AssertionError(f"Ожидался HTTP {status}")
+    with urlopen(Request(endpoint, method="OPTIONS"), timeout=10) as response:
+        assert set(response.headers["Allow"].split(", ")) == {"GET", "HEAD", "OPTIONS", "POST"}
+    with urlopen(Request(endpoint, method="HEAD"), timeout=10) as response:
+        assert response.status == 200 and not response.read()
+    path = http.base + run_path + "/files/" + quote("регламент.txt")
+    with urlopen(Request(path, headers={"Range": "bytes=1-4"}), timeout=10) as response:
+        expected = base64.b64decode(rule(12, 1)["content_base64"])
+        assert response.status == 206 and response.read() == expected[1:5]
+        assert response.headers["Content-Range"] == f"bytes 1-4/{len(expected)}"
+        assert quote("регламент.txt") in response.headers["Content-Disposition"]
+    http.request("GET", "/api/runs/invalid-uuid", expected=404)
+    http.request("GET", run_path.replace("-", ""), expected=404)
+    http.request("PATCH", "/api/sets", expected=405)
+    check_upload_limit(http.base)
+
+
 def real_demo(http, compose):
     def es_ready():
         return compose("exec", "-T", "search", "curl", "-fsS",
@@ -122,6 +177,7 @@ def real_demo(http, compose):
                    files=[target(), rule(12, 1)])
     init = http.request("POST", "/api/sets", request, 201)
     run1 = "/api/runs/" + init["run_id"]
+    http_contract(http, run1)
     assert init["index_status"] == "ready", init
     assert http.get(run1 + "/cards")["items"][0]["after"]["verdict"] == "compatible"
     query = "/search?" + urlencode({"q": "контроль"})
