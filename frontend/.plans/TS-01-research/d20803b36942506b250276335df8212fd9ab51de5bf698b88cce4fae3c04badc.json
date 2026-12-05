@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "mode": "online",
+  "task": "TS-01",
+  "actor": "lead",
+  "source": {
+    "id": "fuzzingbook",
+    "repository": "uds-se/fuzzingbook",
+    "revision": "ba366ece058f1841e1b8d0fb52a42113ece4668a",
+    "path": "notebooks/GUIFuzzer.ipynb",
+    "git_sha1": "c02deb877001456911ba2d23031c29d7b0425357",
+    "sha256": "4dde44aea752a806ac5e0eb9ab8bd3a3337ca4542003d5aaadfd9ba3aa5b07fa",
+    "bytes": 107905,
+    "url": "https://raw.githubusercontent.com/uds-se/fuzzingbook/ba366ece058f1841e1b8d0fb52a42113ece4668a/notebooks/GUIFuzzer.ipynb"
+  },
+  "locator": {
+    "kind": "file"
+  },
+  "title": "",
+  "total_lines": 1151,
+  "document_unit_count": 1,
+  "extractor": "formats-2-pypdf-7.1.0",
+  "start": 1,
+  "end": 18,
+  "passage": "# Testing Graphical User Interfaces\n\nIn this chapter, we explore how to generate tests for Graphical User Interfaces (GUIs), abstracting from our [previous examples on Web testing](WebFuzzer.ipynb).  Building on general means to extract user interface elements and activate them, our techniques generalize to arbitrary graphical user interfaces, from rich Web applications to mobile apps, and systematically explore user interfaces through forms and navigation elements.\nfrom bookutils import YouTubeVideo\nYouTubeVideo('79-HRgFot4k')\n**Prerequisites**\n\n* We build on the Web server introduced in the [chapter on Web testing](WebFuzzer.ipynb).\n## Synopsis\n<!-- Automatically generated. Do not edit. -->\n\nTo [use the code provided in this chapter](Importing.ipynb), write\n\n```python\n>>> from fuzzingbook.GUIFuzzer import <identifier>\n```\n\nand then make use of the following features.\n",
+  "passage_sha256": "34ee334da40c3c5c71b6c5e709fe6a7af51ef9fa22a95f6a63ecadfc1ee801bd",
+  "access": "online; selected file held in process memory, no durable original or full repository download"
+}

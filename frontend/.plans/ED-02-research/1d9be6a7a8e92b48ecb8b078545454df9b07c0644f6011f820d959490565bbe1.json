@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "mode": "online",
+  "task": "ED-02",
+  "actor": "lead",
+  "source": {
+    "id": "bytebytego-system-design",
+    "repository": "ByteByteGoHq/system-design-101",
+    "revision": "b28380a4710c5ec9638ec037d4168e288f334cba",
+    "path": "data/guides/top-6-cases-to-apply-idempotency.md",
+    "git_sha1": "4d15ce48779aaddaf5b266f1bb63711fc5a2a8fe",
+    "sha256": "176e53e4c8ef7d86bee53f0f7e4b4d1f3368f2b06bb53b403462695b5aa7a539",
+    "bytes": 1897,
+    "url": "https://raw.githubusercontent.com/ByteByteGoHq/system-design-101/b28380a4710c5ec9638ec037d4168e288f334cba/data/guides/top-6-cases-to-apply-idempotency.md"
+  },
+  "locator": {
+    "kind": "file"
+  },
+  "title": "",
+  "total_lines": 40,
+  "document_unit_count": 1,
+  "extractor": "online-text-1",
+  "start": 15,
+  "end": 25,
+  "passage": "\nIdempotency is essential in various scenarios, particularly where operations might be retried or executed multiple times. Here are the top 6 use cases where idempotency is crucial:\n\n## 1. RESTful API Requests\n\nWe need to ensure that retrying an API request does not lead to multiple executions of the same operation. Implement idempotent methods (like PUT and DELETE) to maintain consistent resource states.\n\n## 2. Payment Processing\n\nWe need to ensure that customers are not charged multiple times due to retries or network issues. Payment gateways often need to retry transactions; idempotency ensures only one charge is made.\n\n",
+  "passage_sha256": "391fe30b80b2188f40c24284569a10d1a9058ffcb8c31bdf201fa16026f85231",
+  "access": "online; selected file held in process memory, no durable original or full repository download"
+}

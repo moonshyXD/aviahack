@@ -1,0 +1,399 @@
+import { openUpload } from "./upload";
+import * as api from "./agent";
+import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
+import { highlightedQuote, highlightedProposal } from "./highlight";
+import { citationLabel, changeSummary, emptyReport, docTitle, explainFinding, findingAddress, target } from "./presentation";
+import { runLabel } from "./reader";
+import { escapeHtml as e, select } from "./ui";
+
+const panel = select<HTMLDialogElement>("#results");
+const list = select("#results-list"),
+  status = select("#results-status");
+const typeFilter = select<HTMLSelectElement>("#result-type"),
+  severityFilter = select<HTMLSelectElement>("#result-severity");
+const types: Record<string, string> = {
+  dates: "Даты и сроки",
+  numeric: "Числовые значения",
+  units: "Единицы измерения",
+  revision: "Редакция",
+  terminology: "Терминология",
+  modality: "Обязательность",
+  norm_limits: "Совместимость норм",
+  norm_priority: "Приоритет нормы",
+};
+const severities: Record<string, string> = {
+  high: "Высокая",
+  medium: "Средняя",
+  low: "Низкая",
+  review: "Уточняет эксперт",
+  info: "Информационная",
+};
+const verdicts: Record<string, string> = {
+  compatible: "Согласовано",
+  conflict: "Расхождение",
+  needs_expert: "Нужен эксперт",
+};
+const verbs: Record<api.DecisionAction, string> = {
+  accepted: "Принять",
+  rejected: "Отклонить",
+  modified: "Изменить",
+  referred: "Передать эксперту",
+};
+const dateTime = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "medium" });
+let active: api.Snapshot | undefined,
+  tab: "findings" | "history" = "findings";
+let owner: AbortController | undefined,
+  busy = false,
+  journalReady = false;
+let editing: string | undefined, pending: api.DecisionRequest | undefined;
+let onSaved: (run: api.Snapshot, event: api.DecisionEvent) => void;
+let onSource: (run: api.Snapshot, evidence: api.Evidence, caseId: string) => void;
+
+function options(rows: string[], labels: Record<string, string>, all: string) {
+  return (
+    '<option value="">' +
+    all +
+    "</option>" +
+    Array.from(new Set(rows))
+      .sort()
+      .map((key) => '<option value="' + e(key) + '">' + e(labels[key] || key) + "</option>")
+      .join("")
+  );
+}
+function toolsFor(run: api.Snapshot, c: api.EditorialCase) {
+  if (!c.actions.length || run.journal.head_id !== run.run_id || !journalReady) return "";
+  const last = api.lastDecision(run, c.case_id);
+  const buttons = c.actions.map((action) => {
+    const disabled = last?.action === action && action !== "modified" ? " disabled" : "";
+    return `<button type="button" class="decision-${action}" data-review="${action}"
+      data-case="${e(c.case_id)}"${disabled}>${verbs[action]}</button>`;
+  });
+  return `<div class="finding-actions">${buttons.join("")}</div>`;
+}
+
+function wordingForm(c: api.EditorialCase, last?: api.DecisionEvent) {
+  const wording = last?.action === "modified" ? last.after_text : c.proposal;
+  return `<form class="wording-form" data-case="${e(c.case_id)}">
+    <label>Ваша формулировка<textarea name="wording" rows="3" maxlength="16000" required>${e(wording)}</textarea></label>
+    <div class="finding-actions">
+      <button type="submit" class="decision-accepted">Сохранить</button>
+      <button type="button" data-review="cancel">Отмена</button>
+    </div></form>`;
+}
+
+function findingRow(run: api.Snapshot, f: api.Finding) {
+  const c = run.journal.cases.find((item) => item.case_id === f.case_id);
+  const last = api.lastDecision(run, f.case_id);
+  const source = target(f) || f.evidence[0];
+  const address = findingAddress(f);
+  const tone = Object.hasOwn(severities, f.severity) ? f.severity : "info";
+  const evidence = f.evidence
+    .map(
+      (ev, index) =>
+        `<button type="button" class="cite" data-review="source" data-case="${e(f.case_id)}" data-index="${index}">
+      ${citationLabel(ev)}</button>`,
+    )
+    .join("");
+  const draft = c && editing === f.case_id && run.journal.head_id === run.run_id && journalReady;
+  return `<article class="result-card" data-result-case="${e(f.case_id)}">
+    <div class="result-codes"><span>${e(types[f.type] || f.type)}</span>
+      <span class="severity ${tone}">Критичность · ${e(severities[f.severity] || f.severity)}</span></div>
+    <h3>${e(address)}</h3><span class="finding-verdict">${e(verdicts[f.verdict] || f.verdict)}</span>
+    ${
+      source
+        ? `<div class="quote-block"><span>В документе</span>
+      <blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>`
+        : ""
+    }
+    ${c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предложение агента</span><p>${highlightedProposal(c.proposal, f.type)}</p></div>` : ""}
+    <p class="case-reason">${e(explainFinding(f))}</p>
+    ${f.expert_review?.required && f.expert_review.question ? `<p class="expert-question">Вопрос эксперту. ${e(f.expert_review.question)}</p>` : ""}
+    ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}
+    ${last ? `<p class="saved-choice">Решение редактора · <strong>${e(decisionLabels[last.action])}</strong>${last.action === "modified" ? "<br>" + e(last.after_text) : ""}</p>` : ""}
+    ${draft ? wordingForm(c, last) : c ? toolsFor(run, c) : ""}</article>`;
+}
+
+function historyRow(item: api.DecisionEvent) {
+  return `<article class="journal-row">
+    <div class="event-meta"><time datetime="${e(item.created_at)}">${e(dateTime.format(new Date(item.created_at)))}</time>
+      <span>Редактор · ${e(item.editor)}</span></div>
+    <h3>${e(decisionLabels[item.action])}</h3>
+    <p>${e(docTitle(item.doc_id))} · пункт ${e(item.section_id)} · редакция ${e(item.version)}</p>
+    <details><summary>Посмотреть запись</summary><dl>
+      <dt>До решения</dt><dd>${e(item.before_text)}</dd><dt>После решения</dt><dd>${e(item.after_text)}</dd>
+    </dl>${item.question ? "<p>" + e(item.question) + "</p>" : ""}</details></article>`;
+}
+function render() {
+  const run = active;
+  if (!run) return;
+  select("#results-filters").hidden = tab !== "findings";
+  for (const button of panel.querySelectorAll<HTMLButtonElement>(".results-tabs button"))
+    button.setAttribute("aria-pressed", String(button.dataset.review === tab));
+  if (tab === "history") {
+    list.innerHTML = run.journal.items.length
+      ? [...run.journal.items].reverse().map(historyRow).join("")
+      : '<p class="results-empty">Решений пока нет. Здесь появятся действия редактора по этой сверке.</p>';
+    status.textContent = "Записей в журнале: " + run.journal.items.length;
+  } else {
+    const rows = run.report.findings.filter(
+      (f) =>
+        (!typeFilter.value || typeFilter.value === f.type) &&
+        (!severityFilter.value || severityFilter.value === f.severity),
+    );
+    list.innerHTML = rows.length
+      ? rows.map((f) => findingRow(run, f)).join("")
+      : run.report.findings.length
+        ? '<p class="results-empty">Нет пунктов с таким сочетанием фильтров.</p><button type="button" data-review="clear">Сбросить фильтры</button>'
+        : emptyReport(run.report);
+    status.textContent = "Показано пунктов: " + rows.length + " из " + run.report.findings.length;
+    const llm = run.report.llm_extraction;
+    if (llm?.provider) status.textContent +=
+      ` · DeepSeek: запросов — ${llm.calls}, пунктов с проверенными полями — ${llm.verified?.length ?? 0}`;
+  }
+  if (run.journal.head_id !== run.run_id) status.textContent += " · Архивная редакция";
+}
+function disable(value: boolean) {
+  busy = value;
+  for (const control of panel.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
+    'button:not([data-review="close"]),select,textarea',
+  )) {
+    if (value && !control.disabled) {
+      control.disabled = true;
+      control.dataset.locked = "";
+    }
+    if (!value && control.hasAttribute("data-locked")) {
+      control.disabled = false;
+      delete control.dataset.locked;
+    }
+  }
+}
+function failure(error: unknown) {
+  return error instanceof Error ? error.message : "Не удалось выполнить запрос.";
+}
+async function refresh(run: api.Snapshot, signal: AbortSignal) {
+  const journal = await api.loadJournal(run.run_id, signal);
+  signal.throwIfAborted();
+  run.journal = journal;
+  journalReady = true;
+}
+export async function openResults(run: api.Snapshot) {
+  owner?.abort();
+  const ctrl = (owner = new AbortController());
+  active = run;
+  pending = undefined;
+  editing = undefined;
+  tab = "findings";
+  journalReady = false;
+  select("#results-pack").textContent =
+    runLabel(run) + " · " + run.analysis_date.split("-").reverse().join(".");
+  const comparison = run.report.comparison;
+  const summary = select("#comparison-summary");
+  summary.hidden = !comparison;
+  const searchWarnings = run.report.retrieval?.warnings || [];
+  summary.textContent = comparison ? (comparison.status !== "ready" ? "Корпус не проверен."
+    : searchWarnings.length ? "Корпус подключён. Поиск выполнен частично." : "Сверено с корпусом.")
+    + " В загрузке: " + comparison.uploads.length + ", в публикации: " + comparison.corpus_files.length + "."
+    + " " + [...new Set([...searchWarnings, ...run.report.warnings.filter(w => /e5|bm25|корпус|индекс/i.test(w))])].join(" ") : "";
+  const changes = select("#revision-comparison");
+  changes.hidden = !comparison || !run.parent_run_id;
+  if (!changes.hidden && run.parent_run_id) {
+    const parent = run.parent_run_id;
+    select("#revision-changes").innerHTML = run.cards.filter(card => card.reason).map(card =>
+      changeSummary(card) + ([[card.before, parent, "Было"], [card.after, run.run_id, "Стало"]] as const)
+        .map(([finding, id, label]) => finding ? "<strong>" + label + "</strong><p>" + e(finding.reason) + "</p>"
+          + finding.evidence.map(ev => `<blockquote>${e(ev.quote)}</blockquote><a href="/api${e(api.sourcePath(id, ev.source_file || ev.doc_id))}" download>${e(ev.source_file || ev.doc_id)} · ${e(ev.section_id)}</a>`).join("") : "")
+        .join("")).join("") || "Выводы по проверенным пунктам не изменились.";
+  }
+  const revision = select<HTMLButtonElement>("#results-revision");
+  revision.hidden = !comparison || run.journal.head_id !== run.run_id;
+  revision.onclick = () => openUpload(run);
+  const link = new URL(location.href);
+  link.search = "";
+  link.searchParams.set("run", run.run_id);
+  select<HTMLAnchorElement>("#report-link").href = link.href;
+  typeFilter.innerHTML = options(
+    run.report.findings.map((f) => f.type),
+    types,
+    "Все типы",
+  );
+  severityFilter.innerHTML = options(
+    run.report.findings.map((f) => f.severity),
+    severities,
+    "Любая",
+  );
+  if (!panel.open) panel.showModal();
+  render();
+  disable(true);
+  status.textContent = "Открываю серверный журнал…";
+  try {
+    await refresh(run, ctrl.signal);
+    render();
+  } catch (err) {
+    if (!ctrl.signal.aborted) {
+      status.textContent = failure(err);
+      list.innerHTML = '<button data-review="refresh">Повторить загрузку</button>';
+    }
+  } finally {
+    if (owner === ctrl) disable(false);
+  }
+}
+async function persist(
+  run: api.Snapshot,
+  caseId: string,
+  action: api.DecisionAction,
+  wording: string | null,
+) {
+  const ctrl = owner;
+  if (!ctrl || busy || !journalReady) return;
+  const last = api.lastDecision(run, caseId);
+  if (
+    !pending ||
+    pending.case_id !== caseId ||
+    pending.action !== action ||
+    pending.wording !== wording ||
+    pending.previous_id !== (last?.id || null)
+  )
+    pending = prepareDecision(run, caseId, action, wording);
+  disable(true);
+  status.textContent = "Сохраняю решение…";
+  try {
+    const saved = await saveDecision(run, pending, ctrl.signal);
+    pending = undefined;
+    editing = undefined;
+    render();
+    status.textContent = "Решение сохранено на сервере.";
+    onSaved(run, saved);
+  } catch (err) {
+    if (ctrl.signal.aborted) return;
+    if (err instanceof api.RequestError && err.status === 409) {
+      pending = undefined;
+      journalReady = false;
+      try {
+        await refresh(run, ctrl.signal);
+        render();
+        const draft = list.querySelector<HTMLTextAreaElement>("textarea");
+        if (draft && wording !== null) {
+          draft.value = wording;
+          draft.focus();
+        }
+      } catch {
+        if (!ctrl.signal.aborted) {
+          render();
+          list.insertAdjacentHTML("afterbegin", '<button data-review="refresh">Обновить журнал</button>');
+        }
+      }
+    }
+    if (!ctrl.signal.aborted) status.textContent = failure(err);
+  } finally {
+    if (owner === ctrl) disable(false);
+  }
+}
+async function download(run: api.Snapshot) {
+  const ctrl = owner;
+  if (!ctrl || busy) return;
+  const format = select<HTMLSelectElement>("#report-format").value;
+  if (format !== "docx" && format !== "html" && format !== "json") return;
+  disable(true);
+  try {
+    const blob = await api.downloadReport(run.run_id, format, ctrl.signal);
+    ctrl.signal.throwIfAborted();
+    const href = URL.createObjectURL(blob),
+      a = document.createElement("a");
+    a.href = href;
+    a.download = "Lumo-" + run.run_id + "." + format;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(href), 30000);
+    status.textContent = "Отчёт " + format.toUpperCase() + " готов к скачиванию.";
+  } catch (err) {
+    if (!ctrl.signal.aborted) status.textContent = failure(err);
+  } finally {
+    if (owner === ctrl) disable(false);
+  }
+}
+export function bindResults(saved: typeof onSaved, source: typeof onSource) {
+  onSaved = saved;
+  onSource = source;
+  panel.addEventListener("close", () => {
+    if (panel.open) return;
+    owner?.abort();
+    owner = undefined;
+    active = undefined;
+    disable(false);
+  });
+  for (const filter of [typeFilter, severityFilter])
+    filter.addEventListener("change", () => {
+      editing = undefined;
+      render();
+    });
+  panel.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.target;
+    if (!active || !(form instanceof HTMLFormElement) || !form.dataset.case) return;
+    const input = select<HTMLTextAreaElement>("textarea", form),
+      wording = input.value.trim();
+    if (!wording) {
+      input.focus();
+      status.textContent = "Введите формулировку правки.";
+      return;
+    }
+    void persist(active, form.dataset.case, "modified", wording);
+  });
+  panel.addEventListener("click", (event) => {
+    const button =
+      event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-review]") : null;
+    const run = active;
+    if (!button || !run) return;
+    const key = button.dataset.review,
+      caseId = button.dataset.case;
+    if (key === "close") {
+      panel.close();
+      return;
+    }
+    if (busy || (!journalReady && key !== "refresh" && key !== "download")) return;
+    if (key === "findings" || key === "history") {
+      tab = key;
+      editing = undefined;
+      render();
+      return;
+    }
+    if (key === "clear") {
+      typeFilter.value = "";
+      severityFilter.value = "";
+      render();
+      return;
+    }
+    if (key === "download") {
+      void download(run);
+      return;
+    }
+    if (key === "refresh") {
+      void openResults(run);
+      return;
+    }
+    if (key === "cancel") {
+      editing = undefined;
+      pending = undefined;
+      render();
+      return;
+    }
+    if (!caseId) return;
+    if (key === "modified") {
+      editing = caseId;
+      render();
+      list.querySelector("textarea")?.focus();
+      return;
+    }
+    if (key === "source") {
+      const row = run.report.findings.find((f) => f.case_id === caseId);
+      const ev = row?.evidence[Number(button.dataset.index)];
+      if (ev) {
+        panel.close();
+        onSource(run, ev, caseId);
+      }
+      return;
+    }
+    if (key === "accepted" || key === "rejected" || key === "referred") void persist(run, caseId, key, null);
+  });
+}
