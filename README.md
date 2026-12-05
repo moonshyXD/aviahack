@@ -19,11 +19,17 @@ Lumo помогает редактору авиационной документ
 
 ## Экраны
 
-| Ведомость на компьютере | Карточка на телефоне |
-| --- | --- |
-| [![Ведомость замечаний в браузере](docs/screens/review-desktop.png)](docs/screens/review-desktop.png) | [![Мобильный экран разбора замечания](docs/screens/review-mobile.png)](docs/screens/review-mobile.png) |
+В учебном комплекте «Кедр» редактор спрашивает о сроке проверки. Lumo находит расхождение в пункте 41 инструкции D17 и предлагает изменить интервал с 24 до 18 месяцев.
 
-В исходных [вайрфреймах](frontend/docs/wireframes/) можно посмотреть [начало диалога](frontend/docs/wireframes/desktop-chat.png), [источник на телефоне](frontend/docs/wireframes/mobile-source.png) и [решение редактора](frontend/docs/wireframes/review-decision.png).
+| Ответ в чате | Ведомость расхождений |
+| --- | --- |
+| [![Ответ Lumo на вопрос о сроке проверки Кедра](docs/screens/chat-desktop.png)](docs/screens/chat-desktop.png) | [![В ведомости рядом показаны исходный пункт и предлагаемая правка](docs/screens/review-desktop.png)](docs/screens/review-desktop.png) |
+
+На телефоне из карточки замечания можно открыть основание правки — пункт 73 приложения P84.
+
+| Карточка замечания | Цитата из приложения |
+| --- | --- |
+| [![Пункт 41 инструкции D17 на телефоне](docs/screens/review-mobile.png)](docs/screens/review-mobile.png) | [![Выделенная цитата в приложении P84 на телефоне](docs/screens/source-mobile.png)](docs/screens/source-mobile.png) |
 
 ## Кому и зачем
 
