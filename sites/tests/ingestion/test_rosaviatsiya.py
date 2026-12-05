@@ -148,6 +148,24 @@ class RosaviatsiyaCatalogTests(unittest.TestCase):
                 retained, = rosaviatsiya.attachments_in_catalog(data, CATALOG_URL, as_of)
                 self.assertEqual(retained.number, "2026-FATA-010144R-01")
 
+    def test_mi8_catalog_termination_note_excludes_directive_from_stated_date(self):
+        number = "2026-МИ-8,171-05"
+        page_url = BASE + "/dejatelnost-podderzhanie-letnoj-godnosti-vertolety-mi/"
+        data = catalog(directive(
+            number, pdf_link("mi8-05.pdf"),
+            "Прекращает действие с 31.01.2027 на основании Директивы летной годности "
+            "№ 2026-МИ-8,171-08 от 21.10.2026",
+            issued="09.07.2026",
+        ))
+        for as_of, expected in (
+            (date(2027, 1, 30), [(number, date(2027, 1, 31))]),
+            (date(2027, 1, 31), []),
+            (date(2027, 2, 1), []),
+        ):
+            with self.subTest(as_of=as_of):
+                attachments = rosaviatsiya.attachments_in_catalog(data, page_url, as_of)
+                self.assertEqual([(item.number, item.effective_until) for item in attachments], expected)
+
     def test_explicit_introduction_date_controls_inclusion(self):
         number = "2026-FATA-010144R-01"
         data = catalog(
