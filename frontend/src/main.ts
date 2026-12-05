@@ -687,7 +687,9 @@ function answer(text: string) {
 async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal, subject?: api.Finding) {
   if (/оригинал|исходник|прочита[йть]|откр(?:ой|ыть).*файл|покажи.*страниц/i.test(text)) {
     const query = text.toLowerCase();
-    const matches = run.files.filter(file => [file.name, file.original_name, file.doc_id, file.title,
+    const named = run.files.filter(file => [file.name, file.original_name]
+      .some(name => name && query.includes(name.toLowerCase())));
+    const matches = named.length ? named : run.files.filter(file => [file.doc_id, file.title,
       file.doc_id?.match(/\d{4}-\d{4}(?:R\d+)?/i)?.[0]]
       .some(value => value && query.includes(value.toLowerCase())));
     const selected = matches.length === 1 ? matches[0] : run.files.length === 1 ? run.files[0] : undefined;

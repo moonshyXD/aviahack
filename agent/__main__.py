@@ -24,9 +24,9 @@ def snapshot(path: Path, analysis_date: str | None = None) -> LocalSnapshot:
         return LocalSnapshot(data)
     directory = path.is_dir()
     if directory:
-        files = sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in {".txt", ".docx", ".pdf"})
+        files = sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in {".txt", ".md", ".docx", ".pdf"})
         if not files:
-            raise ValueError(f"{path}: в каталоге отсутствуют файлы TXT, DOCX и PDF.")
+            raise ValueError(f"{path}: в каталоге отсутствуют файлы TXT, Markdown (.md), DOCX и PDF.")
     else:
         files = [path]
     day = date.fromisoformat(analysis_date) if analysis_date is not None else date.today()
@@ -125,7 +125,7 @@ def transcript(run: Run, source: LocalSnapshot) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Офлайн-сверка требований из файла или каталога TXT, DOCX, PDF либо снимка JSON.")
+    parser = argparse.ArgumentParser(description="Офлайн-сверка требований из файла или каталога TXT, Markdown (.md), DOCX, PDF либо снимка JSON.")
     routes = parser.add_subparsers(dest="command", required=True)
     for name, description in (
         ("analyze", "Проверить все инструкции в снимке."),

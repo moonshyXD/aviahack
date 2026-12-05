@@ -33,8 +33,8 @@ def filename(name: str) -> str:
     if (PurePath(name).name != name or "\\" in name or name.startswith(".")
             or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in name)):
         raise Invalid("Имя файла должно быть без пути и управляющих символов.")
-    if PurePath(name).suffix.lower() not in {".txt", ".pdf", ".docx"}:
-        raise Invalid("Разрешены TXT, PDF и DOCX.")
+    if PurePath(name).suffix.lower() not in {".txt", ".md", ".pdf", ".docx"}:
+        raise Invalid("Разрешены TXT, Markdown (.md), PDF и DOCX.")
     return name
 
 

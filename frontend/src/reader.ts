@@ -133,7 +133,7 @@ export async function openDocument(
   pane.textContent = "Открываю исходный документ…";
   try {
     let raw = originals.get(key);
-    if (raw === undefined && /\.txt$/i.test(f.name)) {
+    if (raw === undefined && /\.(txt|md)$/i.test(f.name)) {
       raw = await sourceText(run.run_id, f.name, controller.signal);
       if (controller.signal.aborted) return;
       originals.set(key, raw);

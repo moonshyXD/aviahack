@@ -15,18 +15,19 @@ test("Старый выбор шаблона не блокирует загру�
   await page.goto("/");
   await page.getByRole("button", { name: "Приложить", exact: true }).click();
   assert.equal(await page.locator("#analysis-mode, #change-mode, #home-change-mode, #choose-template").count(), 0);
-  assert.equal(await page.locator("#upload-limits").innerText(), "До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ.");
+  assert.equal(await page.locator("#upload-limits").innerText(), "До 32 файлов TXT, Markdown, PDF или DOCX, всего до 16 МиБ.");
   const scope = page.getByRole("checkbox", { name: "Проверить только загруженные файлы" });
   assert.equal(await scope.isChecked(), false);
   await scope.check();
   await page.locator("#upload-files").setInputFiles({
-    name: "upload.txt", mimeType: "text/plain", buffer: Buffer.from("Регламент R55"),
+    name: "upload.md", mimeType: "text/markdown", buffer: Buffer.from("# Регламент R55"),
   });
   const [request] = await Promise.all([
     page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/api/sets"),
     page.getByRole("button", { name: "Проверить набор", exact: true }).click(),
   ]);
   assert.equal(request.postDataJSON().include_corpus ?? false, false);
+  assert.equal(request.postDataJSON().files[0].name, "upload.md");
   assert.equal(request.headers()["x-analysis-mode"], "deepseek");
 });
 

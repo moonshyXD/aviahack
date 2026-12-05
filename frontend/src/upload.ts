@@ -79,8 +79,8 @@ function validateBatch(batch: File[]) {
   }
   const names = new Set<string>();
   for (const file of all) {
-    if (!/\.(txt|pdf|docx)$/i.test(file.name)) {
-      return "Для «" + file.name + "» нужен формат TXT, PDF или DOCX.";
+    if (!/\.(txt|md|pdf|docx)$/i.test(file.name)) {
+      return "Для «" + file.name + "» нужен формат TXT, Markdown (.md), PDF или DOCX.";
     }
     if (file.size === 0) {
       return "Файл «" + file.name + "» пуст.";
