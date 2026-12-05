@@ -399,8 +399,8 @@ test("Спорный адрес подсвечивает пункт целико
   assert.ok(event.question.trim());
   assert.equal(event.after_text, event.before_text);
   await conflict.getByRole("button", { name: "Открыть вопрос" }).click();
-  const entry = review.locator(".journal-row:focus");
-  assert.equal(await entry.getAttribute("data-question-case"), event.case_id);
+  const entry = review.locator('.journal-row[data-question-case="' + event.case_id + '"]');
+  assert.equal(await entry.evaluate(el => el === document.activeElement), true);
   assert.equal(await entry.locator(":scope > details").getAttribute("open"), "");
   assert.equal(await entry.locator("blockquote").innerText(), event.before_text);
   assert.ok(await entry.locator("blockquote").evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20));
