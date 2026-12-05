@@ -645,6 +645,12 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
   .mode-options { grid-template-columns: 1fr; margin-top: 16px; }
 }
 .hero-head .mode-trigger { grid-row: 1; grid-column: -2 / -1; justify-self: end; align-self: start; }
-@media (min-width: 701px) {
-  .hero-head .mode-trigger { grid-row: 2; }
+@media (max-width: 420px) {
+  .mast-inner { display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "brand brand mode" "results chat alerts"; gap: 4px; height: auto; padding-block: 4px; }
+  .mast-inner .identity { grid-area: brand; }
+  .mast-tools { display: contents; }
+  #change-mode { grid-area: mode; justify-self: end; }
+  #open-results { grid-area: results; justify-self: end; }
+  .mast-tools .new-chat { grid-area: chat; }
+  #bell { grid-area: alerts; justify-self: end; }
 }
