@@ -5,6 +5,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from ingestion.domain import Document, Edition, Fragment, Observation, SourceEvent
+from ingestion.references import REFERENCE_EXTRACTOR_VERSION, extract_references
 from ingestion.repository import record_observation
 
 
@@ -109,6 +110,69 @@ class Vault:
             cur.execute("""INSERT INTO rv.l_edition_fragment
                            SELECT %s,%s,artifact_sha,'original',parser_version,fragment_hk FROM rv.fragment
                            WHERE artifact_sha=%s AND parser_version=%s""", (ed,cap,sha,parser))
+
+    def backfill_references(self) -> None:
+        """Extract from retained originals within the caller's publication transaction."""
+        version = REFERENCE_EXTRACTOR_VERSION
+        with self.conn.cursor(name="pending_reference_extractions") as rows:
+            rows.execute("""SELECT DISTINCT e.namespace, e.document_code, e.edition_key,
+                                      f.edition_hk, f.capture_id, f.artifact_sha, f.role, f.parser_version
+                            FROM rv.l_edition_fragment f JOIN rv.h_edition e USING (edition_hk)
+                            WHERE f.role = 'original' AND NOT EXISTS (
+                                SELECT 1 FROM corpus.reference_extraction x
+                                WHERE (x.source_edition, x.capture_id, x.artifact_sha, x.role, x.parser_version,
+                                       x.extractor_version) =
+                                      (f.edition_hk, f.capture_id, f.artifact_sha, f.role, f.parser_version, %s)
+                            )
+                            ORDER BY f.edition_hk, f.capture_id, f.artifact_sha, f.role, f.parser_version""", (version,))
+            for row in rows:
+                edition = Edition(row["namespace"], row["document_code"], row["edition_key"], None, None, {})
+                provenance = (row["edition_hk"], row["capture_id"], row["artifact_sha"], row["role"], row["parser_version"])
+                self._store_references(edition, provenance, version)
+
+    def _store_references(self, edition: Edition, provenance: tuple, version: str) -> None:
+        with self.conn.cursor() as cur:
+            cur.execute("""INSERT INTO corpus.reference_extraction
+                           (source_edition, capture_id, artifact_sha, role, parser_version, extractor_version)
+                           VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING 1""",
+                        (*provenance, version))
+            if cur.fetchone() is None:
+                return
+            fragments = cur.execute("""SELECT f.fragment_hk, f.locator_key, f.address, f.source_text
+                                       FROM rv.l_edition_fragment l JOIN rv.fragment f USING (fragment_hk)
+                                       WHERE (l.edition_hk, l.capture_id, l.artifact_sha, l.role, l.parser_version)
+                                             = (%s,%s,%s,%s,%s)
+                                       ORDER BY CASE
+                                           WHEN jsonb_typeof(f.address->'page') = 'number' THEN (f.address->>'page')::numeric
+                                           WHEN jsonb_typeof(f.address->'line') = 'number' THEN (f.address->>'line')::numeric
+                                           WHEN jsonb_typeof(f.address->'paragraph') = 'number' THEN (f.address->>'paragraph')::numeric
+                                       END, f.locator_key""", provenance).fetchall()
+            parts = [Fragment(row["locator_key"], row["address"], row["source_text"]) for row in fragments]
+            references = extract_references(edition, parts)
+            if not references:
+                return
+            fragment_ids = {row["locator_key"]: row["fragment_hk"] for row in fragments}
+            quotes = [(fragment_ids[ref.fragment_locator], ref.start_char, ref.end_char) for ref in references]
+            cur.executemany("""INSERT INTO rv.quote (fragment_hk, start_char, end_char)
+                               VALUES (%s,%s,%s) ON CONFLICT DO NOTHING""", quotes)
+            cur.executemany("""INSERT INTO rv.l_reference
+                               (source_edition, capture_id, artifact_sha, role, parser_version, fragment_hk,
+                                quote_hk, relation_kind, target_literal)
+                               SELECT %s,%s,%s,%s,%s,q.fragment_hk,q.quote_hk,%s,%s FROM rv.quote q
+                               WHERE (q.fragment_hk, q.start_char, q.end_char) = (%s,%s,%s)
+                               ON CONFLICT DO NOTHING""",
+                            [(*provenance, ref.kind, ref.target_literal, *quote)
+                             for ref, quote in zip(references, quotes, strict=True)])
+            cur.executemany("""INSERT INTO rv.s_reference_target
+                               (source_edition, capture_id, artifact_sha, role, parser_version, quote_hk, relation_kind,
+                                target_literal, extractor_version, target_namespace, target_code,
+                                target_edition_key, target_locator_key)
+                               SELECT %s,%s,%s,%s,%s,q.quote_hk,%s,%s,%s,%s,%s,%s,%s FROM rv.quote q
+                               WHERE (q.fragment_hk, q.start_char, q.end_char) = (%s,%s,%s)
+                               ON CONFLICT DO NOTHING""",
+                            [(*provenance, ref.kind, ref.target_literal, version, ref.target_namespace, ref.target_code,
+                              ref.target_edition_key, ref.target_locator_key, *quote)
+                             for ref, quote in zip(references, quotes, strict=True)])
 
 
 def search_materials(dsn: str):

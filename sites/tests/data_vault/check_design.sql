@@ -149,8 +149,12 @@ SELECT e.*, md5('publication:' || event_no)::uuid AS cap,
 INSERT INTO rv.h_document(namespace,document_code,record_source) VALUES ('fixture:EASA','SAMPLE','test');
 INSERT INTO rv.h_edition(namespace,document_code,edition_key,record_source) VALUES ('fixture:EASA','SAMPLE','issue:original','test');
 SELECT encode(edition_hk,'hex') AS history_ed FROM rv.h_edition WHERE document_code='SAMPLE' \gset
-INSERT INTO rv.h_artifact(artifact_sha,byte_count,record_source)
-SELECT pdf_sha,length(pdf),'test' FROM captures UNION SELECT card_sha,length(card),'test' FROM captures;
+INSERT INTO rv.h_artifact(artifact_sha,byte_count,record_source,load_dts)
+SELECT artifact_sha, byte_count, 'test', min(stored)
+FROM (
+    SELECT pdf_sha AS artifact_sha, length(pdf) AS byte_count, stored FROM captures
+    UNION ALL SELECT card_sha, length(card), stored FROM captures
+) originals GROUP BY artifact_sha, byte_count;
 INSERT INTO rv.capture SELECT cap,'test','event:' || event_no,'SAMPLE',observed,stored FROM captures;
 INSERT INTO rv.l_capture_artifact(capture_id, artifact_sha, role, source_filename, s3_bucket, s3_key, media_type, language_code)
 SELECT cap,pdf_sha,'original','same.pdf','fixture',encode(pdf_sha,'hex'),'application/pdf','en' FROM captures
@@ -283,6 +287,22 @@ SELECT pg_temp.expect(count(*)=1 AND min(title)='A' AND bool_and(is_current),
     'SCD2 earlier knowledge excludes a correction loaded after the cutoff')
 FROM rv.edition_scd2_at('2026-03-05 00:00Z') WHERE edition_hk=decode(:'history_ed','hex') AND evidence_role='original';
 
+SELECT pg_temp.expect(array_agg(artifact_sha::bytea ORDER BY valid_from) =
+                          ARRAY[sha256('A'::bytea), sha256('B'::bytea), sha256('A'::bytea)]
+    AND array_agg(replaced_by_artifact_sha::bytea ORDER BY valid_from) IS NOT DISTINCT FROM
+                          ARRAY[sha256('B'::bytea), sha256('A'::bytea), NULL]
+    AND count(DISTINCT version_hk)=3
+    AND count(*) FILTER (WHERE is_current AND valid_to IS NULL)=1,
+    'artifact SCD2 merges repeated bytes and records the next original in A-B-A')
+FROM rv.s_edition_artifact_scd2 WHERE edition_hk=decode(:'history_ed','hex') AND artifact_role='original';
+SELECT pg_temp.expect(count(*)=3 AND count(*) FILTER (WHERE is_current AND replaced_by_artifact_sha IS NULL)=1,
+    'card bytes have independent SCD2 history even with constant metadata')
+FROM rv.s_edition_artifact_scd2 WHERE edition_hk=decode(:'history_ed','hex') AND artifact_role='card';
+SELECT pg_temp.expect(count(*)=1 AND bool_and(is_current AND replaced_by_artifact_sha IS NULL),
+    'artifact SCD2 earlier cutoff does not expose a late replacement')
+FROM rv.edition_artifact_scd2_at('2026-03-05 00:00Z')
+WHERE edition_hk=decode(:'history_ed','hex') AND artifact_role='original';
+
 INSERT INTO rv.capture(capture_id,record_source,source_event_key,source_reference,observed_at,load_dts)
 SELECT md5('simultaneous')::uuid,'test','another-witness','SAMPLE',observed,stored FROM captures WHERE event_no=3;
 INSERT INTO rv.l_capture_artifact(capture_id,artifact_sha,role,source_filename,s3_bucket,s3_key,media_type,language_code)
@@ -296,6 +316,13 @@ FROM captures WHERE event_no=1;
 SELECT pg_temp.expect(count(*)=1 AND bool_and(cardinality(candidate_hashes)=2 AND hashdiff IS NULL AND title IS NULL),
     'SCD2 tied observations with different hashes expose one ambiguous interval')
 FROM rv.edition_scd2_at('2026-03-08 00:00Z') WHERE edition_hk=decode(:'history_ed','hex') AND evidence_role='original'
+  AND tstzrange(valid_from,valid_to,'[)') @> timestamptz '2026-03-04 00:00Z';
+
+SELECT pg_temp.expect(count(*)=1 AND bool_and(cardinality(candidate_shas)=2
+    AND artifact_sha IS NULL AND replaced_by_artifact_sha IS NULL),
+    'artifact SCD2 exposes ambiguous bytes without naming a replacement')
+FROM rv.edition_artifact_scd2_at('2026-03-08 00:00Z')
+WHERE edition_hk=decode(:'history_ed','hex') AND artifact_role='original'
   AND tstzrange(valid_from,valid_to,'[)') @> timestamptz '2026-03-04 00:00Z';
 
 ROLLBACK;

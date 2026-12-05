@@ -84,7 +84,9 @@ def update_vault(run_id: str) -> int:
     with psycopg.connect(os.environ["CORPUS_DATABASE_URL"], row_factory=dict_row) as conn:
         vault = Vault(conn, store.bucket)
         events = chain(vault.legacy_events(), store.events("legacy-pending/"), store.events(run_prefix(run_id)))
-        return load_events(vault, events, store.originals, fragments.document_fragments, fragments.edition)
+        loaded = load_events(vault, events, store.originals, fragments.document_fragments, fragments.edition)
+        vault.backfill_references()
+        return loaded
 
 
 def update_search() -> int:

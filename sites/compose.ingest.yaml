@@ -37,6 +37,8 @@ services:
       - ./ingestion/schema.sql:/schema.sql:ro
       - ./service/design/data_vault.sql:/data_vault.sql:ro
       - ./ingestion/vault_delivery.sql:/vault_delivery.sql:ro
+      - ./ingestion/artifact_history.sql:/artifact_history.sql:ro
+      - ./ingestion/references_delivery.sql:/references_delivery.sql:ro
     command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/init.sql"]
     depends_on:
       db:

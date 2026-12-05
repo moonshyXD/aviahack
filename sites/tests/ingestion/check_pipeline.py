@@ -17,16 +17,21 @@ from ingestion.search import CorpusSearch
 from ingestion.vault import search_materials
 
 
+def install_vault(dsn):
+    root = Path(__file__).resolve().parents[2]
+    with psycopg.connect(dsn) as conn:
+        for path in ("service/design/data_vault.sql", "ingestion/vault_delivery.sql",
+                     "ingestion/artifact_history.sql", "ingestion/references_delivery.sql"):
+            conn.execute((root / path).read_text())
+
+
 class PipelineChecks(IsolatedStorage):
     def test_delivery_and_publication(self):
         original = Document(source="manual", number="T", reference="T.txt", filename="T.txt",
                             title="A", file=Original(b"Version 1\nOriginal text A"))
         changed = Document(source="manual", number="T", reference="T.txt", filename="T.txt",
                            title="B", file=Original(b"Version 1\nChanged text B"))
-        root = Path(__file__).resolve().parents[2]
-        with psycopg.connect(self.dsn) as conn:
-            conn.execute((root / "service/design/data_vault.sql").read_text())
-            conn.execute((root / "ingestion/vault_delivery.sql").read_text())
+        install_vault(self.dsn)
 
         self.archive.collect("failed-run", "bad", lambda: changed)
         legacy_time = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -83,6 +88,72 @@ class PipelineChecks(IsolatedStorage):
         self.assertEqual(actual, {r["id"]: {k:v for k,v in r.items() if k != "id"} for r in materials})
 
 
+class ReferenceDeliveryChecks(IsolatedStorage):
+    def test_text_references_resolve_after_target_import_and_keep_the_original_url(self):
+        source_text = "Работы выполнять в соответствии со стандартом А."
+        source = Document(
+            source="manual", number="I82", reference="I82.txt", filename="I82.txt",
+            file=Original(f"Версия: 1\n{source_text}\n{source_text}\n".encode()),
+            file_url="https://example.test/I82.txt",
+        )
+        target = Document(
+            source="manual", number="А", reference="standard-a.txt", filename="standard-a.txt",
+            file=Original("Стандарт А\nВерсия: 1\nПроверять раз в год.\n".encode()),
+        )
+        install_vault(self.dsn)
+        with patch.object(runtime, "archive", return_value=self.archive), patch.dict(
+            os.environ, {"CORPUS_DATABASE_URL": self.dsn}
+        ):
+            self.archive.collect("source-only", source.reference, lambda: source)
+            self.assertEqual(runtime.update_vault("source-only"), 1)
+            with psycopg.connect(self.dsn) as conn:
+                pending = conn.execute(
+                    "SELECT quote_hk, resolved_target_document, relation_kind FROM rv.reference_observations"
+                ).fetchall()
+                self.assertEqual(len(pending), 2)
+                self.assertTrue(all(document is None and kind == "cites" for _, document, kind in pending))
+                self.assertEqual(conn.execute("SELECT count(*) FROM rv.document_reference_edges").fetchone()[0], 0)
+            self.archive.collect("target-ready", target.reference, lambda: target)
+            self.assertEqual(runtime.update_vault("target-ready"), 1)
+            self.assertEqual(runtime.update_vault("target-ready"), 0)
+
+        with psycopg.connect(self.dsn) as conn:
+            resolved = conn.execute(
+                """SELECT r.quote_hk, d.document_code, substr(f.source_text, q.start_char + 1,
+                                                             q.end_char - q.start_char)
+                   FROM rv.reference_observations r JOIN rv.quote q USING (quote_hk)
+                   JOIN rv.fragment f ON f.fragment_hk = q.fragment_hk
+                   JOIN rv.h_document d ON d.document_hk = r.resolved_target_document"""
+            ).fetchall()
+            self.assertEqual({row[0] for row in resolved}, {row[0] for row in pending})
+            self.assertTrue(all(code == "А" and quote == "в соответствии со стандартом А"
+                                for _, code, quote in resolved))
+            self.assertEqual(conn.execute("SELECT count(*) FROM rv.document_reference_edges").fetchone()[0], 1)
+            self.assertEqual(
+                conn.execute("SELECT DISTINCT source_url FROM rv.reference_observations WHERE artifact_sha = %s",
+                             (bytes.fromhex(source.file.digest),)).fetchone()[0],
+                source.file_url,
+            )
+
+        replacement = Document(
+            source=source.source, number=source.number, reference=source.reference, filename=source.filename,
+            file=Original("Версия: 1\nПроверять раз в год.\n".encode()), file_url=source.file_url,
+        )
+        with patch.object(runtime, "archive", return_value=self.archive), patch.dict(
+            os.environ, {"CORPUS_DATABASE_URL": self.dsn}
+        ):
+            self.archive.collect("source-corrected", replacement.reference, lambda: replacement)
+            self.assertEqual(runtime.update_vault("source-corrected"), 1)
+        with psycopg.connect(self.dsn) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM rv.reference_observations").fetchone()[0], 2)
+            self.assertEqual(conn.execute("SELECT count(*) FROM rv.document_reference_edges").fetchone()[0], 0)
+            self.assertEqual(
+                conn.execute("SELECT encode(replaced_by_artifact_sha, 'hex') FROM rv.s_edition_artifact_scd2 "
+                             "WHERE artifact_sha = %s", (bytes.fromhex(source.file.digest),)).fetchone()[0],
+                replacement.file.digest,
+            )
+
+
 class HistoricalScanChecks(IsolatedStorage):
     def test_scans_and_searchable_document_in_the_same_transaction(self):
         pdf = BytesIO()
@@ -95,10 +166,7 @@ class HistoricalScanChecks(IsolatedStorage):
         self.ingest.save(old)
         self.archive.stage(Capture(staged, datetime.now(timezone.utc)))
         self.archive.prepare_legacy()
-        root = Path(__file__).resolve().parents[2]
-        with psycopg.connect(self.dsn) as conn:
-            conn.execute((root / "service/design/data_vault.sql").read_text())
-            conn.execute((root / "ingestion/vault_delivery.sql").read_text())
+        install_vault(self.dsn)
         good = Document("manual", "text.txt", "text.txt", Original(b"searchable text"), number="T")
         self.archive.collect("next-run", "T", lambda: good)
         with patch.object(runtime, "archive", return_value=self.archive), patch.dict(os.environ, {"CORPUS_DATABASE_URL": self.dsn}):
