@@ -43,7 +43,7 @@ def review_case(finding):
     actions = []
     if finding["verdict"] == "conflict" and proposal:
         actions = ["accepted", "rejected", "modified"]
-    if finding["verdict"] in {"conflict", "needs_expert"}:
+    if finding["verdict"] in {"conflict", "needs_expert"} or review.get("required"):
         actions.append("referred")
     return dict(case_id=finding["case_id"], source_file=target.get("source_file", ""),
                 doc_id=target.get("doc_id", ""), section_id=target.get("section_id", ""),
@@ -51,7 +51,7 @@ def review_case(finding):
                 proposal=proposal, question=review.get("question") or "", actions=actions)
 
 
-def decision_content(command, findings, previous):
+def decision_content(command, findings, previous, accepted_wording=None):
     finding = next((f for f in findings if f["case_id"] == command.case_id), None)
     if finding is None:
         raise Missing("Пункт не найден в этой сверке.")
@@ -59,7 +59,7 @@ def decision_content(command, findings, previous):
     if command.action not in case["actions"]:
         raise Invalid("Это действие недоступно для выбранного пункта.")
     before = previous["after_text"] if previous else case["original_text"]
-    after = {"accepted": case["proposal"], "rejected": case["original_text"],
+    after = {"accepted": accepted_wording or case["proposal"], "rejected": case["original_text"],
              "modified": command.wording, "referred": before}[command.action]
     return {k: case[k] for k in ("source_file", "doc_id", "section_id", "version", "original_text", "proposal")} | {
         "before_text": before, "after_text": after,

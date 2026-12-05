@@ -1,8 +1,9 @@
-import { analysisMode, chooseAnalysisMode } from "./analysis-mode";
+import { newOperationId } from "./operation-id";
+import { guidedSubject, leaveGuided, showGuided, syncGuidedWording } from "./guided-review";
 import { z } from "zod";
 import * as api from "./agent";
 import { bindResults, openResults } from "./results";
-import { openUpload } from "./upload";
+import { attachFiles, openUpload } from "./upload";
 import { prepareDecision, saveDecision, decisionLabels } from "./editorial";
 import { cedar, frost, nextAppendix, type Sample } from "./fixtures";
 import {
@@ -13,6 +14,7 @@ import {
   emptyReport,
   docTitle,
   findingCard,
+  explainFinding,
   months,
   relatedFinding,
   sourceButtons,
@@ -24,6 +26,7 @@ import {
   action,
   agentSays,
   bindComposer,
+  closeDetail,
   dialog,
   entry,
   escapeHtml as e,
@@ -78,8 +81,7 @@ const save = () => {
   }
 };
 function operation(key: string) {
-  if (analysisMode() === "deepseek") key = "deepseek:" + key;
-  const id = (session.operations[key] ||= crypto.randomUUID());
+  const id = (session.operations["deepseek:" + key] ||= newOperationId());
   save();
   return id;
 }
@@ -111,11 +113,28 @@ function retire(...names: string[]) {
   for (const name of names)
     thread.querySelectorAll('button[data-action="' + name + '"]').forEach((button) => button.remove());
 }
+function documentLinks(run: api.Snapshot) {
+  return '<div class="chat-links">' + action("files", "Все документы", false, run.run_id) +
+    action("results", "Результаты сверки", false, run.run_id) + "</div>";
+}
 function commands(...buttons: string[]) {
   return '<div class="actions decision-actions">' + buttons.join("") + "</div>";
 }
 function activateRun(run: api.Snapshot) {
-  select("#open-results").hidden = false;
+  if (currentRun()?.run_id !== run.run_id) {
+    leaveGuided();
+    const url = new URL(location.href);
+    url.searchParams.delete("review");
+    history.replaceState(null, "", url);
+  }
+  select("#report-actions").hidden = false;
+  const format = select<HTMLSelectElement>("#chat-format");
+  const download = select<HTMLAnchorElement>("#chat-download");
+  const updateDownload = () => {
+    download.href = "/api/runs/" + encodeURIComponent(run.run_id) + "/export/" + format.value;
+  };
+  format.onchange = updateDownload;
+  updateDownload();
   if (sharedRun && sharedRun.run_id !== run.run_id) {
     sharedRun = run;
     history.replaceState(null, "", "?chat=1&run=" + encodeURIComponent(run.run_id));
@@ -136,7 +155,7 @@ function activateRun(run: api.Snapshot) {
     session.active = run.run_id;
     save();
   }
-  select("#set-caption").textContent = (sharedRun ? "Комплект · " : "Учебный комплект · ") + runLabel(run);
+  select("#set-caption").textContent = runLabel(run);
 }
 function showRun(run: api.Snapshot) {
   activateRun(run);
@@ -194,14 +213,14 @@ async function perform(label: string, job: Job) {
 }
 function nextActions(run: api.Snapshot, f: api.Finding) {
   const decision = api.lastDecision(run, f.case_id);
-  if (sharedRun) return commands(action("results", "Результаты сверки", true),
+  if (sharedRun) return commands(action("results", "Результаты сверки", true, run.run_id),
     ...(run.report.comparison ? [action("upload-revision", "Загрузить новую редакцию")] : []));
   if (run.run_id === session.frost) {
     return commands(
       ...(decision?.action !== "referred"
         ? [action("refer", "Передать эксперту", f.expert_review?.required || f.verdict === "needs_expert")]
         : []),
-      action("files", "Посмотреть комплект"),
+      action("files", "Посмотреть комплект", false, run.run_id),
       action("restart", "Пройти демо сначала"),
     );
   }
@@ -216,23 +235,35 @@ function nextActions(run: api.Snapshot, f: api.Finding) {
     return commands(action("preview", "Проверить новую редакцию P84", true));
   return choices(f);
 }
+function dialogFinding(run: api.Snapshot, f: api.Finding) {
+  const title = !f.evidence.length || f.expert_review?.required || f.verdict === "needs_expert"
+    ? "Нужно уточнить требование"
+    : f.recommended_months != null ? months(f.recommended_months) : verdictText(f);
+  const review = `<button type="button" class="action primary" data-open-case="${e(f.case_id)}" data-run="${e(run.run_id)}"
+    aria-haspopup="dialog" aria-controls="results">Рассмотреть ${f.verdict === "conflict" ? "правку" : "пункт"}</button>`;
+  const mainEvidence = f.evidence.filter(ev => ev.role === "target_instruction" ||
+    ev.role === "general_requirement" || ev.role === "exception");
+  const visible = mainEvidence.length ? mainEvidence : f.evidence.slice(0, 2);
+  const other = f.evidence.filter(ev => !visible.includes(ev));
+  return `<div class="dialog-finding" data-case="${e(f.case_id)}"><h2>${e(title)}</h2>
+    <p>${e(explainFinding(f))}</p>${visible.length ? sourceButtons(run.run_id, visible) : ""}
+    ${other.length ? `<details class="other-sources"><summary>Дополнительные источники · ${other.length}</summary>${sourceButtons(run.run_id, other)}</details>` : ""}
+    <div class="actions">${review}</div></div>`;
+}
 function report(run: api.Snapshot) {
   const f = primary(run);
-  const warnings = diagnostics(run.report);
   if (!f) {
     agentSays(
-      "<h2>Сверка завершена</h2>" + emptyReport(run.report) +
-        commands(action("files", "Посмотреть документы"), ...(run.report.comparison ? [action("upload-revision", "Загрузить новую редакцию")] : [])),
+      "<h2>Сверка завершена</h2>" + emptyReport(run.report, run.run_id, "chat") +
+        commands(action("files", "Посмотреть документы", false, run.run_id), ...(run.report.comparison ? [action("upload-revision", "Загрузить новую редакцию")] : [])),
     );
     return;
   }
-  const pack = runLabel(run).split(" · ")[0];
-  const title =
-    f.verdict === "needs_expert"
-      ? "Для «" + pack + "» нужен дополнительный источник"
-      : f.recommended_months != null
-        ? "Срок проверки для «" + pack + "» — " + months(f.recommended_months)
-        : verdictText(f);
+  if (!demoMode) {
+    agentSays(dialogFinding(run, f));
+    return;
+  }
+  const warnings = diagnostics(run.report, run.run_id);
   const sibling = run.report.findings
     .filter((row) => row !== f)
     .map((row) => relatedFinding(row, run.run_id))
@@ -248,21 +279,10 @@ function report(run: api.Snapshot) {
       "</strong> · " +
       e(f.case_id) +
       ". Решение записано в серверный журнал.</p>"
-    : f.verdict === "compatible"
-      ? ""
-      : "<p>Решение по этому пункту появится в журнале сверки.</p>";
-  agentSays(
-    "<h2>" +
-      e(title) +
-      "</h2>" +
-      findingCard(f, run.run_id) +
-      sibling +
-      advice(f) +
-      warnings +
-      note +
-      receipt +
-      nextActions(run, f),
-  );
+    : "";
+  agentSays(dialogFinding(run, f) + nextActions(run, f) +
+    `<details class="review-details"><summary>Подробности сверки</summary>${advice(f)}${warnings}${note}${sibling}</details>` +
+    receipt + commands(action("results", "Результаты сверки", false, run.run_id)));
 }
 function analyzeCedar() {
   if (!demoMode || session.base || controller) return;
@@ -277,20 +297,42 @@ function analyzeCedar() {
     report(run);
   });
 }
+function savedWording(text: string) {
+  const match = /^Объект\s+([^.!?\n]+)\.\s*(?:Исполнение\s+([^.!?\n]+)\.\s*)?Интервал контроля:\s*([^.!?\n]+)\.\s*Основание:\s*(.+?)\.?$/iu.exec(text.trim());
+  if (!match) return `<blockquote>${e(text)}</blockquote>`;
+  const [, object, variant, interval, basis] = match;
+  return `<dl class="receipt-fields">
+    <div class="receipt-interval"><dt>Интервал контроля</dt><dd>${e(interval)}</dd></div>
+    <div><dt>Объект</dt><dd>${e(object)}</dd></div>
+    ${variant ? `<div><dt>Исполнение</dt><dd>${e(variant)}</dd></div>` : ""}
+    <div><dt>Основание</dt><dd>${e(basis)}</dd></div>
+  </dl>`;
+}
 function savedInChat(run: api.Snapshot, event: api.DecisionEvent) {
+  syncGuidedWording(run, event.case_id);
+  const guided = guidedSubject(run);
+  if (currentRun()?.run_id === run.run_id && guided) {
+    if (guided.case_id === event.case_id) showGuided(run);
+    return;
+  }
   if (currentRun()?.run_id !== run.run_id) return;
-  retire("accept", "refer", "preview", "frost", "latest", "results");
+  retire("accept", "refer", "preview", "frost", "latest");
   const f = primary(run);
-  const body = event.action === "referred" ? event.question : event.after_text;
+  const titles: Record<api.DecisionAction, string> = {
+    accepted: "Правка принята",
+    rejected: "Правка отклонена",
+    modified: "Ваша формулировка сохранена",
+    referred: "Вопрос эксперту сохранён",
+  };
+  const referred = event.action === "referred";
+  const label = referred ? "Вопрос эксперту" : event.action === "rejected" ? "Формулировка после отказа" : "Сохранённая формулировка";
+  const text = referred ? event.question : event.after_text;
   agentSays(
-    "<h2>" +
-      e(event.action === "accepted" ? "Решение о правке сохранено" : decisionLabels[event.action]) +
-      "</h2><p>" +
-      e(body) +
-      "</p><p>" +
-      e(event.case_id) +
-      " · Записано в журнал решений.</p>" +
-      (f ? nextActions(run, f) : ""),
+    `<div class="reply-bubble decision-receipt">
+      <p class="receipt-address">${e(docTitle(event.doc_id))} · пункт ${e(event.section_id)}</p>
+      <h2>${titles[event.action]}</h2>
+      ${text ? `<p class="receipt-label">${label}</p>${referred ? `<blockquote>${e(text)}</blockquote>` : savedWording(text)}` : ""}
+    </div>` + (f ? nextActions(run, f) : ""),
   );
 }
 function decide(kind: "accepted" | "referred") {
@@ -311,7 +353,7 @@ function decide(kind: "accepted" | "referred") {
       run.journal = await api.loadJournal(run.run_id, signal);
       signal.throwIfAborted();
       retire("accept", "refer");
-      agentSays("<p>" + e(err.message) + "</p>" + commands(action("results", "Посмотреть журнал", true)));
+      agentSays("<p>" + e(err.message) + "</p>" + commands(action("full-report", "Посмотреть журнал", true, run.run_id)));
     }
   });
 }
@@ -355,7 +397,7 @@ function revisionReport(run: api.Snapshot) {
   agentSays(
     "<h2>Результат сверки после обновления P84</h2>" +
       (details || "<p>Новая редакция сохранена. Выводы по пунктам остались прежними.</p>") +
-      diagnostics(run.report) +
+      diagnostics(run.report, run.run_id) +
       commands(
         action("frost", session.frost ? "Открыть комплект «Иней»" : "Проверить комплект «Иней»", true),
       ),
@@ -419,7 +461,7 @@ function refreshHead() {
     showRun(run);
     agentSays(
       "<h2>Актуальная сверка открыта</h2><p>Можно ещё раз проверить, что замена P84 изменит в опубликованном комплекте.</p>" +
-        diagnostics(run.report) +
+        diagnostics(run.report, run.run_id) +
         commands(action("preview", "Повторить предпросмотр", true)),
     );
     void refreshNotices();
@@ -494,10 +536,27 @@ function openNotice(id: string) {
     }
   });
 }
+function startGuided(run: api.Snapshot) {
+  if (controller) return;
+  showRun(run);
+  const url = new URL(location.href);
+  url.searchParams.set("chat", "1");
+  if (!demoMode) url.searchParams.set("run", run.run_id);
+  url.searchParams.set("review", "1");
+  history.replaceState(null, "", url);
+  leaveGuided();
+  void perform("Открываю решения по пунктам…", async signal => {
+    run.journal = await api.loadJournal(run.run_id, signal);
+    signal.throwIfAborted();
+    showGuided(run);
+  });
+}
+let documentsOrigin: HTMLElement | null = null;
 function showFiles() {
   if (currentRun()) {
+    documentsOrigin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setView("library");
-    select("#library-list").querySelector<HTMLElement>("button")?.focus();
+    select<HTMLElement>("#library-title").focus();
     return;
   }
   if (!demoMode) {
@@ -529,11 +588,14 @@ function showSample(sample: Sample) {
   );
 }
 function restart() {
+  select<HTMLDialogElement>("#results").close();
+  leaveGuided();
   sharedRun = undefined;
   const homeUrl = new URL(".", location.href);
   if (demoMode) homeUrl.searchParams.set("demo", "1");
   history.replaceState(null, "", homeUrl);
-  select("#open-results").hidden = true;
+  select("#report-options").hidePopover();
+  select("#report-actions").hidden = true;
   controller?.abort();
   controller = null;
   retry = undefined;
@@ -558,7 +620,17 @@ function confirmRestart() {
 }
 function openCurrentCorpus(question: string) {
   void perform("Открываю текущий корпус документов…", async (signal) => {
-    const ref = await api.loadCurrentCorpus(signal);
+    const ref = await api.loadCurrentCorpus(signal).catch((error: unknown) => {
+      if (error instanceof api.RequestError && error.status === 404) return null;
+      throw error;
+    });
+    signal.throwIfAborted();
+    if (!ref) {
+      agentSays('<div class="reply-bubble"><p class="lumo-welcome">Загрузите документы для сверки</p>' +
+        '<p>Я сравню файлы и покажу, где расходятся требования.</p></div>' +
+        commands(action("upload", "Загрузить свой комплект", true)));
+      return;
+    }
     const run = await remember(ref.run_id, signal);
     signal.throwIfAborted();
     sharedRun = run;
@@ -573,6 +645,21 @@ function answer(text: string) {
   userSays(text);
   if (/начать (сначала|заново)|сбро(с|сить)/i.test(text)) {
     confirmRestart();
+    return;
+  }
+  const lookup = text.match(/^(?:найди(?:те)?|поищи(?:те)?|поиск)\s+(?:в|по)\s+(?:реестр[еу]|корпус[еу])(?:\s*[:—-]\s*|\s+)(.+)$/is);
+  if (!demoMode && lookup) {
+    void perform("Ищу страницы в реестре…", async (signal) => {
+      const { items } = await api.searchCorpus(lookup[1].trim(), signal);
+      signal.throwIfAborted();
+      agentSays(items.length ? "<h2>Страницы из реестра</h2>" + items.map(row => {
+        const label = e(row.source_filename + " · " + (row.address.page ? "стр. " + row.address.page : row.locator_key));
+        const source = row.source_url && /^https?:\/\//i.test(row.source_url)
+          ? '<a href="' + e(row.source_url + (row.address.page ? "#page=" + row.address.page : "")) +
+            '" target="_blank" rel="noopener noreferrer">' + label + "</a>" : label;
+        return "<details><summary>" + source + "</summary><blockquote>" + e(row.text) + "</blockquote></details>";
+      }).join("") : "<p>По этому адресу в текущем реестре нет страницы.</p>");
+    });
     return;
   }
   const run = currentRun();
@@ -591,9 +678,13 @@ function answer(text: string) {
     );
     return;
   }
-  void replyInRun(run, text);
+  if (/^(?:покажи(?:те)?\s+)?результаты(?: сверки)?[?.!\s]*$/i.test(text.trim())) {
+    startGuided(run);
+    return;
+  }
+  void replyInRun(run, text, undefined, guidedSubject(run));
 }
-async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal) {
+async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal, subject?: api.Finding) {
   if (/оригинал|исходник|прочита[йть]|откр(?:ой|ыть).*файл|покажи.*страниц/i.test(text)) {
     const query = text.toLowerCase();
     const matches = run.files.filter(file => [file.name, file.original_name, file.doc_id, file.title,
@@ -609,7 +700,7 @@ async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal)
       const result = await api.originalExcerpt(run.run_id, selected.name, number ? Number(number) : undefined, active);
       active.throwIfAborted();
       const address = selected.name + (result.page ? " · стр. " + result.page : "");
-      agentSays("<p>" + e(address) + "</p><blockquote>" + e(result.text || "В оригинале нет извлекаемого текста.") +
+      agentSays("<p>" + e(address) + "</p>" + pageReadingNote(result) + "<blockquote>" + e(result.text || "В оригинале нет извлекаемого текста.") +
         "</blockquote>" + (result.truncated ? "<p>Показаны первые 16 000 символов.</p>" : "") +
         '<a href="/api' + e(api.sourcePath(run.run_id, selected.name)) + '" download>Скачать оригинал</a>');
     };
@@ -624,35 +715,43 @@ async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal)
     const files = uploads ? run.files.filter(file => uploads.includes(file.name)) : run.files;
     const date = run.analysis_date.split("-").reverse().join(".");
     agentSays(
-      "<p>" + (greeting ? "Здравствуйте! " : "") + "Открыт комплект «" + e(runLabel(run)) +
-      "». " + (uploads ? "Загружено файлов: " : "Файлов: ") + files.length + ". Дата сверки — " + e(date) + ".</p>" +
+      `<div class="reply-bubble pack-summary${!text || greeting ? " lumo-welcome" : ""}">
+        ${greeting ? "<p>Здравствуйте!</p>" : ""}
+        <p><strong>Открыт комплект</strong> «${e(runLabel(run))}»</p>
+        <p><strong>${uploads ? "Загружено файлов" : "Файлов"}</strong>: ${files.length}</p>
+        <p><strong>Дата сверки</strong> — <time datetime="${e(run.analysis_date)}">${e(date)}</time></p>
+      </div>` +
       (documentList ? fileButtons(run, files.slice(0, 5)) : "") +
-      commands(action("files", "Все документы"), action("results", "Результаты сверки")),
+      documentLinks(run),
     );
     return;
   }
   const address = text.match(/\b[A-Z]+\d+\/\d+(?:\.\d+)*/i)?.[0];
   const f = address
     ? run.report.findings.find((item) => item.case_id.toLowerCase() === address.toLowerCase())
-    : primary(run);
+    : subject || primary(run);
   if (address && !f) {
     agentSays(
       "<p>В результатах сверки «" + e(runLabel(run)) + "» нет пункта " + e(address) +
-      ". Можно открыть оригинал и посмотреть текст пункта.</p>" + commands(action("files", "Все документы")),
+      ". Можно открыть оригинал и посмотреть текст пункта.</p>" + commands(action("files", "Все документы", false, run.run_id)),
     );
     return;
   }
   if (!f) {
     if (demoMode) report(run);
     else agentSays(
-      "<h2>Сверка комплекта «" + e(runLabel(run)) + "»</h2><p>" +
-      e(run.report.coverage?.empty_reason || "Агент не нашёл требований, которые можно сопоставить.") + "</p>" +
-      commands(action("results", "Результаты сверки"), action("files", "Все документы")),
+      '<div class="reply-bubble"><h2>Сверка комплекта «' + e(runLabel(run)) + "»</h2><p>" +
+      e(run.report.coverage?.empty_reason || "Агент не нашёл требований, которые можно сопоставить.") + "</p></div>" +
+      documentLinks(run),
     );
     return;
   }
   const explain = /почему|эксперт|оценк|индекс|балл|порог|основан|скоринг/i.test(text);
   const citations = /источник|цитат|пункт|документ/i.test(text);
+  if (!demoMode && !explain && !citations && (address || subject || /срок|провер|месяц|свер|интервал|расхожден|правк/i.test(text))) {
+    agentSays(dialogFinding(run, f));
+    return;
+  }
   let body = explain
     ? advice(f)
     : citations
@@ -661,8 +760,8 @@ async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal)
         ? findingCard(f, run.run_id)
         : "<p>Можно посмотреть результаты сверки, узнать основание правки или открыть исходный пункт документа.</p>";
   if (explain || citations) body += sourceButtons(run.run_id, f.evidence);
-  if (f !== primary(run)) {
-    agentSays(body);
+  if (subject || f !== primary(run)) {
+    agentSays(`<div data-case="${e(f.case_id)}">${body}</div>`);
     return;
   }
   retire("accept", "refer", "preview", "frost", "publish");
@@ -689,7 +788,8 @@ async function restore(signal: AbortSignal) {
   const run = currentRun();
   if (run) {
     showRun(run);
-    if (run.run_id === session.revised) revisionReport(run);
+    if (route.get("review") === "1") showGuided(run);
+    else if (run.run_id === session.revised) revisionReport(run);
     else report(run);
     void refreshNotices();
   } else
@@ -699,10 +799,11 @@ async function restore(signal: AbortSignal) {
 }
 const actions: Record<string, () => void> = {
   upload: () => openUpload(),
+  "attach-files": attachFiles,
   "upload-revision": () => { const run = currentRun(); if (run) openUpload(run); },
   results: () => {
     const run = currentRun();
-    if (run) void openResults(run);
+    if (run) startGuided(run);
   },
   files: showFiles,
   attach: () => {
@@ -740,13 +841,65 @@ const actions: Record<string, () => void> = {
   retry: () => retry?.(),
   alerts: () => void refreshNotices(),
 };
+function pageReadingNote(result: { method?: string; issue?: string }) {
+  const label = result.method === "ocr" ? "Текст распознан с изображения." : "";
+  const note = [label, result.issue].filter(Boolean).join(" ");
+  return note ? `<p>${e(note)}</p>` : "";
+}
+
+async function showCoveragePage(button: HTMLButtonElement, run: string, file: string, page: number) {
+  const pane = button.nextElementSibling;
+  if (!pane) return;
+  button.disabled = true;
+  pane.textContent = "Открываю страницу…";
+  try {
+    const result = await api.originalExcerpt(run, file, page, AbortSignal.timeout(60000));
+    pane.innerHTML = `${pageReadingNote(result)}<blockquote>${e(result.text)}</blockquote>${result.truncated ? "<p>Показана часть страницы.</p>" : ""}
+      <a href="/api${e(api.sourcePath(run, file))}" download>Скачать оригинал</a>`;
+  } catch (error) {
+    pane.textContent = error instanceof Error ? error.message : "Не удалось открыть страницу.";
+  } finally {
+    button.disabled = false;
+  }
+}
 document.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("button") : null;
   if (!button) return;
   const d = button.dataset;
-  if (d.notice) openNotice(d.notice);
-  else if (d.view) setView(d.view);
-  else if (d.run && d.doc) {
+  if (d.emptyDetails) {
+    const content = document.getElementById(d.emptyDetails);
+    if (content) {
+      content.hidden = !content.hidden;
+      button.setAttribute("aria-expanded", String(!content.hidden));
+    }
+  } else if (d.openCase && d.run) {
+    const run = runs.get(d.run);
+    if (run) void openResults(run, d.openCase);
+  } else if (d.coveragePage && d.file && d.sourceRun) void showCoveragePage(button, d.sourceRun, d.file, Number(d.coveragePage));
+  else if (d.notice) openNotice(d.notice);
+  else if (d.view) {
+    const returningToList = d.view === "library" && select("#chat").dataset.view === "reader";
+    setView(d.view);
+    if (returningToList) select("#library-list").querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+    if (d.view === "conversation" && documentsOrigin?.isConnected) {
+      documentsOrigin.focus({ preventScroll: true });
+      documentsOrigin = null;
+    }
+  } else if ((d.action === "results" || d.action === "full-report") && d.run) {
+    const run = runs.get(d.run);
+    if (run && !controller) {
+      if (d.action === "results") startGuided(run);
+      else void openResults(run);
+    }
+  }
+  else if (d.action === "files" && d.run) {
+    const run = runs.get(d.run);
+    if (run && !controller) {
+      if (currentRun()?.run_id !== run.run_id) activateRun(run);
+      setSnapshots(allRuns(), run);
+      showFiles();
+    }
+  } else if (d.run && d.doc) {
     const run = runs.get(d.run);
     if (!run) return;
     if (run.run_id !== currentRun()?.run_id) {
@@ -754,12 +907,13 @@ document.addEventListener("click", (event) => {
       activateRun(run);
       report(run);
     }
+    const from = dialog.contains(button) ? closeDetail() : button;
     const caseId = button.closest<HTMLElement>("[data-case]")?.dataset.case;
     void openDocument(
       run,
       d.doc,
       d.section,
-      button,
+      from || button,
       d.version,
       caseId ? { caseId } : undefined,
     );
@@ -797,7 +951,16 @@ bindComposer(select<HTMLFormElement>("#entry-form"), entry, select<HTMLButtonEle
 bindComposer(select<HTMLFormElement>("#reply-form"), reply, select<HTMLButtonElement>("#reply-send"), answer);
 resetReader();
 renderAlerts();
-select("#open-results").addEventListener("click", actions.results);
+const reportOptions = select("#report-options");
+function openReportTab(tab: "findings" | "history" | "questions") {
+  reportOptions.hidePopover();
+  const run = currentRun();
+  if (run && !controller) void openResults(run, undefined, tab);
+}
+select("#report-history").addEventListener("click", () => openReportTab("history"));
+select("#chat-questions").addEventListener("click", () => openReportTab("questions"));
+select("#open-results").addEventListener("click", () => openReportTab("findings"));
+select("#chat-download").addEventListener("click", () => reportOptions.hidePopover());
 bindResults(savedInChat, (run, ev, caseId) => {
   void openDocument(
     run,
@@ -807,32 +970,37 @@ bindResults(savedInChat, (run, ev, caseId) => {
     ev.version,
     { caseId, evidence: ev },
   );
+}, (run, finding, question) => {
+  showRun(run);
+  userSays(question);
+  reply.focus();
+  void perform("Готовлю ответ…", signal => replyInRun(run, question, signal, finding));
 });
-chooseAnalysisMode(() => {
-  if (requestedRun) {
-    openChat(false);
-    void perform("Открываю сохранённую сверку…", async (signal) => {
-      if (!z.uuid().safeParse(requestedRun).success) throw Error("Ссылка на сверку некорректна.");
-      const run = await remember(requestedRun, signal);
-      signal.throwIfAborted();
-      sharedRun = run;
-      showRun(run);
-      if (route.get("chat") === "1") {
-        replyInRun(run, "");
-      } else {
-        report(run);
-        void openResults(run);
-      }
-      void refreshNotices();
-    });
-  } else if (!demoMode && route.get("chat") === "1") {
-    openChat(false);
-    openCurrentCorpus("");
-  } else if (demoMode && route.get("chat") === "1" && session.opened) {
-    openChat(false);
-    void perform("Открываю сохранённые результаты сверки…", restore);
-  } else {
-    session = empty();
-    if (route.get("preview") === "chat") start(demoMode ? "Какой срок проверки у «Кедра»?" : "Какие документы в корпусе?");
-  }
-});
+if (requestedRun) {
+  openChat(false);
+  void perform("Открываю сохранённую сверку…", async (signal) => {
+    if (!z.uuid().safeParse(requestedRun).success) throw Error("Ссылка на сверку некорректна.");
+    const run = await remember(requestedRun, signal);
+    signal.throwIfAborted();
+    sharedRun = run;
+    showRun(run);
+    if (route.get("review") === "1") {
+      showGuided(run);
+    } else if (route.get("chat") === "1") {
+      replyInRun(run, "");
+    } else {
+      report(run);
+      void openResults(run);
+    }
+    void refreshNotices();
+  });
+} else if (!demoMode && route.get("chat") === "1") {
+  openChat(false);
+  openCurrentCorpus("");
+} else if (demoMode && route.get("chat") === "1" && session.opened) {
+  openChat(false);
+  void perform("Открываю сохранённые результаты сверки…", restore);
+} else {
+  session = empty();
+  if (route.get("preview") === "chat") start(demoMode ? "Какой срок проверки у «Кедра»?" : "Какие документы в корпусе?");
+}

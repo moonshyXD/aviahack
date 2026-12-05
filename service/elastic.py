@@ -10,12 +10,15 @@ class Elasticsearch:
     def __init__(self, endpoint: str):
         self.endpoint = endpoint.rstrip("/")
 
-    def _request(self, method, path, body=None, ndjson=False):
+    def _request(self, method, path, body=None, ndjson=False, timeout=None):
         data = body if ndjson else json.dumps(body).encode() if body is not None else None
         headers = {"Content-Type": "application/x-ndjson" if ndjson else "application/json"}
         request = Request(self.endpoint + path, method=method, data=data, headers=headers)
         try:
-            with urlopen(request, timeout=10) as response:
+            # Index creation and bulk writes may wait for a primary shard to start.
+            if timeout is None:
+                timeout = 60 if method == "PUT" or ndjson or path.endswith("/_refresh") else 10
+            with urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as error:
             try:
@@ -39,17 +42,21 @@ class Elasticsearch:
     def write(self, run_id, materials, vector=False):
         index = f"/trout-{run_id}"
         properties = {key: {"type": "keyword"} for key in ("source_file", "section_id", "doc_id", "version")}
-        properties["text"] = {"type": "text", "analyzer": "russian"}
+        properties["text"] = {"type": "text"} if vector == "bge-m3" else {"type": "text", "analyzer": "russian"}
+        properties["title"] = {"type": "text"}
         if vector:
-            properties["embedding"] = {"type": "dense_vector", "dims": 384, "index": True, "similarity": "cosine"}
+            properties["embedding"] = {"type": "dense_vector", "dims": 1024 if vector == "bge-m3" else 384, "index": True, "similarity": "cosine"}
         properties["collection"] = {"type": "keyword"}
-        self._request("PUT", index, {"settings": {"number_of_replicas": 0},
-                                    "mappings": {"properties": properties}})
+        mappings = {"properties": properties}
+        if vector:
+            mappings["_source"] = {"excludes": ["embedding"]}
+        self._request("PUT", index, {"settings": {"number_of_replicas": 0}, "mappings": mappings})
         for offset in range(0, len(materials), 200):
             lines = []
             for number, item in enumerate(materials[offset:offset + 200], start=offset):
                 lines.append(json.dumps({"index": {"_id": str(number)}}))
-                lines.append(json.dumps(item, ensure_ascii=False))
+                document = dict(item, title=item["source_file"]) if vector == "bge-m3" else item
+                lines.append(json.dumps(document, ensure_ascii=False))
             result = self._request("POST", index + "/_bulk", ("\n".join(lines) + "\n").encode(), ndjson=True)
             if result.get("errors") is not False:
                 raise IndexUnavailable("Elasticsearch не принял часть материалов.")
@@ -61,9 +68,9 @@ class Elasticsearch:
         if vector:
             from .hybrid import add_vectors
             try:
-                add_vectors(materials)
+                add_vectors(materials, "e5" if vector is True else vector)
             except Exception as error:
-                raise IndexUnavailable(f"Не удалось восстановить векторы E5 ({type(error).__name__}).") from error
+                raise IndexUnavailable(f"Не удалось восстановить векторы {vector} ({type(error).__name__}).") from error
         self.write(run_id, materials, vector=vector)
 
     def search(self, run_id, query):
@@ -71,8 +78,17 @@ class Elasticsearch:
         return [item["_source"] for item in self.hits(run_id, body)]
 
     def hits(self, run_id, body):
-        body["_source"] = {"excludes": ["embedding"]}
-        result = self._request("POST", f"/trout-{run_id}/_search?allow_partial_search_results=false", body)
+        query = {"_source": {"excludes": ["embedding"]}, **body}
+        path = f"/trout-{run_id}/_search?allow_partial_search_results=false"
+        try:
+            result = self._request("POST", path, query)
+        except IndexUnavailable as error:
+            cause = error.__cause__
+            if not isinstance(cause, TimeoutError) and not isinstance(getattr(cause, "reason", None), TimeoutError):
+                raise
+            # Retrying the identical read is safe for an immutable run index.
+            logging.warning("Timed out reading run %s, retrying search once", run_id)
+            result = self._request("POST", path, query, timeout=30)
         if result.get("timed_out") or result["_shards"]["failed"]:
             raise IndexUnavailable("Elasticsearch вернул неполную выдачу.")
         return result["hits"]["hits"]

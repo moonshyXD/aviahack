@@ -1,4 +1,3 @@
-import { analysisMode } from "./analysis-mode";
 import { z } from "zod";
 import { analysisDate, type Sample } from "./fixtures";
 
@@ -9,6 +8,7 @@ const evidence = z.object({
   section_id: z.string(),
   quote: z.string(),
   role: z.string(),
+  scope_quote: z.string().optional(),
   source_file: z.string().optional(),
 });
 const review = z.object({
@@ -37,6 +37,15 @@ const change = z.object({
   after: finding.nullable(),
   reason: z.string().nullable(),
 });
+const coverageRow = z.object({
+  source_file: z.string().optional(),
+  doc_id: z.string().optional(),
+  section_id: z.string().optional(),
+  page: z.number().int().positive().optional(),
+  reason: z.string(),
+  quote: z.string().optional(),
+  model_quotes: z.array(z.string()).optional(),
+});
 const coverage = z
   .object({
     recognized: z.array(z.object({
@@ -45,16 +54,8 @@ const coverage = z
     })).optional(),
     reconstructed: z.boolean().optional(),
     empty_reason: z.string().nullish(),
-    unprocessed: z
-      .array(
-        z.object({
-          source_file: z.string().optional(),
-          doc_id: z.string().optional(),
-          section_id: z.string().optional(),
-          reason: z.string(),
-        }),
-      )
-      .default([]),
+    unprocessed: z.array(coverageRow).default([]),
+    context_pages: z.array(coverageRow).optional(),
   })
   .nullish();
 const comparison = z.object({
@@ -161,11 +162,11 @@ async function request(
 ) {
   let response: Response;
   try {
-    response = await fetch("/api" + path, {
+    response = await fetch(new URL("/api" + path, location.origin), {
       method,
       signal,
       cache: "no-store",
-      headers: { "X-Analysis-Mode": analysisMode(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { "X-Analysis-Mode": "deepseek", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
@@ -202,6 +203,13 @@ function encode(file: Sample) {
   };
 }
 const part = encodeURIComponent;
+export function searchCorpus(query: string, signal: AbortSignal) {
+  const page = z.object({
+    doc_id: z.string(), locator_key: z.string(), address: z.object({ page: z.number().optional() }),
+    source_filename: z.string(), source_url: z.string().nullable().optional(), text: z.string(),
+  });
+  return json(z.object({ items: z.array(page) }), "/corpus/search?q=" + part(query), signal);
+}
 export function loadCurrentCorpus(signal: AbortSignal) {
   return json(z.object({ run_id: id }), "/corpus/current", signal);
 }
@@ -235,15 +243,6 @@ export async function loadRun(runId: string, signal: AbortSignal): Promise<Snaps
     loadJournal(runId, signal),
   ]);
   if (snapshot.run_id !== runId) throw new RequestError(502, "Сервис вернул другую сверку.");
-  if (!snapshot.report.findings.length && !snapshot.report.coverage?.recognized) {
-    try {
-      const reading = await json(z.object({ coverage, reconstructed: z.boolean() }), base + "/coverage", signal);
-      if (reading.coverage) snapshot.report.coverage = { ...reading.coverage, reconstructed: reading.reconstructed };
-    } catch (error) {
-      if (signal.aborted) throw error;
-      snapshot.report.warnings.push("Не удалось получить распознанные требования сохранённого прогона.");
-    }
-  }
   return { ...snapshot, files: files.items, cards: cards.items, journal };
 }
 export async function loadJournal(runId: string, signal: AbortSignal) {
@@ -296,7 +295,8 @@ export function sourcePath(runId: string, name: string) {
   return "/runs/" + part(runId) + "/files/" + part(name);
 }
 export function originalExcerpt(runId: string, name: string, page: number | undefined, signal: AbortSignal) {
-  return json(z.object({ text: z.string(), page: z.number().nullable(), truncated: z.boolean(), sha256: z.string() }),
+  return json(z.object({ text: z.string(), page: z.number().nullable(), truncated: z.boolean(), sha256: z.string(),
+    method: z.enum(["text", "ocr", "partial"]).optional(), issue: z.string().optional() }),
     sourcePath(runId, name) + "/text" + (page === undefined ? "" : "?page=" + page), signal);
 }
 export async function sourceText(runId: string, name: string, signal: AbortSignal) {

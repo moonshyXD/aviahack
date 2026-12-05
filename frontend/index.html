@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#068AF6">
   <title>Lumo — Сборщик правок</title>
-  <link rel="icon" href="docs/lumo-pink.png">
+  <link rel="icon" href="docs/brand/lumo-pillow.webp">
   <link rel="stylesheet" href="wireframe.css">
   <script type="module" src="/src/main.ts"></script>
 </head>
@@ -34,14 +34,26 @@
       <div class="identity">
         <span class="dock" id="dock" hidden><img src="docs/mascots/knit-ledger.png" alt=""></span>
         <button type="button" class="brand-home" data-action="restart" title="Начать новый диалог" aria-label="Lumo · начать новый диалог">
-          <img class="wordmark" src="docs/lumo-pink.png" alt="Lumo" width="118" height="39">
+          <img class="wordmark" src="docs/brand/lumo-pillow.webp" alt="Lumo" width="118" height="39">
         </button>
-        <span class="mast-divider"></span><span class="product-name">Сборщик правок</span>
+        <span class="mast-divider"></span><span class="product-name" id="set-caption">Сборщик правок</span>
       </div>
       <div class="mast-tools">
-      <button id="change-mode" class="mode-trigger" type="button" aria-haspopup="dialog" aria-controls="analysis-mode" hidden>Режим сверки</button>
-      <button id="open-results" class="results-trigger" type="button" aria-haspopup="dialog" aria-controls="results" hidden>Результаты</button>
-      <button type="button" class="new-chat" data-action="reset">Новый чат</button>
+      <div id="report-actions" hidden>
+        <button id="open-results" class="results-trigger" type="button" aria-haspopup="dialog" aria-controls="results"><span class="icon" data-icon="file"></span>Полный отчёт</button>
+        <button id="report-more" type="button" popovertarget="report-options" aria-label="Действия с отчётом"></button>
+        <div id="report-options" popover="auto" role="group" aria-label="Действия с отчётом">
+          <button type="button" id="report-history" aria-controls="results" aria-haspopup="dialog"><span class="icon" data-icon="checklist"></span>Журнал сверки</button>
+          <button type="button" id="chat-questions" aria-controls="results" aria-haspopup="dialog"><span class="icon" data-icon="chat"></span>Вопросы эксперту</button>
+          <div class="chat-export">
+            <a id="chat-download" download><span class="icon" data-icon="download"></span>Скачать отчёт</a>
+            <select id="chat-format" aria-label="Формат отчёта">
+              <option value="docx">DOCX</option><option value="html">HTML</option><option value="json">JSON</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="new-chat" data-action="reset"><span class="icon" data-icon="chat"></span>Новый чат</button>
       <button id="bell" class="bell-btn" type="button" aria-label="Уведомления" title="Уведомления" aria-controls="notices" popovertarget="notices">
         <svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M7.6 15.1c.1-5.3 2.8-8.8 8.3-8.9 5.2-.1 8.1 3.9 8.2 8.8.1 4.3 1 5.6 2.9 7.6-6.7.7-15.5.8-22.1.1 1.8-2.1 2.6-4 2.7-7.6Z"/>
@@ -55,27 +67,12 @@
     </div>
   </header>
 
-  <dialog id="analysis-mode" class="mode-panel" aria-labelledby="mode-title" aria-describedby="mode-hint">
-    <h2 id="mode-title">Как сверять документы?</h2>
-    <p id="mode-hint">Режим можно сменить в шапке перед следующей сверкой.</p>
-    <div class="mode-options">
-      <button id="choose-template" type="button" autofocus>
-        <strong>По шаблону</strong><span>Проверить требования по локальным правилам. Документы остаются на стенде.</span>
-      </button>
-      <button id="choose-deepseek" type="button" aria-describedby="mode-status" disabled>
-        <strong>С DeepSeek</strong><span>Передать модели отдельные фрагменты с неясными сроками. Числа и цитаты проверит сервис.</span>
-      </button>
-    </div>
-    <p id="mode-status" role="status"></p>
-  </dialog>
-
   <main id="home" class="home">
     <section class="hero" aria-labelledby="home-title">
       <header class="hero-head">
         <h1 class="intro" id="home-title">Сборщик<br>правок</h1>
-        <img class="hero-logo" src="docs/lumo-pink.png" alt="Lumo" width="216" height="72">
-        <button id="home-change-mode" class="mode-trigger" type="button" aria-haspopup="dialog" aria-controls="analysis-mode" hidden>Режим сверки</button>
-        <button type="button" class="action hero-upload" data-action="upload" aria-haspopup="dialog" aria-controls="upload">Загрузить свой комплект</button>
+        <img class="hero-logo" src="docs/brand/lumo-pillow.webp" alt="Lumo" width="216" height="72">
+        <button type="button" class="action hero-upload" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить свой комплект</button>
       </header>
       <div class="scene">
         <div class="scene-backdrop" aria-hidden="true">
@@ -112,93 +109,113 @@
 
   <main id="chat" class="chat" aria-label="Сверка документов" data-view="conversation" hidden>
     <nav class="workspace-nav" aria-label="Разделы рабочего экрана">
-      <button type="button" data-view="library" aria-controls="document-library" aria-pressed="false">Документы</button>
+      <button type="button" data-view="library" aria-controls="document-library document-reader" aria-pressed="false">Документы</button>
       <button type="button" data-view="conversation" aria-controls="conversation" aria-pressed="true">Чат</button>
-      <button type="button" data-view="reader" aria-controls="document-reader" aria-pressed="false">Источник</button>
     </nav>
     <aside id="document-library" class="library-pane" aria-labelledby="library-title">
-      <div class="pane-heading"><h2 id="library-title">Документы</h2><span class="doc-count" id="file-count"></span></div>
+      <div class="pane-heading"><h2 id="library-title" tabindex="-1">Документы</h2><span class="doc-count" id="file-count"></span></div>
       <div class="pack-line" id="pack-line"></div>
       <div class="library-list" id="library-list"></div>
-      <div class="library-actions" id="library-actions"><button type="button" class="action" data-action="upload" aria-haspopup="dialog" aria-controls="upload">Загрузить свой комплект</button></div>
+      <div class="library-actions" id="library-actions"><button type="button" class="action" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить свой комплект</button></div>
     </aside>
     <section id="conversation" class="conversation-pane" aria-label="Переписка">
       <div class="chat-scroll" id="chat-scroll">
-        <div class="thread-head"><span class="eyebrow"><span class="spark" aria-hidden="true">✳</span> Чат с агентом</span><h1>Сверка документов</h1></div>
+        <h1 class="sr-only">Чат с Lumo</h1>
         <div id="thread" role="log" aria-label="История сообщений" aria-live="polite" aria-relevant="additions"></div>
       </div>
       <div class="chat-foot">
         <form class="chat-compose" id="reply-form">
-          <button type="button" class="composer-tool file-btn" data-action="files" aria-label="Открыть документы комплекта" title="Открыть документы комплекта" aria-controls="document-library">
+          <button type="button" class="composer-tool file-btn" data-action="attach-files" aria-label="Прикрепить файлы" title="Прикрепить файлы" aria-haspopup="dialog" aria-controls="upload">
             <svg class="clip-drawing" viewBox="5 3 37 41" aria-hidden="true" focusable="false"><use href="#pencil-clip"/></svg>
           </button>
-          <label class="sr-only" for="reply">Сообщение агенту</label><textarea id="reply" rows="1" placeholder="Сообщение Lumo…"></textarea>
+          <label class="sr-only" for="reply">Сообщение агенту</label><textarea id="reply" rows="1" placeholder="Спросить Lumo о документах…"></textarea>
           <button type="submit" class="composer-tool plane-btn" id="reply-send" aria-label="Отправить сообщение" title="Отправить сообщение" disabled>
             <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#pencil-plane"/></svg>
           </button>
         </form>
-        <div class="chat-meta"><span class="status-dot"></span><span id="set-caption">Документы для сверки</span></div>
       </div>
     </section>
-    <aside id="document-reader" class="reader-pane" aria-labelledby="reader-title">
-      <div class="pane-heading"><h2 id="reader-title">Текст документа</h2></div>
+    <aside id="document-reader" class="reader-pane" aria-label="Выбранный документ">
+      <button type="button" class="reader-back" data-view="library">← К списку документов</button>
       <div id="reader-content"></div>
     </aside>
   </main>
 
   <dialog id="results" class="results-panel" aria-labelledby="results-title">
-    <header class="results-header"><div><p id="results-pack"></p><h2 id="results-title">Результаты сверки</h2></div>
+    <header class="results-header"><h2 id="results-title">Результаты сверки</h2>
       <button type="button" class="close-btn" data-review="close" aria-label="Закрыть результаты"><span class="icon" data-icon="close"></span></button>
     </header>
     <nav class="results-tabs" aria-label="Раздел отчёта">
       <button type="button" data-review="findings" aria-pressed="true">Пункты</button>
       <button type="button" data-review="history" aria-pressed="false">Журнал решений</button>
+      <button type="button" data-review="questions" aria-pressed="false">Вопросы эксперту</button>
     </nav>
-    <div id="results-filters" class="results-filters">
-      <label>Тип расхождения<select id="result-type"></select></label>
-      <label>Критичность<select id="result-severity"></select></label>
+    <nav id="case-navigation" aria-label="Просмотр правок" hidden>
+      <span id="case-position"></span>
+      <button type="button" data-review="previous-case">← Назад</button>
+      <button type="button" data-review="next-case">Далее →</button>
+      <button type="button" data-review="all-cases"><span class="icon" data-icon="checklist" aria-hidden="true"></span>Весь отчёт</button>
+    </nav>
+    <div class="results-body">
+      <div id="results-filters" class="results-filters">
+        <label>Тип расхождения<select id="result-type"></select></label>
+        <label>Критичность<select id="result-severity"></select></label>
+      </div>
+      <div id="comparison-summary" hidden></div>
+      <details id="revision-comparison" hidden><summary>Изменения после новой редакции</summary><div id="revision-changes"></div></details>
+      <p id="results-status" role="status"></p>
+      <section id="results-list" aria-label="Список результатов"></section>
     </div>
-    <p id="comparison-summary" hidden></p>
-    <details id="revision-comparison" hidden><summary>Изменения после новой редакции</summary><div id="revision-changes"></div></details>
-    <p id="results-status" role="status"></p>
-    <section id="results-list" aria-label="Список результатов"></section>
+    <form id="case-question" class="case-question" hidden>
+      <label class="sr-only" for="case-prompt">Вопрос об этом пункте</label>
+      <input id="case-prompt" placeholder="Спросить об этом пункте…" required maxlength="2000">
+      <button type="submit" aria-label="Отправить вопрос об этом пункте">↑</button>
+    </form>
     <footer class="results-footer">
       <div class="report-download">
-        <label for="report-format">Полный отчёт<span class="sr-only"> — формат файла</span></label>
+        <label class="sr-only" for="report-format">Формат полного отчёта</label>
         <div class="report-file-controls">
+          <button type="button" data-review="download"><span class="icon" data-icon="download" aria-hidden="true"></span>Скачать отчёт</button>
           <select id="report-format">
             <option value="docx">DOCX</option>
             <option value="html">HTML</option>
             <option value="json">JSON</option>
           </select>
-          <button type="button" data-review="download">Скачать</button>
         </div>
       </div>
       <div class="report-secondary">
         <button type="button" id="results-revision" hidden>Новая редакция</button>
-        <button type="button" data-action="upload" aria-haspopup="dialog" aria-controls="upload">Загрузить комплект</button>
-        <a id="report-link" target="_blank" rel="noopener">Ссылка на сверку <span aria-hidden="true">↗</span><span class="sr-only"> (откроется в новой вкладке)</span></a>
+        <button type="button" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить комплект</button>
       </div>
     </footer>
   </dialog>
   <dialog id="upload" aria-labelledby="upload-title">
-    <div class="dialog-top"><h2 id="upload-title">Загрузить комплект</h2>
-      <button type="button" class="close-btn" id="close-upload" aria-label="Закрыть загрузку"><span class="icon" data-icon="close"></span></button>
+    <div class="upload-content">
+      <div class="dialog-top"><h2 id="upload-title">Загрузить комплект</h2>
+        <button type="button" class="close-btn" id="close-upload" aria-label="Закрыть загрузку"><span class="icon" data-icon="close"></span></button>
+      </div>
+      <form id="upload-form">
+        <fieldset id="upload-fields">
+          <label>Название комплекта<input id="upload-name" type="text" maxlength="160" value="Мой комплект" required></label>
+          <label id="replace-field" hidden>Изменение комплекта<select id="replace-file"></select></label>
+          <label>Дата анализа<input id="upload-date" type="date" required></label>
+          <label class="upload-picker"><span class="picker-glyph icon" data-icon="upload" aria-hidden="true"></span>
+            <span>Выбрать файлы</span><input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
+          <p id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ. Проверим их между собой и с документами общего корпуса. При неясном сроке сервис может передать фрагмент документа в DeepSeek.</p>
+          <p id="upload-file-status" role="status"></p>
+          <ul id="upload-list" aria-label="Выбранные файлы"></ul>
+          <button type="submit" class="action primary" id="upload-submit" disabled>Проверить набор</button>
+          <button type="submit" class="action" id="upload-local-submit" disabled>Проверить только загруженные файлы</button>
+        </fieldset>
+        <p id="upload-status" role="status"></p>
+      </form>
     </div>
-    <form id="upload-form">
-      <fieldset id="upload-fields">
-        <label>Название комплекта<input id="upload-name" type="text" maxlength="160" value="Мой комплект" required></label>
-        <label id="replace-field" hidden>Изменение комплекта<select id="replace-file"></select></label>
-        <label>Дата анализа<input id="upload-date" type="date" required></label>
-        <label>Добавить файлы<input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
-        <p id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ.</p>
-        <p id="upload-file-status" role="status"></p>
-        <ul id="upload-list" aria-label="Выбранные файлы"></ul>
-        <button type="submit" class="action primary" id="upload-submit" disabled>Проверить набор</button>
-        <button type="submit" class="action" id="upload-local-submit" disabled>Проверить только загруженные файлы</button>
-      </fieldset>
-      <p id="upload-status" role="status"></p>
-    </form>
+    <div class="upload-orbit" aria-hidden="true">
+      <div class="upload-runner">
+        <div class="run-feet"><i></i><i></i></div>
+        <img src="docs/mascots/knit-runner.webp" alt="">
+      </div>
+    </div>
   </dialog>
   <dialog id="detail" aria-labelledby="dialog-title">
     <div class="dialog-top"><span id="dialog-kicker"></span><button class="close-btn" id="close-detail" aria-label="Закрыть"><span class="icon" data-icon="close"></span></button></div>

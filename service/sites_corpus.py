@@ -1,6 +1,7 @@
 """Read one immutable sites publication and its content-addressed originals."""
 import json
 import re
+from functools import cached_property
 from hashlib import sha256
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -14,16 +15,20 @@ class SitesCorpus:
     alias = "aviation-corpus-fragments"
     byte_limit = 48 * 1024**2
 
-    def __init__(self, search_url, s3, bucket):
+    def __init__(self, search_url, s3, bucket, search_publication=None):
+        if search_publication is not None and not re.fullmatch(self.alias + "-[0-9a-f]{32}", search_publication):
+            raise ValueError("Invalid SITES_SEARCH_PUBLICATION")
         self.search_url = search_url.rstrip("/")
         self.s3 = s3
         self.bucket = bucket
+        self.search_publication = search_publication
 
     def _query(self, path, body=None):
         data = json.dumps(body).encode() if body is not None else None
         req = Request(self.search_url + path, data=data, headers={"Content-Type": "application/json"})
         try:
-            with urlopen(req, timeout=8) as response:
+            # The first aggregation over a cold publication must load ES doc values.
+            with urlopen(req, timeout=30 if body is not None else 8) as response:
                 return json.load(response)
         except (URLError, OSError, ValueError) as error:
             raise Unavailable("Не удалось прочитать публикацию sites.") from error
@@ -33,6 +38,32 @@ class SitesCorpus:
         if len(names) != 1 or not re.fullmatch(self.alias + "-[0-9a-f]{32}", names[0]):
             raise Unavailable("В sites нет однозначной текущей публикации.")
         return names[0]
+
+    @cached_property
+    def retrieval(self):
+        from corpus_mcp.catalog import Publications
+        from corpus_mcp.ranking import Retrieval
+        return Retrieval(Publications(self.search_url, self.alias, None))
+
+    def search(self, query):
+        import requests
+        from corpus_mcp.production import VARIANT
+
+        publication = self.search_publication or self.publication()
+        try:
+            keys = self.retrieval.search_ids(publication, query, 10, variant=VARIANT,
+                                             latest_only=self.search_publication is None)
+            rows = self.retrieval.catalog.query(publication, {
+                "size": len(keys), "query": {"ids": {"values": keys}},
+                "_source": ["doc_id", "edition_key", "locator_key", "address", "source_filename", "source_url",
+                            "latest_observed", "observed_at", "text"],
+            }) if keys else []
+        except (ValueError, RuntimeError, OSError, requests.RequestException) as error:
+            raise Unavailable("Поиск по текущей публикации реестра недоступен.") from error
+        by_id = {row["_id"]: row["_source"] for row in rows}
+        if set(by_id) != set(keys):
+            raise Unavailable("Исходные страницы публикации изменились. Повторите поиск.")
+        return {"publication": publication, "variant": VARIANT, "items": [by_id[key] for key in keys]}
 
     def originals(self, publication):
         composite = {"size": 64, "sources": [

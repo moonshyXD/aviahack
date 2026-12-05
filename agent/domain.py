@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 from .constraints import Limit, consistent
+from .maintenance import AircraftScope, MAINTENANCE_FORM
 from .review import ExpertReview, ReviewPolicy
 
 Kind = Literal["instruction", "general", "exception", "denial", "unknown", "edition", "context"]
@@ -41,6 +42,8 @@ class Claim:
     context_sections: tuple[str, ...] = ()
     extraction_spans: tuple[tuple[str, str], ...] = ()
     retry_extraction: bool = False
+    review_quotes: tuple[str, ...] = ()
+    aircraft_scope: AircraftScope | None = None
 
     def covers(self, instruction: "Claim") -> bool:
         return bool(self.object_id) and self.object_id == instruction.object_id and (
@@ -97,6 +100,9 @@ class Finding:
     proposal: str | None = None
     expert_review: ExpertReview | None = None
     requirement_id: str = ""
+    basis_indices: tuple[int, ...] = ()
+    priority_documents: tuple[str, ...] = ()
+    object_id: str = ""
 
 
 def align_cases(previous: dict[str, str], current: dict[str, str]) -> dict[str, str]:
@@ -135,6 +141,11 @@ def compare_interval(
         return Finding(case, "needs_expert", "missing_evidence", None, evidence, reason, category,
                        expert_review=review)
 
+    if parameter == MAINTENANCE_FORM:
+        if not target.claim.references:
+            return unresolved("Не удалось установить директиву и пункт, указанные в программе.")
+        if not target.claim.amount:
+            return unresolved("Не удалось однозначно определить операцию или периодичность в программе.")
     if gaps:
         missing = ", ".join(sorted(set(gaps)))
         disputed = [fact.claim.ambiguous_variant for fact in general if fact.claim.ambiguous_variant and
@@ -167,6 +178,7 @@ def compare_interval(
         rank = max(f.claim.priority for f in decisive)
         decisive = tuple(f for f in decisive if f.claim.priority == rank)
         ranked = len(decisive) < len(applicable_general)
+    priority_documents = tuple(sorted({f.evidence.doc_id for f in decisive})) if ranked else ()
     decisive = tuple(f for f in (*decisive, *supporting)
                      if f.evidence.address not in overridden)
     if not decisive:
@@ -182,7 +194,29 @@ def compare_interval(
     basis = "явное исключение" if positive else "применимое требование"
     uncertain_priority = False
     recommendation = None
-    if category in {"modality", "terminology"}:
+    if parameter == MAINTENANCE_FORM:
+        if len(decisive) != 1 or not decisive[0].claim.aircraft_scope or not target.claim.aircraft_scope:
+            return unresolved("Не удалось установить единственное применимое требование к форме ТО.")
+        requirement = decisive[0].claim
+        issue = requirement.aircraft_scope.applicability_issue(target.claim.aircraft_scope)
+        if issue:
+            return unresolved(issue, "uncertain_scope", "Как подтвердить применимость требования к этой программе?")
+        expected_label = requirement.amount
+        target_label = target.claim.amount
+        compatible = target.claim.unit == requirement.unit and expected_label == target_label
+        if target.claim.unit == "day":
+            # A fortnight can straddle two weekly forms. Short calendar periods need the actual schedule.
+            if int(target_label) <= 14:
+                return unresolved("Для сопоставления календарного интервала с формой ТО нужен график обслуживания.")
+            days = int(target_label)
+            if days % 10 == 1 and days % 100 != 11:
+                unit = "календарный день"
+            elif days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14):
+                unit = "календарных дня"
+            else:
+                unit = "календарных дней"
+            target_label = f"один раз в {days} {unit}"
+    elif category in {"modality", "terminology"}:
         def value(claim: Claim) -> str:
             return claim.amount if parameter.startswith("literal:") else claim.amount.casefold().strip()
         values = {value(f.claim) for f in decisive}
@@ -248,6 +282,11 @@ def compare_interval(
     expected_sentence = expected_label.rstrip(".") + "."
     reason = f"В инструкции {target_label}, {basis} задаёт {expected_sentence}"
     proposal = None if compatible else f"Привести пункт к условию: {expected_sentence}"
+    if parameter == MAINTENANCE_FORM:
+        reason = ("Периодичность осмотра совпадает. Оба пункта требуют осмотра на каждой еженедельной форме ТО WY-Check/8 DY."
+                  if compatible else f"Программа предусматривает осмотр {target_label}. Директива требует осмотра на каждой еженедельной форме ТО WY-Check/8 DY.")
+        if not compatible:
+            proposal = "Привязать периодичность осмотра к каждой еженедельной форме ТО WY-Check/8 DY в пределах применимости пункта."
     if parameter.startswith(AD_ACTION_DEADLINE):
         action = parameter.removeprefix(AD_ACTION_DEADLINE)
         reason = (f"Для действия «{action}» инструкция задаёт {target_label} со дня вступления директивы "
@@ -268,5 +307,7 @@ def compare_interval(
         ids = ", ".join(sorted({f.evidence.doc_id for f in general}))
         review = policy.assess(category, verdict, "uncertain_authority",
                                f"Какой из документов ({ids}) имеет приоритет для этого требования на дату проверки?")
+    basis = {fact.evidence for fact in decisive}
     return Finding(case, verdict, rule, recommendation if not compatible else None, evidence,
-                   reason, category, "info" if compatible else "medium", "high", proposal, review)
+                   reason, category, "info" if compatible else "medium", "high", proposal, review,
+                   basis_indices=tuple(i for i, item in enumerate(evidence) if item in basis), priority_documents=priority_documents)

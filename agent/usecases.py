@@ -210,6 +210,10 @@ def check_instruction(
     general = []
     different_parameters = []
     unreadable = []
+    for section_id in claim.context_sections:
+        locator = Address(address.doc_id, section_id)
+        if claim.aircraft_scope and locator in run.claims:
+            unreadable.append(reader.evidence(locator, run.claims[locator].quote, "applicability_context"))
     appendix_ids = set()
     appendix_sections = set()
     for doc in claim.references:
@@ -332,7 +336,11 @@ def check_revision(address: Address, run: Run, reader: Reader,
     reason = f"Для ссылки на {reference} нужна подтверждённая редакция на дату анализа."
     if section is not None:
         sources.append(source_fact(section, run, reader).evidence)
-    if claim.reference_section and not section:
+    unreadable = next((run.entries[key] for key in (section, heading if expected else None)
+                       if key is not None and run.entries[key].read_issue), None)
+    if unreadable:
+        reason = f"Для подтверждения ссылки нужно сверить оригинал {reference}. {unreadable.read_issue}"
+    elif claim.reference_section and not section:
         reason = f"В выбранной редакции {reference} не найден указанный пункт {claim.reference_section}."
     elif not expected and section is not None:
         verdict, rule, severity, confidence = "compatible", "current_reference", "info", "high"
@@ -505,7 +513,8 @@ def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, polic
             run.work.reused_findings += 1
             continue
         facts = tuple(source_fact(a, run, reader) for a in addresses)
-        run.cases[anchor] = Checked(compare_norms(case_id, facts, policy), documents)
+        finding = replace(compare_norms(case_id, facts, policy), object_id=facts[0].claim.object_id)
+        run.cases[anchor] = Checked(finding, documents)
         run.work.checked += 1
 
 
@@ -528,7 +537,11 @@ class Analyzer:
         run = Run(key, index_manifest(snapshot.manifest()))
         reader = Reader(snapshot, run)
         documents = defaultdict(list)
-        for address, entry in sorted(run.entries.items()):
+        ordered = sorted(run.entries.items())
+        if norm_files:
+            # Give uploaded clauses the extraction budget before the reference corpus.
+            ordered.sort(key=lambda row: row[1].source_file not in norm_files)
+        for address, entry in ordered:
             documents[address.doc_id].append(address)
             old_entry = previous.entries.get(address) if previous else None
             if old_entry and old_entry.content_key == entry.content_key and not previous.claims[address].retry_extraction:
@@ -578,7 +591,8 @@ class Analyzer:
                 run.work.checked += 1
             checked = run.cases[address]
             identity = run.entries[address].requirement_id or case_id
-            run.cases[address] = replace(checked, finding=replace(checked.finding, requirement_id=identity))
+            run.cases[address] = replace(checked, finding=replace(checked.finding, requirement_id=identity,
+                                                                  object_id=claim.object_id))
         check_standalone_norms(run, previous, reader, self.knowledge.review_policy, search, norm_files)
         return run
 

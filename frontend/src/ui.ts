@@ -17,6 +17,15 @@ let busy = false;
 
 const icons: Record<string, string> = {
   file: '<path d="M6 3h7l5 5v13H6z"/><path d="M13 3v6h5M9 13h6m-6 3h5"/>',
+  sheet: '<path fill="white" d="M5 1.8h9l6.5 6.5v12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V3.8A2 2 0 0 1 5 1.8Z"/>' +
+    '<path fill="var(--tile)" d="M14 1.8v4.5a2 2 0 0 0 2 2h4.5Z"/><path d="M7.5 12.5h9m-9 4h6"/>',
+  checklist: '<path d="m3 7 2 2 4-5m3 3h8M3 16l2 2 4-5m3 3h8"/>',
+  chat: '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  thumb: '<path d="M3 10h3.5v11H3z M9 10l4.6-6.7c.8-1.2 2.8-.5 2.6.9l-.8 5H20c1.4 0 2.2 1.1 1.9 2.4l-1.6 7.3A2.6 2.6 0 0 1 17.8 21h-6.4L9 20.2z"/>',
+  pencil: '<path d="m4 20 4.7-1 12-12a1.8 1.8 0 0 0 0-2.5l-1.2-1.2a1.8 1.8 0 0 0-2.5 0l-12 12L4 20ZM15.5 5.8l3.6 3.6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
 
@@ -35,11 +44,12 @@ document.querySelectorAll<HTMLElement>("[data-icon]").forEach((node) => {
 export function setView(view: string) {
   select("#chat").dataset.view = view;
   document.querySelectorAll<HTMLElement>(".workspace-nav [data-view]").forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.view === view));
+    button.setAttribute("aria-pressed", String(button.dataset.view === (view === "reader" ? "library" : view)));
   });
 }
 
-export function openDialog(kicker: string, title: string, content: string) {
+export function openDialog(kicker: string, title: string, content: string, placement: "center" | "side" = "center") {
+  dialog.classList.toggle("side-panel", placement === "side");
   select("#dialog-kicker").textContent = kicker;
   select("#dialog-title").textContent = title;
   dialogBody.innerHTML = content;
@@ -49,6 +59,11 @@ export function openDialog(kicker: string, title: string, content: string) {
   }
   dialog.scrollTop = 0;
   select("#close-detail").focus();
+}
+
+export function closeDetail() {
+  dialog.close();
+  return dialogOrigin;
 }
 
 dialog.addEventListener("close", () => {
@@ -229,8 +244,27 @@ export function escapeHtml(value: string) {
     (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] || ch,
   );
 }
-export function action(id: string, label: string, primary = false) {
-  return `<button type="button" class="action${primary ? " primary" : ""}" data-action="${escapeHtml(id)}">${escapeHtml(label)}</button>`;
+const actionIcons: Record<string, string> = {
+  results: "checklist",
+  "full-report": "checklist",
+  files: "file",
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  upload: "upload",
+  "upload-revision": "upload",
+};
+
+export function termHelp(label: string, value: string, explanation: string) {
+  const title = value ? label + " · " + value : label;
+  return `<details class="term-help"><summary aria-label="${escapeHtml(title + ". Пояснение")}"><span>${escapeHtml(label)}${value ? " · <strong>" + escapeHtml(value) + "</strong>" : ""}</span><b aria-hidden="true">?</b></summary><p>${escapeHtml(explanation)}</p></details>`;
+}
+
+export function action(id: string, label: string, primary = false, runId?: string, symbol: string | null = actionIcons[id]) {
+  const leading = symbol ? `<span class="icon">${icon(symbol)}</span>` : "";
+  const run = runId ? ` data-run="${escapeHtml(runId)}"` : "";
+  const navigation = ["files", "results", "full-report", "upload-revision"].includes(id);
+  const arrow = navigation ? "" : `<span class="action-arrow icon">${icon("arrow")}</span>`;
+  return `<button type="button" class="action${navigation ? " chat-nav-action" : ""}${primary ? " primary" : ""}" data-action="${escapeHtml(id)}"${run}>
+    ${leading}<span>${escapeHtml(label)}</span>${arrow}</button>`;
 }
 export function agentSays(content: string) {
   const item = document.createElement("article");
@@ -253,7 +287,6 @@ export function thinking(label: string) {
   return row;
 }
 export function setBusy(value: boolean) {
-  select<HTMLButtonElement>("#change-mode").disabled = value;
   busy = value;
   select<HTMLButtonElement>("#reply-send").disabled = busy || !reply.value.trim();
   select("#conversation").toggleAttribute("data-loading", busy);

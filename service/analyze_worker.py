@@ -5,11 +5,12 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from agent.__main__ import snapshot, transcript
+from agent.__main__ import snapshot, snapshot_records, transcript
 from agent.adapters import ScopeSearch, read_knowledge
 from agent.model_extraction import annotate_extraction, configured_extractor
 from agent.domain import Address, Claim, Evidence, Finding
 from agent.ports import Entry
+from agent.maintenance import AircraftScope
 from agent.review import ExpertReview
 from agent.usecases import Analyzer, BasisGap, Checked, Run, alerts
 
@@ -33,14 +34,19 @@ def load_run(path: Path) -> Run:
         address = Address(**entry.pop("address"))
         entry["prior_versions"] = tuple(entry["prior_versions"])
         run.entries[address] = Entry(address=address, **entry)
-        for field in ("references", "excluded_variants", "items", "exception_references", "context_sections"):
+        for field in ("references", "excluded_variants", "items", "exception_references", "context_sections", "review_quotes"):
             claim[field] = tuple(claim.get(field, ()))
         claim["extraction_spans"] = tuple(tuple(pair) for pair in claim.get("extraction_spans", ()))
+        if scope := claim.get("aircraft_scope"):
+            scope["serial_ranges"] = tuple(tuple(bounds) for bounds in scope["serial_ranges"])
+            claim["aircraft_scope"] = AircraftScope(**scope)
         run.claims[address] = Claim(**claim)
         run.source_texts[address] = text
         if case:
             finding, docs, gaps = case
             finding["evidence"] = tuple(Evidence(**e) for e in finding["evidence"])
+            finding["priority_documents"] = tuple(finding.get("priority_documents", ()))
+            finding["basis_indices"] = tuple(finding.get("basis_indices", ()))
             if finding.get("expert_review") is not None:
                 finding["expert_review"] = ExpertReview(**finding["expert_review"])
             run.cases[address] = Checked(Finding(**finding), frozenset(docs), frozenset(BasisGap(**g) for g in gaps))
@@ -49,12 +55,16 @@ def load_run(path: Path) -> Run:
 
 def analyze(args: list[str]) -> dict:
     current, day, destination, *base = args
-    mode = "template"
+    mode = "deepseek"
     if base[:1] == ["--mode"]:
         mode, *base = base[1:]
     extractor = configured_extractor(mode)
     knowledge = read_knowledge(Path("docs/agent"))
     engine = Analyzer(knowledge, extractor, ScopeSearch)
+    prepared = None
+    if base[:1] == ["--records"]:
+        prepared = json.loads(Path(base[1]).read_text(encoding="utf-8"))
+        base = base[2:]
     search_config = None
     if base[:1] == ["--search"]:
         search_config = json.loads(Path(base[1]).read_text(encoding="utf-8"))
@@ -69,7 +79,7 @@ def analyze(args: list[str]) -> dict:
         else:
             old = engine.analyze(snapshot(Path(old_input), old_day))
             # Archive reconstruction consumes the same provider budget as the current snapshot.
-    source = snapshot(Path(current), day)
+    source = snapshot_records(prepared["records"], prepared["warnings"], day) if prepared else snapshot(Path(current), day)
     if search_config:
         from .elastic import Elasticsearch
         from .hybrid import RunSearch

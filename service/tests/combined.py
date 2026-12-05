@@ -24,7 +24,7 @@ def verify_branch_failure(index, run_id, filename):
     a = Address("I5", "1")
     claim = Claim("instruction", object_id="Вал", quote="Интервал контроля")
     snapshot = SimpleNamespace(manifest=lambda: (Entry(a, "1", "fixture", source_file=filename),))
-    info = dict(index_id=str(run_id), collections=["upload", "corpus"], queries=[], warnings=[], indexed=True, e5=True)
+    info = dict(index_id=str(run_id), collections=["upload", "corpus"], queries=[], warnings=[], indexed=True, dense_model="bge-m3")
     search = RunSearch(snapshot, index, info, {a: claim})
     hits = index.hits
     def interrupt(index_id, body):
@@ -35,8 +35,8 @@ def verify_branch_failure(index, run_id, filename):
     with patch.object(index, "hits", side_effect=interrupt):
         search.search(claim)
     branches = info["queries"][0]["branches"]
-    assert branches["upload.e5"] and branches["corpus.bm25"] and branches["corpus.e5"].get("error")
-    assert any("corpus.e5" in message for message in info["warnings"])
+    assert branches["upload.bge-m3"] and branches["corpus.bm25"] and branches["corpus.bge-m3"].get("error")
+    assert any("corpus.bge-m3" in message for message in info["warnings"])
 
 
 def main():
@@ -68,9 +68,9 @@ def main():
     report = saved["report"]
     info = report["comparison"]
     retrieval = report["retrieval"]
-    assert retrieval["indexed"] and retrieval["e5"] and not retrieval["warnings"], retrieval["warnings"]
+    assert retrieval["indexed"] and retrieval["dense_model"] == "bge-m3" and not retrieval["warnings"], retrieval["warnings"]
     branches = [query["branches"] for query in retrieval["queries"]]
-    assert any(q.get("corpus.e5") and q.get("upload.bm25") for q in branches)
+    assert any(q.get("corpus.bge-m3") and q.get("upload.bm25") for q in branches)
     verify_branch_failure(index, run_id, instruction.name)
     assert len(report["findings"]) == 2 and all(f["verdict"] == "conflict" for f in report["findings"]), report["findings"]
     external = next(row for row in info["corpus_files"] if row["name"] == upload.name)
@@ -97,8 +97,8 @@ def main():
     with patch("service.hybrid.encoder", side_effect=RuntimeError("test offline encoder")):
         partial = demo.submit(Submission(uuid4(), job.analysis_date, (instruction, upload), name="Частичная", include_corpus=True))[0]
     limited = demo.report(partial["run_id"])["report"]
-    assert limited["comparison"]["status"] == "partial" and not limited["retrieval"]["e5"]
-    assert any("E5" in w for w in limited["warnings"])
+    assert limited["comparison"]["status"] == "partial" and not limited["retrieval"]["dense_model"]
+    assert any("BGE-M3" in w for w in limited["warnings"])
     partial_revision = Submission(uuid4(), job.analysis_date, (upload,), set_id=partial["set_id"],
                                   base_run_id=partial["run_id"], replace_name=upload.name)
     corpus.version = "edition-2"
@@ -117,7 +117,7 @@ def main():
     scoped = demo.report(norms["run_id"])["report"]
     finding, = scoped["findings"]
     assert {e["doc_id"] for e in finding["evidence"]} == {"R90", "R91", "R92"}
-    assert scoped["retrieval"]["queries"][0]["branches"]["corpus.e5"]
+    assert scoped["retrieval"]["queries"][0]["branches"]["corpus.bge-m3"]
     replacement = Submission(uuid4(), job.analysis_date, (norm("R92", "Болт", 14),),
                              set_id=norms["set_id"], base_run_id=norms["run_id"], replace_name="R92.txt")
     preview = demo.preview(replacement)["cards"]
@@ -125,7 +125,7 @@ def main():
     only_removed, = cards(registry.run(revised_norms["run_id"]))
     assert only_removed["after"] is None and only_removed["before"]["case_id"] == finding["case_id"]
     assert preview[0]["after"] is None and preview[0]["reason"] == only_removed["reason"]
-    print("PASS: both scopes, separate BM25/E5 failure, saved SHA and replay, cold revision, pinned partial preview, three standalone norms and removal from the set.")
+    print("PASS: both scopes, separate BM25/BGE-M3 failure, saved SHA and replay, cold revision, pinned partial preview, three standalone norms and removal from the set.")
 
 
 if __name__ == "__main__":

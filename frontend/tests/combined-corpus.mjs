@@ -17,7 +17,6 @@ test("Проверить набор находит внутреннее расх
   t.after(() => browser.close());
   const page = await browser.newPage({ baseURL: origin });
   await page.goto("/");
-  await page.locator("#choose-template").click();
   await page.locator('#home [data-action="upload"]').click();
   await page.locator("#upload-files").setInputFiles([
     amp(18), file("правило.txt", "Регламент R55\nВерсия: 1\n1. Объект Вал. Интервал контроля: 6 месяцев."),
@@ -25,19 +24,21 @@ test("Проверить набор находит внутреннее расх
   ]);
   await page.locator("#upload-date").fill("2024-04-01");
   await page.getByRole("button", { name: "Проверить набор" }).click();
+  await page.locator('#thread [data-action="full-report"]').last().click({ timeout: 240_000 });
   await page.locator("#results[open] .result-card").first().waitFor({ timeout: 240_000 });
   const run = new URL(page.url()).searchParams.get("run");
   const base = "/api/runs/" + run;
   const exported = await (await page.request.get(base + "/export/json")).json();
-  const report = exported.report;
+  assert.deepEqual(Object.keys(exported), ["findings"]);
+  const { report } = await (await page.request.get(base)).json();
   assert.equal(report.comparison.status, "ready", report.comparison.error);
-  assert.equal(report.retrieval.e5, true, report.retrieval.warnings.join(", "));
+  assert.equal(report.retrieval.dense_model, "bge-m3", report.retrieval.warnings.join(", "));
   const findings = report.findings.filter(f => f.verdict === "conflict");
   assert.ok(findings.some(f => f.evidence.some(e => e.doc_id === "R55")));
   const cross = findings.find(f => f.evidence.some(e => e.doc_id === "EASA AD 2024-0053"));
   assert.ok(cross, JSON.stringify(findings.map(f => f.case_id)));
   const pdf = cross.evidence.find(e => e.source_file.toLowerCase().endsWith(".pdf"));
-  assert.ok(report.retrieval.queries.some(q => q.branches["corpus.e5"]?.some(hit => hit[3] === pdf.source_file)));
+  assert.ok(report.retrieval.queries.some(q => q.branches["corpus.bge-m3"]?.some(hit => hit[3] === pdf.source_file)));
   const bytes = await (await page.request.get(base + "/files/" + encodeURIComponent(pdf.source_file))).body();
   const ref = report.comparison.corpus_files.find(r => r.key === pdf.source_file);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), ref.sha256);
@@ -48,8 +49,10 @@ test("Проверить набор находит внутреннее расх
   await page.locator("#report-format").selectOption("json");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator('[data-review="download"]').click()]);
   const reviewed = JSON.parse(await readFile(await download.path(), "utf8"));
-  assert.ok(reviewed.decisions.some(event => event.case_id === cross.case_id && event.action === "accepted"));
-  assert.deepEqual(reviewed.report.comparison, report.comparison);
+  assert.ok(reviewed.findings.some(row => row.doc_b === "EASA AD 2024-0053" && row.unification.startsWith("Редактор принял правку.")));
+  assert.equal(reviewed.findings.length, exported.findings.length);
+  const journal = await (await page.request.get(base + "/decisions")).json();
+  assert.ok(journal.items.some(event => event.case_id === cross.case_id && event.action === "accepted"));
   await page.locator('#results [data-review="close"]').click();
   await page.locator("#reply").fill("Прочитай страницу 2 оригинала " + pdf.source_file);
   await page.locator("#reply-send").click();
@@ -65,11 +68,12 @@ test("Проверить набор находит внутреннее расх
   await page.getByRole("button", { name: "Показать последствия" }).click();
   await page.getByRole("button", { name: "Сохранить новую редакцию" }).click({ timeout: 240_000 });
   await page.waitForURL(u => u.searchParams.has("run") && u.searchParams.get("run") !== run, { timeout: 240_000 });
+  await page.locator('#thread [data-action="full-report"]').last().click();
   await page.locator("#revision-comparison:not([hidden])").waitFor();
   const revised = await (await page.request.get("/api/runs/" + new URL(page.url()).searchParams.get("run"))).json();
   assert.equal(revised.report.comparison.publication, report.comparison.publication);
   assert.ok(revised.report.findings.some(f => f.case_id === cross.case_id && f.verdict === "compatible"));
-  const warning = "Поиск corpus.e5 неполон. Проверены явные ссылки и области применения.";
+  const warning = "Поиск corpus.bge-m3 неполон. Проверены явные ссылки и области применения.";
   await page.route("**/api/runs/" + revised.run_id, async route => {
     const response = await route.fetch();
     const run = await response.json();

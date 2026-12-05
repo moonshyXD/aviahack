@@ -110,7 +110,14 @@ class Postgres:
                                 (run_id, command.case_id)).fetchone()
             if (last["id"] if last else None) != command.previous_id:
                 raise Conflict("По этому пункту уже сохранено другое решение. Перечитайте журнал.")
-            content = decision_content(command, row["report"]["findings"], last)
+            accepted_wording = None
+            if last and command.action == "accepted":
+                wording = conn.execute("""SELECT action, content->>'after_text' AS text FROM editor_decisions
+                                          WHERE run_id=%s AND case_id=%s AND action <> 'referred'
+                                          ORDER BY seq DESC LIMIT 1""", (run_id, command.case_id)).fetchone()
+                if wording and wording["action"] != "rejected":
+                    accepted_wording = wording["text"]
+            content = decision_content(command, row["report"]["findings"], last, accepted_wording)
             saved = conn.execute("""INSERT INTO editor_decisions(id,run_id,case_id,action,previous_id,content)
                                     VALUES (%s,%s,%s,%s,%s,%s) RETURNING *""",
                                  (command.operation_id, run_id, command.case_id, command.action,

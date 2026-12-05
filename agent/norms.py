@@ -7,7 +7,7 @@ from .review import ReviewPolicy
 
 def norm_scope(claim: Claim) -> tuple | None:
     if (claim.kind != "general" or not claim.object_id or not claim.parameter
-            or claim.references or claim.context_sections or claim.ambiguous_variant
+            or claim.aircraft_scope or claim.references or claim.context_sections or claim.ambiguous_variant
             or claim.overrides_reference or not (claim.amount or claim.months is not None)):
         return None
     if not (claim.unit or claim.months is not None or claim.parameter == "deadline"):
@@ -50,7 +50,8 @@ def compare_norms(case_id: str, facts: tuple[SourceFact, ...], policy: ReviewPol
                               for fact, limit in governing)
             return Finding(case_id, "conflict", "norm_priority", None, evidence, reason, category, "medium", "high",
                            f"Привести подчинённые требования в соответствие с {basis}.",
-                           policy.assess(category, "conflict"), case_id)
+                           policy.assess(category, "conflict"), case_id,
+                           priority_documents=tuple(sorted({fact.evidence.doc_id for fact, _ in governing})))
 
     question = f"Какое из требований ({docs}) действует для этого объекта и на каком основании?"
     return Finding(case_id, "conflict", "norm_limits", None, evidence, reason, category, "medium", "high",

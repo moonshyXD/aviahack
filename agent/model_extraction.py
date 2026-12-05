@@ -8,7 +8,8 @@ from time import monotonic
 
 from .action_deadlines import NUMBERS, parse_action_deadline
 from .adapters import GrammarExtractor
-from .deepseek import DEFAULT_MODEL, DeepSeek, ProviderError, endpoint
+from .deepseek import DEFAULT_MODEL, ITMAI_COMPLETIONS, DeepSeek, ProviderError, endpoint
+from .disclosure import technical_text
 from .document_input import DocumentSection
 from .natural import NUMBER_WORDS
 
@@ -102,12 +103,13 @@ class ModelExtractor:
     max_calls = 12
     budget_seconds = 32
 
-    def __init__(self, provider, version):
+    def __init__(self, provider, version, request_timeout=10, budget_seconds=None):
         self.provider = provider
         self.version = version
         self.rules = GrammarExtractor()
         self.events = []
-        self.remaining = self.budget_seconds
+        self.request_timeout = request_timeout
+        self.remaining = self.budget_seconds if budget_seconds is None else budget_seconds
         self.calls = 0
         self.failed = None
 
@@ -129,6 +131,8 @@ class ModelExtractor:
                  "fragment": section.entry.address.fragment}
         if len(text) > 4800:
             event["status"] = "too_long"
+        elif technical_text(text) is None:
+            event["status"] = "privacy_withheld"
         elif self.failed:
             event["status"] = "provider_unavailable"
         elif self.calls >= self.max_calls or self.remaining < 1:
@@ -137,17 +141,29 @@ class ModelExtractor:
             self.calls += 1
             start = monotonic()
             try:
-                data = self.provider.read(text, section.role, min(10, self.remaining))
-                claim = verified(section, base, data)
+                data = self.provider.read(text, section.role, min(self.request_timeout, self.remaining))
+                notes = {}
+                if section.role == "easa_text" and isinstance(data, dict) and "review" in data:
+                    data = dict(data)
+                    notes = data.pop("review")
+                unresolved = not isinstance(notes, dict) or notes.get("group") or notes.get("reference")
+                claim = None if unresolved else verified(section, base, data)
                 if claim:
                     event["status"] = "accepted"
                     base = claim
                 else:
                     event["status"] = "unverified"
-                    if isinstance(data, dict) and isinstance(data.get("conditions"), list):
-                        quotes = [c for c in data["conditions"] if single_span(text, c)]
-                        if quotes:
-                            event.update(status="needs_context", conditions=quotes)
+                    conditions = data.get("conditions") if isinstance(data, dict) else None
+                    quotes = [c for c in conditions if single_span(text, c)] if isinstance(conditions, list) else []
+                    if quotes:
+                        event.update(status="needs_context", conditions=quotes)
+                    if isinstance(notes, dict):
+                        for field in ("modality", "group", "deadline", "reference"):
+                            value = notes.get(field)
+                            if single_span(text, value):
+                                quotes.append(value)
+                    if quotes:
+                        base = replace(base, review_quotes=tuple(dict.fromkeys(quotes)))
             except ProviderError as error:
                 event["status"] = str(error)
                 if str(error) != "invalid_response":
@@ -155,7 +171,7 @@ class ModelExtractor:
             finally:
                 self.remaining -= monotonic() - start
         self.events.append(event)
-        if event["status"] not in {"accepted", "unverified", "needs_context", "too_long"}:
+        if event["status"] not in {"accepted", "unverified", "needs_context", "too_long", "privacy_withheld"}:
             return replace(base, retry_extraction=True)
         return base
 
@@ -166,7 +182,9 @@ class ModelExtractor:
                    if claim.extraction_spans]
         report["llm_extraction"] = {"provider": "deepseek", "model": self.provider.model,
                                     "calls": self.calls, "counts": counts, "clauses": list(self.events), "verified": origins}
-        if any(status != "accepted" for status in counts):
+        if counts.get("privacy_withheld"):
+            report["warnings"].append(f"Обработаны только локально: {counts['privacy_withheld']} пунктов. Текст этих пунктов не разрешён для отправки в DeepSeek.")
+        if any(status not in {"accepted", "privacy_withheld"} for status in counts):
             report["warnings"].append("Дополнительный разбор DeepSeek не подтвердил часть требований: " +
                                       ", ".join(f"{key}={value}" for key, value in counts.items() if key != "accepted") + ".")
 
@@ -176,25 +194,26 @@ def deepseek_enabled():
 
 
 def extractor_version(mode=None):
-    if mode == "template" or not deepseek_enabled():
+    if mode is not None and mode != "deepseek":
+        raise ValueError("Для новой сверки доступен только DeepSeek.")
+    if not deepseek_enabled():
+        if mode == "deepseek":
+            raise ValueError("На сервере не настроен ключ DeepSeek.")
         return GrammarExtractor.version
     model = os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL
     tag = sha256(endpoint().encode()).hexdigest()[:12]
-    return f"{GrammarExtractor.version}+deepseek-v2/{model}/{tag}"
+    return f"{GrammarExtractor.version}+deepseek-v3/{model}/{tag}"
 
 
 def configured_extractor(mode=None):
-    if mode not in (None, "template", "deepseek"):
-        raise ValueError("Неизвестный режим сверки.")
-    if mode == "template":
-        return GrammarExtractor()
+    version = extractor_version(mode)
     key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
-        if mode == "deepseek":
-            raise ValueError("На стенде не настроен ключ DeepSeek.")
         return GrammarExtractor()
     provider = DeepSeek(key, os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL, endpoint())
-    return ModelExtractor(provider, extractor_version())
+    if provider.url == ITMAI_COMPLETIONS:
+        return ModelExtractor(provider, version, request_timeout=30, budget_seconds=60)
+    return ModelExtractor(provider, version)
 
 
 def annotate_extraction(extractor, report, run):

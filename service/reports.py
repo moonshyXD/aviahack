@@ -12,6 +12,7 @@ from docx.oxml.ns import qn
 from docx.shared import Pt
 
 from .provenance import is_web_url
+from .report_view import ReportView
 
 MEDIA_TYPES = {
     "json": "application/json",
@@ -42,6 +43,10 @@ def paragraphs(saved):
 
     def location_label(row):
         section = str(row.get("section_id", ""))
+        if section == "unverified-document":
+            return "документ целиком"
+        if row.get("page"):
+            return f"страница {row['page']}" if section.startswith("page-") else f"пункт {section}, страница {row['page']}"
         page = document_pages.get(row.get("source_file"), {}).get(section)
         return f"страница {page}" if page else f"пункт {section}"
     yield "title", "Отчёт о сверке документов"
@@ -200,10 +205,12 @@ def word_report(blocks):
 
 
 def render_report(saved, fmt):
+    view = ReportView(saved)
     if fmt == "json":
-        return json.dumps(saved, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+        rows = [row for finding in saved["report"]["findings"] for row in view.rows(finding)]
+        return json.dumps({"findings": rows}, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
     if fmt == "html":
-        return html_report(paragraphs(saved))
+        return html_report(paragraphs(view.readable(saved)))
     if fmt == "docx":
-        return word_report(paragraphs(saved))
+        return word_report(paragraphs(view.readable(saved)))
     raise ValueError(f"Неизвестный формат отчёта: {fmt}")

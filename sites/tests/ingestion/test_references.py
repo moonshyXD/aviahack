@@ -71,6 +71,64 @@ class ReferenceExtractionTests(unittest.TestCase):
         )
         self.assertEqual(refs[1].target_literal, "EASA AD 2025-\n0223R1")
 
+    def test_list_members_share_only_their_own_transition_and_negation(self):
+        edition = Edition("EASA:AD", "2024-0053", "R2", None, None, {})
+        assertion = "This AD revises EASA AD 2024-0053R1, AD 2022-0201,\nand EASA AD 2020-0173"
+        text = (
+            f"🛠 {assertion}. This AD does not supersede EASA AD 2022-0064 or AD 2019-0005.\n"
+            "Consult AD 2021-0213; EASA AD 2018-0001 applies."
+        )
+        refs = extract_references(edition, [Fragment("page:1", {"page": 1}, text)])
+        self.assertEqual([(r.kind, r.target_code, r.target_edition_key) for r in refs], [
+            ("revises", "2024-0053", "R1"), ("revises", "2022-0201", None),
+            ("revises", "2020-0173", None), ("cites", "2021-0213", None), ("cites", "2018-0001", None),
+        ])
+        for ref in refs[:3]:
+            quote = text[ref.start_char:ref.end_char]
+            self.assertTrue(assertion.startswith(quote))
+            self.assertTrue(quote.endswith(ref.target_literal))
+            self.assertEqual(ref.start_char, text.index(assertion))
+
+    def test_conditional_and_disjunctive_targets_remain_citations_with_the_qualification(self):
+        edition = Edition("EASA:AD", "2024-0053", "R2", None, None, {})
+        targets = "EASA AD 2022-0201 and AD 2020-0173"
+        for sentence in (
+            f"Only if the inspection under section 4.2 {'fails ' * 45}, this AD supersedes {targets}",
+            f"This AD supersedes {targets}, only if the inspection fails",
+            "This AD supersedes EASA AD 2022-0201 or AD 2020-0173",
+        ):
+            with self.subTest(sentence=sentence):
+                text = f"{sentence}. This AD supersedes EASA AD 2019-0005."
+                refs = extract_references(edition, [Fragment("page:1", {"page": 1}, text)])
+                self.assertEqual([r.kind for r in refs], ["cites", "cites", "supersedes"])
+                self.assertEqual([r.target_code for r in refs], ["2022-0201", "2020-0173", "2019-0005"])
+                self.assertEqual([text[r.start_char:r.end_char] for r in refs[:2]], [sentence, sentence])
+
+    def test_foreign_issuer_is_preserved_until_a_list_member_names_easa(self):
+        edition = Edition("EASA:AD", "2024-0053", "R2", None, None, {})
+        for issuer in ("FAA", "(FAA)", "Federal Aviation Administration", "Federal Aviation Administration (FAA)"):
+            with self.subTest(issuer=issuer):
+                text = f"See {issuer} AD 2023-0870, AD 2020-0173 and EASA AD 2023-0870R1."
+                ref, = extract_references(edition, [Fragment("line:1", {"line": 1}, text)])
+                self.assertEqual((ref.kind, ref.target_namespace, ref.target_code, ref.target_edition_key),
+                                 ("cites", "EASA:AD", "2023-0870", "R1"))
+                self.assertEqual(text[ref.start_char:ref.end_char], "EASA AD 2023-0870R1")
+
+    def test_named_publications_have_exact_quotes_and_publisher_scoped_codes(self):
+        edition = Edition("EASA:AD", "2026-0046", "issue:original", None, None, {})
+        targets = [
+            ("Safran SB 32‑0001 original issue", "SAFRAN:SB", "32-0001", "issue:original"),
+            ("ATR\nAOM 2025/11, issue 1", "ATR:AOM", "2025/11", "1"),
+            ("ATR Airworthiness Operators Message (AOM) 2024/13", "ATR:AOM", "2024/13", None),
+        ]
+        text = ". ".join(literal for literal, *_ in targets) + ". See SB 32-0001 and AOM 2025/11."
+        refs = extract_references(edition, [Fragment("page:3", {"page": 3}, text)])
+        self.assertEqual([(r.target_literal, r.target_namespace, r.target_code, r.target_edition_key)
+                          for r in refs], targets)
+        for ref in refs:
+            self.assertEqual(ref.kind, "cites")
+            self.assertEqual(text[ref.start_char:ref.end_char], ref.target_literal)
+
     def test_only_binds_named_russian_targets_and_retains_unknown_basis(self):
         edition = Edition("manual", "R47", "3", None, None, {})
         text = (

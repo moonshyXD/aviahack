@@ -1,0 +1,47 @@
+name: Deploy Lumo
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-lumo
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci && npm --prefix frontend run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r requirements.txt
+      - run: python3 -m unittest discover -s tests -p test_model_extraction.py
+      - name: Deploy tested revision
+        env:
+          SSH_KEY: ${{ secrets.LUMO_DEPLOY_KEY }}
+          KNOWN_HOST: ${{ vars.LUMO_KNOWN_HOST }}
+          DESTINATION: ${{ vars.LUMO_SSH_TARGET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/lumo-key"
+          hosts="$RUNNER_TEMP/lumo-known-hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$key"
+          printf '%s\n' "$KNOWN_HOST" > "$hosts"
+          unset SSH_KEY
+          tar -czf - compose.yaml ops/compose.release.yaml service agent sites/corpus_mcp docs/agent requirements.txt frontend/dist |
+            ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$hosts" "$DESTINATION" "deploy $GITHUB_SHA"

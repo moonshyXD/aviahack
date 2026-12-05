@@ -8,7 +8,8 @@ AD_NUMBER = r"\d{4}-\d{4}(?:R\d+)?"
 HEADER = re.compile(r"(?im)^[ \t]*EASA AD No\.?\s*:[ \t]*(" + AD_NUMBER + r")[ \t]*$")
 PAGE = re.compile(r"(?im)^[ \t]*(Page\s+(\d+)\s+of\s+(\d+))[ \t]*$")
 POINT = re.compile(r"(?m)^[ \t]*\((\d+(?:\.\d+)*)\)[ \t]+(?=[A-Z])")
-EFFECTIVE = re.compile(r"(?im)^\s*Effective Date:\s*(\d{1,2} [A-Za-z]+ \d{4})\s*$")
+EFFECTIVE = re.compile(r"(?im)^[ \t]*Effective Date:\s*([^\s\r\n][^\r\n]*)")
+DATE_VALUE = re.compile(r"(?:(?:Revision (\d+)): )?(\d{1,2} [A-Za-z]+ \d{4})(?: \(same as original issue\))?", re.I)
 STAMP_LINE = re.compile(r"(?m)^[ \t]*SUPERSEDED[ \t]*(?=\r?$)")
 PARAMETER = "duration:amp_revision_after_ad_effective_date"
 CONDITION = "для применимой модели и конфигурации, при отсутствии ранее выполненного пересмотра AMP"
@@ -123,18 +124,63 @@ def other_limits(pieces, number, credit):
     return ambiguous
 
 
-def easa_record(text, name):
+def edition_date(text, number):
+    fields = EFFECTIVE.findall(text)
+    if len(fields) != 1:
+        return ""
+    match = DATE_VALUE.fullmatch(compact(fields[0]))
+    if not match:
+        return ""
+    revision, day = match.groups()
+    current_revision = number.partition("R")[2]
+    if revision and revision != current_revision:
+        return ""
+    if current_revision:
+        history = re.findall(r"(?im)^[ \t]*Revision " + current_revision + r":[ \t]*(.*)$", text)
+        for line in history:
+            historical = DATE_VALUE.fullmatch(compact(line))
+            if not historical or historical[1] or historical[2].casefold() != day.casefold():
+                return ""
+    try:
+        return datetime.strptime(day, "%d %B %Y").date().isoformat()
+    except ValueError:
+        return ""
+
+
+def physical_layout(pages, number):
+    appendix = None
+    for index, text in enumerate(pages, 1):
+        headers = list(HEADER.finditer(text))
+        if len(headers) != 1 or headers[0][1].upper() != number or directive_words(text[:headers[0].start()]):
+            return None, f"Страница {index}: не подтверждён заголовок той же директивы."
+        labels = list(PAGE.finditer(text))
+        if labels:
+            if len(labels) != 1 or (int(labels[0][2]), int(labels[0][3])) != (index, len(pages)) or appendix:
+                return None, f"Страница {index}: печатная нумерация расходится с порядком страниц PDF."
+        elif appendix is None:
+            if index == 1 or not re.search(r"(?im)^[ \t]*Appendix[ \t]*$", text):
+                return None, f"Страница {index}: нет печатного номера или подтверждённого начала приложения."
+            appendix = index
+    return appendix, ""
+
+
+def easa_record(text, name, physical_pages=None):
     headers = list(HEADER.finditer(text))
     if not headers or directive_words(text[:headers[0].start()]):
         return None
     ids = {m[1].upper() for m in headers}
     if len(ids) != 1:
         raise ValueError(f"{name}: в одном файле несколько номеров директив EASA.")
-    doc_id = "EASA AD " + ids.pop()
-    dates = set(EFFECTIVE.findall(text))
-    effective = datetime.strptime(dates.pop(), "%d %B %Y").date().isoformat() if len(dates) == 1 else ""
+    number_id = ids.pop()
+    doc_id = "EASA AD " + number_id
+    effective = edition_date(text, number_id)
+    appendix, problem = physical_layout(physical_pages, number_id) if physical_pages is not None else (None, "")
+    if not effective:
+        problem = "Не подтверждена дата вступления в силу указанной редакции директивы."
+
     rows = []
     pieces = {}
+    repeated = set()
     pages = []
     current = None
     boilerplate = []
@@ -142,6 +188,13 @@ def easa_record(text, name):
     applicability = []
     for i, header in enumerate(headers):
         page_text = text[header.end():headers[i+1].start() if i+1 < len(headers) else len(text)]
+        if problem:
+            break
+        if appendix is not None and i + 1 >= appendix:
+            rows.append(dict(section_id=f"page-{i+1}", text=page_text.strip(), physical_page=i+1,
+                             scope_quote="", role="easa_partial",
+                             read_issue="Приложение. Строки таблицы требуют сверки с оригиналом."))
+            continue
         label = PAGE.search(page_text)
         if not label:
             break
@@ -159,11 +212,15 @@ def easa_record(text, name):
                 continue
             if number is not None:
                 if number in pieces:
-                    raise ValueError(f"{name}: номер пункта {number} повторяется.")
+                    if physical_pages is None:
+                        raise ValueError(f"{name}: номер пункта {number} повторяется.")
+                    repeated.add(number)
                 current = number
-                pieces[number] = []
+                pieces.setdefault(number, [])
             key = number or f"page-{page_id}"
             row = dict(section_id=key, text=content, scope_quote=label[1], role="easa_text")
+            if physical_pages is not None:
+                row["physical_page"] = page_id
             rows.append(row)
             if current is not None and content not in {"Credit:", "Recording AD Compliance:", "AMP Revision:"}:
                 pieces[current].append(row)
@@ -187,9 +244,27 @@ def easa_record(text, name):
                 rows.append(dict(section_id=context_id, text=intro[-1].strip(), scope_quote=label[1], role="easa_context"))
                 boilerplate.append(context_id)
 
-    complete = bool(pages and pages == [(i+1, len(headers)) for i in range(len(headers))] and effective)
-    if not complete:
-        rows = [dict(section_id="unverified-document", text=text.strip(), role="easa_text")]
+    expected = appendix - 1 if appendix else len(headers)
+    if not problem and pages != [(i+1, len(headers)) for i in range(expected)]:
+        problem = "Не подтверждена последовательность печатных страниц директивы."
+    if problem:
+        rows = [dict(section_id="unverified-document", text=text.strip(), role="easa_partial", read_issue=problem)]
+    elif appendix or repeated:
+        used = {row["section_id"] for row in rows}
+        for row in rows:
+            if row["section_id"] in repeated:
+                prefix = f"page-{row['physical_page']}-p{row['section_id']}"
+                locator = prefix
+                serial = 1
+                while locator in used:
+                    serial += 1
+                    locator = f"{prefix}-b{serial}"
+                row["section_id"] = locator
+                used.add(locator)
+            if row["role"] == "easa_text":
+                row["role"] = "easa_partial"
+                if repeated:
+                    row["read_issue"] = "В директиве повторяется печатный номер пункта. Уточните ссылку по странице."
     else:
         mark_action_deadlines(pieces, rows, applicability)
         def clause_text(parts):

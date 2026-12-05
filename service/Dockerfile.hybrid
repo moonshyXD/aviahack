@@ -1,6 +1,8 @@
 FROM python:3.13-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils fonts-dejavu-core tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng tesseract-ocr-osd \
+    && rm -rf /var/lib/apt/lists/*
 COPY service/requirements.txt /tmp/service-requirements.txt
 COPY requirements.txt /tmp/agent-requirements.txt
 COPY --from=sites corpus_mcp/requirements.txt /tmp/corpus-requirements.txt

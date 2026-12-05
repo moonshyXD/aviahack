@@ -1,5 +1,5 @@
+import { newOperationId } from "./operation-id";
 import { previewFile, publishFile, submitSet, type Snapshot, type UploadFile } from "./agent";
-import { analysisMode } from "./analysis-mode";
 import { escapeHtml, select } from "./ui";
 
 const panel = select<HTMLDialogElement>("#upload");
@@ -14,7 +14,7 @@ const status = select("#upload-status");
 const submit = select<HTMLButtonElement>("#upload-submit");
 const localSubmit = select<HTMLButtonElement>("#upload-local-submit");
 const files = new Map<HTMLElement, File>();
-const operations = new Map<string, string>();
+const operations = new Map<boolean, string>();
 let active: AbortController | undefined;
 
 let base: Snapshot | undefined;
@@ -27,6 +27,8 @@ export function openUpload(revision?: Snapshot) {
     list.replaceChildren();
     fileStatus.textContent = "";
     files.clear();
+    previewed = false;
+    status.textContent = "";
   }
   base = revision;
   select("#upload-title").textContent = base ? "Новая редакция" : "Загрузить комплект";
@@ -39,7 +41,7 @@ export function openUpload(revision?: Snapshot) {
     replacement.replaceChildren(new Option("Добавить новый документ", ""));
     for (const key of base.report.comparison?.uploads || []) replacement.add(new Option(key, key));
   }
-  if (changed || base || !date.value) draftChanged();
+  draftChanged(!changed && !base && Boolean(date.value));
   if (!date.value) {
     const now = new Date();
     date.valueAsDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
@@ -47,8 +49,14 @@ export function openUpload(revision?: Snapshot) {
   panel.showModal();
 }
 
-function draftChanged() {
-  operations.clear();
+export function attachFiles() {
+  openUpload();
+  picker.click();
+}
+
+function draftChanged(keepLocalOperation = false) {
+  operations.delete(true);
+  if (!keepLocalOperation) operations.delete(false);
   status.textContent = "";
   previewed = false;
   submit.textContent = base ? "Показать последствия" : "Проверить набор";
@@ -169,9 +177,8 @@ form.addEventListener("submit", async (event) => {
   status.textContent = includeCorpus ? "Сверяем документы между собой и с опубликованным корпусом…"
     : "Сверяем загруженные файлы…";
   try {
-    const key = analysisMode() + ":" + includeCorpus;
-    const operationId = operations.get(key) ?? crypto.randomUUID();
-    operations.set(key, operationId);
+    const operationId = operations.get(includeCorpus) ?? newOperationId();
+    operations.set(includeCorpus, operationId);
     const encoded = await Promise.all(Array.from(files, ([row, file]) => encodeFile(row, file)));
     controller.signal.throwIfAborted();
     if (base && !previewed) {
@@ -189,6 +196,8 @@ form.addEventListener("submit", async (event) => {
     controller.signal.throwIfAborted();
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set("run", run.run_id);
+    url.searchParams.set("chat", "1");
+    url.searchParams.set("review", "1");
     location.assign(url);
   } catch (error) {
     if (!controller.signal.aborted) {

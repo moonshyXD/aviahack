@@ -1,3 +1,4 @@
+import { diffArrays } from "diff";
 import type { Evidence, Finding } from "./agent";
 import { escapeHtml } from "./ui";
 
@@ -55,4 +56,21 @@ export function highlightedQuote(text: string, evidence: Evidence, finding: Find
     tone = "context";
   }
   return mark(text, snippet, offset, tone, value !== undefined);
+}
+
+export function wordingDiff(before: string, after: string) {
+  const tokens = (s: string) => s.match(/[\p{L}\p{M}\p{N}_]+|\s+|[^\s]/gu) ?? [];
+  const parts = diffArrays(tokens(before), tokens(after), { timeout: 80 });
+  if (!parts) return { before: escapeHtml(before), after: escapeHtml(after) };
+  let oldText = "", newText = "";
+  for (const part of parts) {
+    const text = escapeHtml(part.value.join(""));
+    if (part.removed) oldText += `<del class="quoted-value disputed">${text}</del>`;
+    else if (part.added) newText += `<ins class="quoted-value confirmed">${text}</ins>`;
+    else {
+      oldText += text;
+      newText += text;
+    }
+  }
+  return { before: oldText, after: newText };
 }

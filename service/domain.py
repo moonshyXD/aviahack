@@ -63,7 +63,11 @@ class Submission:
     replace_name: str | None = None
 
     include_corpus: bool = False
-    analysis_mode: str = "template"
+    analysis_mode: str = "deepseek"
+
+    def __post_init__(self):
+        if self.analysis_mode != "deepseek":
+            raise Invalid("Для новой сверки доступен только DeepSeek.")
 
     def fingerprint(self) -> str:
         file_keys = []
@@ -76,8 +80,7 @@ class Submission:
             file_keys.append(key)
         value = [self.name, str(self.set_id), str(self.base_run_id), self.replace_name,
                  self.analysis_date.isoformat(), sorted(file_keys, key=lambda key: key[0])]
-        if self.analysis_mode != "template":
-            value.append(self.analysis_mode)
+        value.append(self.analysis_mode)
         if self.include_corpus:
             value.append("sites")
         return sha256(json.dumps(value, ensure_ascii=False).encode()).hexdigest()

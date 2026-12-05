@@ -32,7 +32,7 @@ class Agent(Protocol):
     def version_for(self, mode: str) -> str: ...
 
     def analyze(self, files: tuple[Source, ...], day: date, previous: tuple[Source, ...],
-                old_day: date | None, *, mode="template", search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
+                old_day: date | None, *, mode="deepseek", search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
 
 
 class MaterialSearch(Protocol):
@@ -40,13 +40,14 @@ class MaterialSearch(Protocol):
 
 
 class SearchIndex(MaterialSearch, Protocol):
-    def restore(self, run_id: UUID, materials: list[dict], vector: bool) -> None: ...
-    def write(self, run_id: UUID, materials: list[dict], vector: bool = False) -> None: ...
+    def restore(self, run_id: UUID, materials: list[dict], vector: str | bool | None) -> None: ...
+    def write(self, run_id: UUID, materials: list[dict], vector: str | bool | None = False) -> None: ...
     def discard(self, run_id: UUID) -> None: ...
 
 
 class Corpus(Protocol):
     def publication(self) -> str: ...
+    def search(self, query: str) -> dict: ...
     def originals(self, publication: str) -> tuple[Source, ...]: ...
     def read_original(self, key: str, digest: str) -> bytes: ...
 
@@ -59,7 +60,12 @@ class Demo:
         self.corpus = corpus
         self._corpus_lock = Lock()
 
-    def current_corpus(self, mode="template"):
+    def search_corpus(self, query: str):
+        if self.corpus is None:
+            raise Missing("Источник sites не подключён к этому стенду.")
+        return self.corpus.search(query)
+
+    def current_corpus(self, mode="deepseek"):
         if self.corpus is None:
             raise Missing("Источник sites не подключён к этому стенду.")
         with self._corpus_lock:
@@ -160,7 +166,7 @@ class Demo:
         retrieval = self.registry.run(run_id)["report"].get("retrieval", {})
         with self.registry.index_job(run_id) as (materials, finish):
             try:
-                self.index.restore(run_id, materials, bool(retrieval.get("e5")))
+                self.index.restore(run_id, materials, retrieval.get("dense_model") or bool(retrieval.get("e5")))
             except IndexUnavailable as error:
                 return finish(str(error))
             return finish(None)

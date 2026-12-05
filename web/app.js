@@ -124,6 +124,31 @@ async function selectCard(id, update = true) {
   if (update) history.replaceState(null, "", hashFor(run, id));
   return true;
 }
+function coverageGroups(coverage, run) {
+  const groups = new Map();
+  for (const row of [...(coverage.unprocessed || []), ...(coverage.context_pages || [])]) {
+    const name = row.source_file || row.doc_id || "Документ";
+    if (!groups.has(name)) {
+      const group = node("details");
+      group.append(node("summary", name));
+      groups.set(name, group);
+    }
+    const point = row.section_id;
+    const label = !point || point === "unverified-document" ? "Документ целиком"
+      : /^page-\d+$/.test(point) ? "Страница " + point.slice(5) : "Пункт " + point;
+    const item = node("p", label + " · " + row.reason);
+    if (run && row.page && row.source_file) {
+      const text = node("blockquote");
+      const open = button("Открыть страницу " + row.page, async () => {
+        const value = await api("/runs/" + part(run) + "/files/" + part(row.source_file) + "/text?page=" + row.page);
+        text.textContent = value.text;
+      });
+      item.append(open, text);
+    }
+    groups.get(name).append(item);
+  }
+  return [...groups.values()];
+}
 async function openRun(set, run, focus = "", update = true) {
   const generation = ++state.generation;
   const [cards, files, meta] = await Promise.all(["/cards", "/files", ""].map(s => api("/runs/" + part(run) + s)));
@@ -134,12 +159,12 @@ async function openRun(set, run, focus = "", update = true) {
   el("filter").value = ""; el("matches").hidden = true;
   el("subtitle").textContent = "На дату " + meta.analysis_date;
   const report = meta.report || {}, coverage = report.coverage || {};
-  const notes = [...(report.warnings || []), ...(coverage.unprocessed || []).map(x =>
-    (x.source_file || x.doc_id) + " · " + x.section_id + " — " + x.reason)];
+  const notes = [...(report.warnings || [])];
+  const groups = coverageGroups(coverage, run);
   if (coverage.empty_reason) notes.push(coverage.empty_reason);
   if (meta.index_status === "pending") notes.push("Индекс поиска ожидает синхронизации.");
-  el("coverage").hidden = !notes.length;
-  el("coverage").replaceChildren(...notes.map(s => node("p", s)));
+  el("coverage").hidden = !notes.length && !groups.length;
+  el("coverage").replaceChildren(...notes.map(s => node("p", s)), ...groups);
   renderCards(); renderDetail(null);
   if (focus) return selectCard(focus, update);
   if (update) history.replaceState(null, "", hashFor(run));
@@ -202,8 +227,7 @@ function renderPreview(data) {
   const p = el("preview"); p.hidden = false;
   p.replaceChildren(node("h3","Последствия изменения"));
   for (const warning of data.warnings || []) p.append(node("p", warning, "notice"));
-  for (const omitted of data.coverage?.unprocessed || []) p.append(node("p",
-    [omitted.source_file || omitted.doc_id, omitted.section_id, omitted.reason].join(" · "), "notice"));
+  if (data.coverage) p.append(...coverageGroups(data.coverage));
   if (!data.cards.length) p.append(node("p","В проверенных пунктах изменений решений нет."));
   for (const c of data.cards) {
     const item = node("div", null, "preview-item");

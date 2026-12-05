@@ -5,6 +5,8 @@ from uuid import uuid4
 
 import requests
 
+from corpus_mcp.production import DIMENSIONS, VECTOR_FIELD
+
 
 ALIAS = "aviation-corpus-fragments"
 
@@ -37,7 +39,7 @@ class CorpusSearch:
             properties = {key: {"type": "keyword", "ignore_above": 2048} for key in keys}
             properties.update(latest_observed={"type": "boolean"}, observed_at={"type": "date"},
                               text={"type": "text"}, title={"type": "text"}, address={"type": "object", "enabled": False})
-            properties.update({name: {"type": "dense_vector", "dims": 384, "index": True, "similarity": "cosine"}
+            properties.update({name: {"type": "dense_vector", "dims": DIMENSIONS if name == VECTOR_FIELD else 384, "index": True, "similarity": "cosine"}
                                for name in vector_fields})
             mapping = {"dynamic": "strict", "properties": properties}
             if vector_fields:

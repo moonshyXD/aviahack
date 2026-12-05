@@ -26,7 +26,6 @@ async function workspace(t, width = 1440, path = "/") {
     assert.deepEqual(errors, []);
   });
   await page.goto(path);
-  await page.locator("#choose-template").click();
   return page;
 }
 const command = (page, name) => page.locator('#thread [data-action="' + name + '"]').last();
@@ -51,6 +50,7 @@ for (const width of [1440, 390]) {
     await ask(page);
     const accept = command(page, "accept");
     await accept.waitFor();
+    await page.locator(".review-details > summary").last().click();
     assert.match(await page.locator("#thread").innerText(), /0,45/);
     const actionSize = (button) => button.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
     assert.deepEqual(await actionSize(accept), await actionSize(command(page, "refer")));
@@ -76,7 +76,7 @@ for (const width of [1440, 390]) {
     const quote = page.locator(".is-cited blockquote");
     await quote.waitFor();
     assert.equal(await quote.textContent(), citation.quote);
-    if (width < 960) await page.locator("#document-reader").press("Escape");
+    await page.locator("#document-reader").press("Escape");
     await preview(page);
     const sets = (await read(page, "/api/sets")).items;
     assert.equal(sets.find((s) => s.set_id === original.set_id).run_id, base);
@@ -89,7 +89,7 @@ for (const width of [1440, 390]) {
     const currentCite = page.locator('.cite[data-run="' + revised + '"][data-doc="P84.txt"]').first();
     await currentCite.click();
     await quote.filter({ hasText: "24 месяца" }).waitFor();
-    if (width < 960) await page.locator("#document-reader").press("Escape");
+    await page.locator("#document-reader").press("Escape");
     await page.locator("#bell").click();
     const unread = page.locator(".notice-item.unread").first();
     await unread.waitFor();
@@ -116,11 +116,38 @@ for (const width of [1440, 390]) {
     await command(page, "frost").click();
     await command(page, "refer").waitFor();
     assert.match(await page.locator("#thread").innerText(), /P16/);
+    await page.locator(".review-details > summary").last().click();
     assert.match(await page.locator("#thread").innerText(), /0,70/);
     await command(page, "refer").click();
     await page.getByRole("heading", { name: "Вопрос эксперту сохранён" }).waitFor();
     await page.reload();
     await page.getByText("Вы сохранили вопрос эксперту").waitFor();
+    await page.locator("#report-more").click();
+    await page.locator("#chat-questions").click();
+    const panel = page.locator("#results[open]");
+    await panel.locator('[data-review="questions"][aria-pressed="true"]').waitFor();
+    const footer = await panel.locator(".results-footer").boundingBox();
+    const drawer = await panel.boundingBox();
+    assert.ok(Math.abs(footer.y + footer.height - drawer.y - drawer.height) <= 3);
+    if (width >= 1000) {
+      assert.equal(await panel.evaluate(el => el.matches(":modal")), false);
+      if (width >= 1240) {
+        const composer = await page.locator("#reply-form").boundingBox();
+        const mascotWidth = Math.min(150, Math.max(110, width * .085));
+        assert.ok(composer.x >= 10 + mascotWidth + 32);
+        assert.ok(composer.x + composer.width <= drawer.x);
+      }
+      await page.locator("#reply").fill("Вопрос по открытому отчёту");
+      assert.ok(await panel.isVisible());
+      await page.locator("#reply").fill("");
+    }
+    const entry = panel.locator(".journal-row").first();
+    await entry.waitFor();
+    assert.ok((await entry.locator(":scope > p").innerText()).trim().length > 0);
+    await panel.press("Escape");
+    await page.locator("#report-more").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#chat-download").click()]);
+    assert.match(download.suggestedFilename(), /\.docx$/i);
   });
 }
 
@@ -152,9 +179,15 @@ test("Вывод меняется вместе с исходным докуме�
   await command(page, "accept").waitFor();
   const thread = page.locator("#thread");
   assert.match(await thread.innerText(), /21 месяц/);
+  await thread.getByText("Подробности сверки", { exact: true }).last().click();
   assert.match(await thread.innerText(), /не передал оценку/);
   assert.equal(await thread.getByText(warning, { exact: true }).count(), 1);
-  assert.match(await thread.innerText(), /D17.txt · 99 · Нужно уточнить условие проверки/);
+  await thread.locator(".coverage-heading").last().click();
+  const documentSummary = thread.locator(".coverage-file > summary").filter({ hasText: "D17.txt" });
+  const documentGroup = documentSummary.locator("..");
+  assert.equal(await documentGroup.evaluate(node => node.open), false);
+  await documentSummary.click();
+  assert.match(await documentGroup.innerText(), /Пункт 99 · Нужно уточнить условие проверки/);
   assert.equal(await thread.locator("b").filter({ hasText: "черновик" }).count(), 0);
   const { base } = await session(page);
   const actual = await read(page, "/api/runs/" + base);
@@ -323,13 +356,17 @@ test("Главная открывает маскота, а новый чат с�
 
 test("Первое приветствие, выбор учебных файлов и ручной запрос эксперту", async (t) => {
   const page = await workspace(t, 320, "/?demo=1");
-  await page.locator("#entry").fill("Привет");
-  await page.locator("#first-send").click();
-  await command(page, "analyze").waitFor();
-  await page.locator("#reply-form [data-action=files]").click();
+  await page.locator("#home .attachment").click();
   await page.locator("#detail [data-sample]").first().click();
   await page.getByText("41. Объект Кедр.", { exact: false }).first().waitFor();
   await page.locator("#close-detail").click();
+  await page.locator("#entry").fill("Привет");
+  await page.locator("#first-send").click();
+  await command(page, "analyze").waitFor();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Прикрепить файлы" }).click();
+  assert.ok((await chooser).isMultiple());
+  await page.locator("#close-upload").click();
   await command(page, "analyze").click();
   await command(page, "refer").click();
   await command(page, "preview").waitFor();
@@ -379,6 +416,7 @@ test("Загрузка пользовательского комплекта, п
   await retryUpload.waitFor({ timeout: 120_000 });
   assert.equal(firstResponse.status(), 201, await firstResponse.text());
   await retryUpload.click();
+  await page.locator('#thread [data-action="full-report"]').last().click();
   await page.locator("#results[open] .result-card").first().waitFor();
   assert.equal(new URL(page.url()).searchParams.get("run"), created.run_id);
   assert.deepEqual(posted[0], posted[1]);
@@ -405,13 +443,18 @@ test("Загрузка пользовательского комплекта, п
   await page.locator("#upload[open]").waitFor();
   await page.locator("#upload").press("Escape");
   await page.locator('[data-review="findings"]').click();
-  await page.locator('[data-review="source"]').first().click();
+  await page.locator('.finding-details > summary').first().click();
+  await page.locator(".result-sources > summary").first().click();
+  await page.locator('[data-review="source"]:visible').first().click();
   await page.locator(".source-download").waitFor();
-  await page.locator('[data-view="library"]').click();
+  await page.getByRole("button", { name: "Документы", exact: true }).click();
   await page.locator('.library-file[data-doc="R230-v2.pdf"]').click();
+  await page.locator(".file-details > summary").click();
   await page.locator(".pdf-origin a").waitFor();
   assert.equal(await page.locator(".pdf-origin a").getAttribute("href"), sourceUrl);
-  assert.match(await page.locator(".pdf-origin").innerText(), /2026-06-29T21:15:05(?:\.000)?Z/);
+  const received = page.locator(".pdf-origin time");
+  assert.match(await received.getAttribute("datetime"), /2026-06-29T21:15:05(?:\.000)?Z/);
+  assert.match(await received.innerText(), /30 июня 2026.*00:15 МСК/);
   const download = await page.request.get(await page.locator(".source-download").getAttribute("href"));
   assert.deepEqual(await download.body(), await readFile(paths[2]));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
@@ -422,66 +465,6 @@ test("Загрузка пользовательского комплекта, п
   for (const name of names) await answer.getByRole("button", { name, exact: true }).waitFor();
   assert.match(await answer.innerText(), /Проверка Витрины/);
   assert.deepEqual(corpusRequests, []);
-});
-
-test("Сверка только загруженных файлов сохраняет область при повторе запроса", async (t) => {
-  const page = await workspace(t, 390);
-  const names = ["R71.txt", "R72.txt"];
-  const paths = names.map(name => fileURLToPath(new URL("../../agent/examples/two-regulations/" + name, import.meta.url)));
-  const posted = [];
-  const corpusRequests = [];
-  page.on("request", r => {
-    if (new URL(r.url()).pathname === "/api/corpus/current") corpusRequests.push(r.url());
-  });
-  let created;
-  await page.route("**/api/sets", async (route) => {
-    const body = route.request().postDataJSON();
-    posted.push(body);
-    if (body.include_corpus) {
-      await route.fulfill({ status: 503, json: { detail: "Корпус недоступен." } });
-    } else if (created) {
-      await route.continue();
-    } else {
-      const response = await route.fetch();
-      if (response.status() === 201) {
-        created = await response.json();
-        await route.abort("connectionreset");
-      } else {
-        await route.fulfill({ response });
-      }
-    }
-  });
-
-  const upload = page.locator('#home [data-action="upload"]');
-  await upload.click();
-  await page.locator("#upload-files").setInputFiles(paths);
-  await page.locator("#upload-date").fill("2026-10-19");
-  await page.getByRole("button", { name: "Проверить набор", exact: true }).click();
-  await page.getByText("Корпус недоступен.", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Проверить только загруженные файлы", exact: true }).click();
-  const retry = page.getByRole("button", { name: "Повторить сверку загруженных файлов", exact: true });
-  await retry.waitFor();
-  await page.locator("#close-upload").click();
-  await upload.click();
-  const replay = page.waitForResponse(r => r.url().endsWith("/api/sets") && r.request().method() === "POST");
-  await retry.click();
-  assert.equal((await replay).status(), 200);
-  await page.locator("#results[open] .result-card").first().waitFor();
-  assert.equal(new URL(page.url()).searchParams.get("run"), created.run_id);
-  assert.equal(posted.length, 3);
-  assert.equal(posted[0].include_corpus, true);
-  assert.equal(posted[1].include_corpus ?? false, false);
-  assert.notEqual(posted[0].operation_id, posted[1].operation_id);
-  assert.deepEqual(posted[1], posted[2]);
-  assert.deepEqual(corpusRequests, []);
-  const base = "/api/runs/" + created.run_id;
-  const { report } = await read(page, base);
-  assert.equal(report.comparison, undefined);
-  assert.equal(report.findings.length, 1);
-  assert.equal(report.findings[0].verdict, "conflict");
-  assert.deepEqual(report.findings[0].evidence.map(ev => ev.source_file).sort(), names);
-  const { items } = await read(page, base + "/files");
-  assert.deepEqual(items.map(file => file.name).sort(), names);
 });
 
 test("Форма соблюдает границы 32 файлов и 16 МиБ и позволяет исправить комплект", async (t) => {
@@ -539,9 +522,37 @@ test("Обычный чат использует текущую публикац
   await page.locator("#entry").fill("Привет");
   await page.locator("#entry").press("Enter");
   await command(page, "results").waitFor();
+  await page.locator("#home").waitFor({ state: "hidden" });
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("button", { name: "Прикрепить файлы", exact: true }).click(),
+  ]);
+  assert.equal(chooser.isMultiple(), true);
+  await chooser.setFiles({ name: "пример.txt", mimeType: "text/plain", buffer: Buffer.from("Текст примера") });
+  await page.locator("#upload[open] #upload-list").getByText("пример.txt").waitFor();
+  assert.equal(await page.locator("#upload-submit").isEnabled(), true);
+  await page.keyboard.press("Escape");
   assert.equal(new URL(page.url()).searchParams.get("run"), ref.run_id);
   assert.match(await page.locator("#thread").innerText(), new RegExp("Файлов: " + files.length));
   assert.ok((await page.locator("#set-caption").innerText()).includes(saved.set_name));
+  const allDocuments = page.getByRole("button", { name: "Все документы", exact: true }).last();
+  assert.equal(await allDocuments.locator(".action-arrow").isVisible(), false);
+  await allDocuments.click();
+  const documents = page.locator("#document-library");
+  assert.deepEqual(await documents.locator("[data-doc]").evaluateAll(rows => rows.map(row => row.dataset.doc)), files.map(file => file.name));
+  assert.equal(await documents.locator("#file-gallery").count(), 0);
+  await documents.locator("[data-doc]").last().press("Enter");
+  const selectedFile = documents.locator('[aria-current="true"]');
+  if (await selectedFile.isVisible()) {
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.library-file[aria-current="true"]')).backgroundColor === "rgb(235, 220, 251)");
+  }
+  await page.locator(".reader-sheet h3").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Документы", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await documents.locator('[aria-current="true"]').getAttribute("data-doc"), files.at(-1).name);
+  await page.keyboard.press("Escape");
+  assert.equal(await documents.locator("[data-doc]").last().evaluate(el => el === document.activeElement), true);
+  await page.getByRole("button", { name: "Чат", exact: true }).click();
+  assert.equal(await allDocuments.evaluate(el => el === document.activeElement), true);
   await page.locator("#reply").fill("Какие документы в корпусе?");
   await page.locator("#reply").press("Enter");
   await page.locator("#thread").getByRole("button", { name: files[0].name, exact: true }).click();
@@ -587,4 +598,25 @@ test("Ошибка корпуса даёт повтор и загрузку фа
   assert.ok(await page.locator("#thread button[data-doc]").count() > 0);
   assert.doesNotMatch(await page.locator("#chat").innerText(), /Кедр|Иней|учебный комплект/i);
   assert.deepEqual(posts, []);
+});
+
+test("Старая кнопка результатов открывает свою архивную редакцию", async t => {
+  const page = await workspace(t, 390, "/?demo=1");
+  await ask(page);
+  await command(page, "accept").waitFor();
+  const { base } = await session(page);
+  await preview(page);
+  await command(page, "publish").click();
+  await command(page, "frost").waitFor();
+  const { revised } = await session(page);
+  const old = await read(page, "/api/runs/" + base);
+  const fresh = await read(page, "/api/runs/" + revised);
+  assert.ok([old, fresh].every(r => r.report.findings.some(f => f.case_id === "D17/41")));
+  await page.locator('#thread [data-action="results"][data-run="' + base + '"]').first().click();
+  await page.getByRole("heading", { name: "Архивная редакция", exact: true }).waitFor();
+  assert.equal((await session(page)).active, base);
+  assert.equal(await page.locator(".guided-controls").count(), 0);
+  await page.getByRole("button", { name: "Документы", exact: true }).click();
+  assert.deepEqual(await page.locator(".library-file").evaluateAll(rows => [...new Set(rows.map(r => r.dataset.run))]), [base]);
+  assert.equal((await read(page, "/api/runs/" + revised + "/decisions")).items.length, 0);
 });

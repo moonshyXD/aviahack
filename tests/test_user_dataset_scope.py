@@ -1,8 +1,9 @@
 from contextlib import nullcontext
 from datetime import date
+import os
 from pathlib import Path
 import unittest
-from unittest.mock import Mock, create_autospec
+from unittest.mock import Mock, create_autospec, patch
 from uuid import uuid4
 
 from service.agent_cli import LocalAgent
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class UserDatasetScopeTests(unittest.TestCase):
+    @patch.dict(os.environ, {"DEEPSEEK_API_KEY": "scope-fixture", "DEEPSEEK_BASE_URL": "http://127.0.0.1:9/v1"})
     def test_create_analyzes_only_uploaded_regulations(self):
         fixtures = ROOT / "agent/examples/two-regulations"
         originals = {name: (fixtures / name).read_bytes() for name in ("R71.txt", "R72.txt")}
@@ -41,6 +43,7 @@ class UserDatasetScopeTests(unittest.TestCase):
                 _, _, files, analysis = registry.publish.call_args.args
                 self.assertCountEqual(files, uploads)
                 report = analysis.report
+                self.assertEqual(report["analysis_mode"], "deepseek")
                 self.assertEqual(report["context"]["analysis_date"], day.isoformat())
                 self.assertCountEqual([doc["source_file"] for doc in report["documents"]], originals)
                 finding, = report["findings"]

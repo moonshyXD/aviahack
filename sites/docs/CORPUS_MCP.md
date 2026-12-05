@@ -9,13 +9,14 @@
 ```bash
 python3 -m venv .venv/corpus-mcp
 .venv/corpus-mcp/bin/python -m pip install -r corpus_mcp/requirements.txt
+.venv/corpus-mcp/bin/python -m corpus_mcp.fetch_models --models bge-m3
 python3 -m ingestion.stack
 .venv/corpus-mcp/bin/python -m agent corpus-search '2024-0053 page 1' --limit 1
 .venv/corpus-mcp/bin/python -m agent corpus-search 'Где опубликованы ссылки на редакции TLD для ATR 72?'
 .venv/corpus-mcp/bin/python -m agent corpus-analyze
 ```
 
-При первом запуске пустого стенда запустите `collect_source_documents` и дождитесь завершения `update_elasticsearch`. Для повторения векторных экспериментов выполните `python3 -m corpus_mcp.fetch_models`. Рабочий поиск BM25 обходится без загрузки весов. Пароль читателя находится в локальном файле `.env.corpus-reader`, который исключён из Git. Для другого MCP-клиента укажите исполняемый файл `.venv/corpus-mcp/bin/python`, аргументы `-m corpus_mcp` и корень проекта как рабочий каталог. Параметры подключения читателя задают `CORPUS_MCP_SEARCH_URL`, `CORPUS_MCP_PG_HOST`, `CORPUS_PG_PORT` и `CORPUS_MCP_PASSWORD`. Хостовый интерфейс Elasticsearch на порту 19200 предназначен для владельца локального стенда. Агент получает адрес ограниченного шлюза.
+При первом запуске пустого стенда запустите `collect_source_documents` и дождитесь завершения `update_elasticsearch`. Поиск объединяет BM25 с BGE-M3 через RRF. Для прежних векторных экспериментов установите модели командой `python3 -m corpus_mcp.fetch_models --models e5 bge`.
 
 ## Инструменты
 

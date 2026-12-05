@@ -81,6 +81,23 @@ class ModelExtractionTests(unittest.TestCase):
     def run_with(self, extractor, old=None):
         return Analyzer(self.k, extractor, ScopeSearch).analyze(snapshot(self.docs, "2026-12-05"), old)
 
+    def test_itmai_uses_the_gateway_payload_and_rejects_other_hosts(self):
+        env = {"DEEPSEEK_API_KEY": "test-key", "DEEPSEEK_BASE_URL": "https://ai.itmai.ru/v1",
+               "DEEPSEEK_MODEL": "deepseek-v4.1-flash"}
+        with patch.dict(os.environ, env):
+            provider = configured_extractor("deepseek").provider
+            with patch.object(provider._http, "open", side_effect=OSError) as send:
+                with self.assertRaises(ProviderError):
+                    provider.read(self.text.format(3), "general", 10)
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "https://ai.itmai.ru/v1/chat/completions")
+            payload = json.loads(request.data)
+            self.assertEqual(payload["model"], env["DEEPSEEK_MODEL"])
+            self.assertNotIn("thinking", payload)
+            os.environ["DEEPSEEK_BASE_URL"] = "https://ai.itmai.ru.example.org/v1"
+            with self.assertRaises(ValueError):
+                configured_extractor("deepseek")
+
     def test_enters_through_http_and_worker_and_does_not_replace_core(self):
         with mock_api(completion) as (url, calls), patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-key",
                     "DEEPSEEK_BASE_URL": url, "DEEPSEEK_MODEL": "deepseek-flash"}):
@@ -105,6 +122,22 @@ class ModelExtractionTests(unittest.TestCase):
             self.assertEqual(len(edited["llm_extraction"]["verified"]), 2)
             self.assertTrue(edited["alerts"])
             self.assertNotIn("test-key", json.dumps(report))
+
+    def test_private_clause_never_leaves_process_or_consumes_provider_budget(self):
+        secret = "sample.person@example.invalid"
+        (self.docs / "i.txt").write_text("Инструкция I901\n1. " + self.text.format(4) + " Контакт: " + secret)
+        with mock_api(completion) as (url, calls), patch.dict(os.environ, {
+            "DEEPSEEK_API_KEY": "test-key", "DEEPSEEK_BASE_URL": url
+        }):
+            ex = configured_extractor("deepseek")
+            self.run_with(ex)
+            self.assertTrue(any(event["status"] == "privacy_withheld" for event in ex.events))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(ex.calls, 1)
+            self.assertNotIn(secret, repr(calls))
+            with self.assertRaisesRegex(ProviderError, "privacy_withheld"):
+                ex.provider.read(self.text.format(4) + secret, "general", 2)
+            self.assertEqual(len(calls), 1)
 
     def test_untrusted_or_unverifiable_spans_never_become_compatible(self):
         self.target(3)
@@ -152,6 +185,16 @@ class ModelExtractionTests(unittest.TestCase):
                 run = self.run_with(ModelExtractor(Stub(lambda _: fields), "test"))
                 self.assertEqual(run.findings()[0].verdict, expected)
 
+    def test_uploaded_clauses_are_read_before_background_documents(self):
+        (self.docs / "a.txt").write_text("Регламент A100\n1. " + self.text.format(3))
+        ex = ModelExtractor(Stub(), "test")
+        ex.max_calls = 2
+        run = Analyzer(self.k, ex, ScopeSearch).analyze(
+            snapshot(self.docs, "2026-12-05"), norm_files={"i.txt", "r.txt"})
+        self.assertEqual(run.findings()[0].verdict, "conflict")
+        self.assertEqual([e["document"] for e in ex.events if e["status"] == "accepted"], ["I901", "R901"])
+        self.assertEqual(ex.events[-1]["status"], "budget_exhausted")
+
     def test_reconstruct_and_current_share_call_budget(self):
         with mock_api(completion) as (url, calls), patch.dict(os.environ, {
             "DEEPSEEK_API_KEY": "test-key", "DEEPSEEK_BASE_URL": url
@@ -162,10 +205,9 @@ class ModelExtractionTests(unittest.TestCase):
             report = analyze(args)
             self.assertEqual(len(calls), 2)
             self.assertEqual(report["llm_extraction"]["calls"], len(calls))
-            local = analyze([str(self.docs), "2026-12-05", str(self.root / "local.json"), "--mode", "template"])
-            self.assertEqual(local["analysis_mode"], "template")
+            with self.assertRaisesRegex(ValueError, "только DeepSeek"):
+                analyze([str(self.docs), "2026-12-05", str(self.root / "local.json"), "--mode", "template"])
             self.assertEqual(len(calls), 2)
-            self.assertEqual(local["findings"][0]["verdict"], "needs_expert")
 
     def test_truncated_response_and_authentication_error(self):
         for code, result, why in [(200, {"choices":[{"finish_reason":"length","message":{"content":"{}"}}]}, "invalid_response"),
@@ -173,4 +215,4 @@ class ModelExtractionTests(unittest.TestCase):
                                   (401, {"error":"secret text from upstream"}, "http_401")]:
             with self.subTest(code=code, why=why), mock_api(lambda _: (code, result)) as (url, _):
                 with self.assertRaisesRegex(ProviderError, "^"+why+"$"):
-                    DeepSeek("test-key", "deepseek-flash", url+"/chat/completions").read("test", "general", 2)
+                    DeepSeek("test-key", "deepseek-flash", url+"/chat/completions").read(self.text.format(3), "general", 2)
