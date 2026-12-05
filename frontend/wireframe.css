@@ -954,11 +954,11 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
   border-radius: 0;
 }
 .results-panel:not(.single-case)::backdrop { background: #17172526; }
-#report-actions { display:inline-flex; align-items:stretch; justify-self:end; grid-area:results; border-radius:12px; background:white; }
-#report-actions .results-trigger { border-radius:12px 0 0 12px; background:white; }
-#report-more { anchor-name:--report-more; display:grid; place-items:center; min-width:36px; border:0; border-left:1px solid #cdb9e1; border-radius:0 12px 12px 0; background:transparent; color:#48335f; }
+#report-actions { display:inline-flex; align-items:stretch; justify-self:end; grid-area:results; }
+#report-actions .results-trigger { border:0; background:transparent; }
+#report-more { anchor-name:--report-more; display:grid; place-items:center; min-width:36px; border:0; border-radius:0 12px 12px 0; background:transparent; color:#48335f; }
 #report-more::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
-#report-actions > button:hover { background-color:white; color:var(--control-focus); }
+#report-actions > button:hover { color:var(--control-focus); }
 #report-options { position:fixed; inset:72px var(--mast-gutter) auto auto; margin:0; padding:6px; width:min(270px,calc(100vw - 16px)); border:1px solid var(--control-line); border-radius:14px; background:white; color:#48335f; box-shadow:0 8px 26px #47335424; }
 @media (max-width:600px) { #report-options { top:101px; } }
 @supports (top:anchor(bottom)) {
