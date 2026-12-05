@@ -69,7 +69,7 @@ async function open(t, run, width = 1440) {
   });
   await page.goto(origin + "/?run=" + run.run_id);
   await page.locator("#choose-template").click();
-  await page.locator("#results-status").filter({ hasText: "Показано пунктов" }).waitFor();
+  await page.locator('#results[open] [data-review="history"]:enabled').waitFor();
   return page;
 }
 const card = (page, id = "D17/41") => page.locator('[data-result-case="' + id + '"]');
@@ -126,7 +126,7 @@ test("Фильтры, цитаты, три решения и полный экс
   await dislike.locator("svg").click();
   await saved(page);
   await page.reload();
-  await page.locator("#results-status").filter({ hasText: "Показано пунктов" }).waitFor();
+  await page.locator('#results[open] [data-review="history"]:enabled').waitFor();
   assert.equal(await dislike.getAttribute("aria-pressed"), "true");
   assert.equal(await background(dislike), "rgb(255, 148, 230)");
   assert.equal(await like.getAttribute("aria-pressed"), "false");
@@ -402,6 +402,14 @@ test("Пошаговая сверка в чате восстанавливает
   assert.ok((await proposal.innerText()).trim());
   assert.equal(await current.getByText("Принять эту правку?").count(), 0);
   await current.getByRole("button", { name: "Редактировать правку" }).waitFor();
+  await current.getByRole("button", { name: "Источники", exact: true }).click();
+  const sources = page.locator("#detail[open] .source-queue");
+  await sources.waitFor();
+  const firstSource = await sources.locator("footer button").getAttribute("data-doc");
+  await sources.getByRole("button", { name: "Следующий источник" }).click();
+  assert.notEqual(await sources.locator("footer button").getAttribute("data-doc"), firstSource);
+  assert.ok((await sources.locator("blockquote").innerText()).trim().length > 0);
+  await page.keyboard.press("Escape");
   await current.locator(".guided-score summary").press("Enter");
   const snapshot = await request("/runs/" + run.run_id);
   const score = snapshot.report.findings.find(f => f.case_id === first).expert_review;

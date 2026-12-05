@@ -17,8 +17,11 @@ export function findingAddress(f: Finding) {
   if (instruction) return docTitle(instruction.doc_id) + " · пункт " + instruction.section_id;
   return f.evidence.map((item) => item.doc_id + " · п. " + item.section_id).join(" / ") || f.case_id;
 }
+export function citationLocation(ev: Evidence) {
+  return ev.role === "effective_date" ? "Дата вступления в силу" : ev.section_id === "@edition" ? "Сведения о редакции" : "Пункт " + ev.section_id;
+}
 export function citationLabel(ev: Evidence) {
-  const location = ev.role === "effective_date" ? "Дата вступления в силу" : ev.section_id === "@edition" ? "Сведения о редакции" : "Пункт " + ev.section_id;
+  const location = citationLocation(ev);
   return `<span class="icon" aria-hidden="true">${icon("file")}</span><span class="cite-label"><strong>${e(docTitle(ev.doc_id))}</strong><span>${e(location)} · Редакция ${e(ev.version)}</span></span>`;
 }
 export function sourceButtons(runId: string, evidence: Evidence[]) {
@@ -195,8 +198,8 @@ function comparisonSummary(report: Diagnostic) {
   const c = report.comparison;
   if (!c) return "";
   const summary = c.status !== "ready" ? "Корпус не проверен." : report.retrieval?.warnings.length
-    ? "Корпус подключён. Поиск выполнен частично." : "Сверка с корпусом выполнена.";
-  return "<p>" + summary + " В загрузке: " + c.uploads.length + ", в публикации корпуса: " + c.corpus_files.length + ".</p>";
+    ? "Корпус подключён. Поиск выполнен частично." : "";
+  return summary ? "<p>" + summary + "</p>" : "";
 }
 
 export function diagnostics(report: Diagnostic, runId?: string) {

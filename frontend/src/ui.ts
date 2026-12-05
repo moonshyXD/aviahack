@@ -21,6 +21,7 @@ const icons: Record<string, string> = {
     '<path fill="var(--tile)" d="M14 1.8v4.5a2 2 0 0 0 2 2h4.5Z"/><path d="M7.5 12.5h9m-9 4h6"/>',
   checklist: '<path d="m3 7 2 2 4-5m3 3h8M3 16l2 2 4-5m3 3h8"/>',
   chat: '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
   upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   thumb: '<path d="M3 10h3.5v11H3z M9 10l4.6-6.7c.8-1.2 2.8-.5 2.6.9l-.8 5H20c1.4 0 2.2 1.1 1.9 2.4l-1.6 7.3A2.6 2.6 0 0 1 17.8 21h-6.4L9 20.2z"/>',
@@ -247,6 +248,7 @@ const actionIcons: Record<string, string> = {
   results: "checklist",
   "full-report": "checklist",
   files: "file",
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
   upload: "upload",
   "upload-revision": "upload",
 };

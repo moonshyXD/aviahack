@@ -3,7 +3,7 @@ import { z } from "zod";
 import * as api from "./agent";
 import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
 import { findingTerms } from "./finding-terms";
-import { explainFinding, expertScoreHelp, findingAddress, sourceButtons } from "./presentation";
+import { explainFinding, expertScoreHelp, findingAddress, docTitle, citationLocation } from "./presentation";
 import { action, agentSays, escapeHtml as e, icon, openDialog, select } from "./ui";
 
 const choices: Record<api.DecisionAction, string> = {
@@ -30,6 +30,38 @@ export function leaveGuided() {
 }
 function reportLink(run: api.Snapshot) {
   return action("full-report", "Весь отчёт", false, run.run_id);
+}
+function openGuidedSources(run: api.Snapshot, finding: api.Finding) {
+  const sources = finding.evidence;
+  const details = findingTerms(finding, false);
+  if (!sources.length) {
+    openDialog(findingAddress(finding), "Источники", "<p>К этому пункту не приложены цитаты.</p>" + details, "side");
+    return;
+  }
+  openDialog(findingAddress(finding), "Источники", `<section class="source-queue" data-case="${e(finding.case_id)}">
+    <div class="source-stage"><div class="source-cover"><span aria-hidden="true">${icon("sheet")}</span><strong data-source-title></strong></div></div>
+    <div class="gallery-controls" aria-label="Переключение источников">
+      <button type="button" data-prev aria-label="Предыдущий источник">←</button><output aria-live="polite"></output>
+      <button type="button" data-next aria-label="Следующий источник">→</button></div>
+    <p class="source-address"></p><blockquote></blockquote>
+    <details class="fold-control"><summary>Подробности сверки</summary>${details}</details>
+    <footer><button type="button" data-run="${e(run.run_id)}">Открыть документ</button></footer></section>`, "side");
+  const queue = select<HTMLElement>(".source-queue", select("#dialog-body"));
+  const back = select<HTMLButtonElement>("[data-prev]", queue), next = select<HTMLButtonElement>("[data-next]", queue);
+  const open = select<HTMLButtonElement>("footer button", queue);
+  function show(index: number) {
+    const source = sources[index];
+    select("[data-source-title]", queue).textContent = docTitle(source.doc_id);
+    select(".source-address", queue).textContent = citationLocation(source) + (source.version ? " · Редакция " + source.version : "");
+    select("blockquote", queue).textContent = source.quote;
+    select("output", queue).textContent = (index + 1) + " из " + sources.length;
+    Object.assign(open.dataset, { doc: source.source_file || source.doc_id, section: source.section_id, version: source.version });
+    back.disabled = index === 0;
+    next.disabled = index === sources.length - 1;
+    back.onclick = () => show(index - 1);
+    next.onclick = () => show(index + 1);
+  }
+  show(0);
 }
 export function showGuided(run: api.Snapshot) {
   leaveGuided();
@@ -68,7 +100,7 @@ export function showGuided(run: api.Snapshot) {
     `<button type="button" class="reaction" data-choice="${a}" title="${choices[a]}" aria-label="${choices[a]}">${icon("thumb")}</button>`).join("");
   const buttons = (votes ? `<div class="reaction-pair" role="group" aria-label="Решение по правке">${votes}</div>` : "")
     + (current.actions.includes("modified") ? `<button type="button" class="edit-decision" data-choice="modified" aria-label="Редактировать правку" title="Редактировать правку">${icon("pencil")}<span>Редактировать правку</span></button>` : "")
-    + (current.actions.includes("referred") ? '<button type="button" class="refer-decision" data-choice="referred" aria-label="Передать эксперту">Эксперту ↗</button>' : "");
+    + (current.actions.includes("referred") ? '<button type="button" class="refer-decision" data-choice="referred" aria-label="Передать эксперту">Эксперту</button>' : "");
   const proposal = current.proposal && finding.verdict === "conflict"
     ? `<div class="guided-proposal"><strong>Предлагаемая правка</strong><blockquote>${highlightedProposal(current.proposal, finding.type)}</blockquote></div>` : "";
   const node = agentSays(`<section class="guided-case" data-case="${e(current.case_id)}" data-run="${e(run.run_id)}">
@@ -81,10 +113,7 @@ export function showGuided(run: api.Snapshot) {
     <p class="guided-status" role="status"></p></div>
     <div class="guided-resources">
       <button type="button" data-panel="sources" aria-haspopup="dialog">Источники</button>${reportLink(run)}</div></div></section>`);
-  node.querySelector<HTMLButtonElement>('[data-panel="sources"]')?.addEventListener("click", () => {
-    openDialog(findingAddress(finding), "Источники и подробности",
-      `<div data-case="${e(current.case_id)}">${sourceButtons(run.run_id, finding.evidence)}${findingTerms(finding, false)}</div>`, "side");
-  });
+  node.querySelector<HTMLButtonElement>('[data-panel="sources"]')?.addEventListener("click", () => openGuidedSources(run, finding));
   active = { run, finding, node };
   const controls = select(".guided-controls", node);
   const form = select<HTMLFormElement>("form", controls);

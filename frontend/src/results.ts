@@ -8,6 +8,7 @@ import { runLabel } from "./reader";
 import { escapeHtml as e, icon, select } from "./ui";
 
 const panel = select<HTMLDialogElement>("#results");
+const desktopReport = matchMedia("(min-width: 1000px)");
 const list = select("#results-list"),
   status = select("#results-status");
 const typeFilter = select<HTMLSelectElement>("#result-type"),
@@ -45,7 +46,7 @@ function toolsFor(c: api.EditorialCase, last: api.DecisionAction | undefined, dr
   const edit = c.actions.includes("modified")
     ? `<button type="button" class="edit-decision" data-review="modified" data-case="${caseId}" aria-expanded="${draft}">${icon("pencil")}Редактировать правку</button>` : "";
   const refer = c.actions.includes("referred")
-    ? `<button type="button" class="refer-decision" data-review="referred" data-case="${caseId}"${last === "referred" || draft ? " disabled" : ""}>Передать эксперту${icon("arrow")}</button>` : "";
+    ? `<button type="button" class="refer-decision" data-review="referred" data-case="${caseId}"${last === "referred" || draft ? " disabled" : ""}>Передать эксперту</button>` : "";
   const pair = votes ? `<div class="reaction-pair" role="group" aria-label="Решение по правке">${votes}</div>` : "";
   return `<div class="finding-actions review-controls">
     ${pair || edit ? `<div class="review-primary">${pair}${edit}</div>` : ""}${refer}
@@ -102,10 +103,10 @@ function findingRow(run: api.Snapshot, f: api.Finding) {
 function historyRow(item: api.DecisionEvent) {
   return `<article class="journal-row">
     <div class="event-meta"><time datetime="${e(item.created_at)}">${e(dateTime.format(new Date(item.created_at)))}</time>
-      <span>Редактор · ${e(item.editor)}</span></div>
+      <span>${e(item.editor)}</span></div>
     <h3>${e(decisionLabels[item.action])}</h3>
     <p>${e(docTitle(item.doc_id))} · пункт ${e(item.section_id)} · редакция ${e(item.version)}</p>
-    <details><summary>Посмотреть запись</summary><dl>
+    <details class="fold-control"><summary>${item.action === "referred" ? "Сохранённый вопрос" : "Что изменилось"}</summary><dl>
       <dt>До решения</dt><dd>${e(item.before_text)}</dd><dt>После решения</dt><dd>${e(item.after_text)}</dd>
     </dl>${item.question ? "<p>" + e(item.question) + "</p>" : ""}</details></article>`;
 }
@@ -117,6 +118,7 @@ function render() {
   select("#results-filters").hidden = empty || tab !== "findings";
   for (const button of panel.querySelectorAll<HTMLButtonElement>(".results-tabs button"))
     button.setAttribute("aria-pressed", String(button.dataset.review === tab));
+  list.dataset.tab = tab;
   const findings = run.report.findings;
   const index = focusedCase ? findings.findIndex(f => f.case_id === focusedCase) : -1;
   panel.classList.toggle("single-case", index >= 0);
@@ -142,7 +144,7 @@ function render() {
     list.innerHTML = run.journal.items.length
       ? [...run.journal.items].reverse().map(historyRow).join("")
       : '<p class="results-empty">Решений пока нет. Здесь появятся действия редактора по этой сверке.</p>';
-    status.textContent = "Записей в журнале: " + run.journal.items.length;
+    status.textContent = "";
   } else {
     const rows = run.report.findings.filter(
       (f) =>
@@ -155,11 +157,7 @@ function render() {
         ? '<p class="results-empty">Нет пунктов с таким сочетанием фильтров.</p><button type="button" data-review="clear">Сбросить фильтры</button>'
         : emptyReport(run.report, run.run_id);
     if (run.report.findings.length) list.insertAdjacentHTML("beforeend", documentCoverage(run.report, run.run_id));
-    status.textContent = empty ? "" : "Показано пунктов: " + rows.length + " из " + run.report.findings.length;
-    const llm = run.report.llm_extraction;
-    if (!empty && llm?.provider) status.textContent +=
-      ` · DeepSeek: запросов — ${llm.calls}, пунктов с проверенными полями — ${llm.verified?.length ?? 0}`;
-    else if (!empty && llm) status.textContent += " · По шаблону";
+    status.textContent = "";
   }
   if (run.journal.head_id !== run.run_id) status.textContent += (status.textContent ? " · " : "") + "Архивная редакция";
 }
@@ -187,6 +185,10 @@ async function refresh(run: api.Snapshot, signal: AbortSignal) {
   run.journal = journal;
   journalReady = true;
 }
+function showPanel() {
+  if (desktopReport.matches) panel.show();
+  else panel.showModal();
+}
 export async function openResults(run: api.Snapshot, caseId?: string, initialTab: typeof tab = "findings") {
   owner?.abort();
   const ctrl = (owner = new AbortController());
@@ -201,12 +203,11 @@ export async function openResults(run: api.Snapshot, caseId?: string, initialTab
     runLabel(run) + " · " + run.analysis_date.split("-").reverse().join(".");
   const comparison = run.report.comparison;
   const summary = select("#comparison-summary");
-  summary.hidden = !comparison;
-  const searchWarnings = run.report.retrieval?.warnings || [];
-  summary.textContent = comparison ? (comparison.status !== "ready" ? "Корпус не проверен."
-    : searchWarnings.length ? "Корпус подключён. Поиск выполнен частично." : "Сверено с корпусом.")
-    + " В загрузке: " + comparison.uploads.length + ", в публикации: " + comparison.corpus_files.length + "."
-    + " " + [...new Set([...searchWarnings, ...run.report.warnings.filter(w => /e5|bm25|корпус|индекс/i.test(w))])].join(" ") : "";
+  const warnings = [...new Set([...(run.report.retrieval?.warnings || []), ...run.report.warnings.filter(w => /e5|bm25|корпус|индекс/i.test(w))])];
+  summary.textContent = comparison && (comparison.status !== "ready" || warnings.length)
+    ? [comparison.status !== "ready" ? "Корпус не проверен." : "Поиск выполнен частично.", ...warnings].join(" ")
+    : "";
+  summary.hidden = !summary.textContent;
   const changes = select("#revision-comparison");
   changes.hidden = !comparison || !run.parent_run_id;
   if (!changes.hidden && run.parent_run_id) {
@@ -234,7 +235,7 @@ export async function openResults(run: api.Snapshot, caseId?: string, initialTab
     severities,
     "Любая",
   );
-  if (!panel.open) panel.showModal();
+  if (!panel.open) showPanel();
   render();
   disable(true);
   status.textContent = "Открываю серверный журнал…";
@@ -329,6 +330,16 @@ export function bindResults(saved: typeof onSaved, source: typeof onSource,
   ask: (run: api.Snapshot, finding: api.Finding, question: string) => void) {
   onSaved = saved;
   onSource = source;
+  desktopReport.addEventListener("change", () => {
+    if (!panel.open) return;
+    panel.close();
+    showPanel();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && desktopReport.matches && panel.open && !document.querySelector("dialog:modal") && !event.defaultPrevented) {
+      panel.close();
+    }
+  });
   panel.addEventListener("close", () => {
     if (panel.open) return;
     owner?.abort();

@@ -126,6 +126,15 @@ for (const width of [1440, 390]) {
     await page.locator("#chat-questions").click();
     const panel = page.locator("#results[open]");
     await panel.locator('[data-review="questions"][aria-pressed="true"]').waitFor();
+    const footer = await panel.locator(".results-footer").boundingBox();
+    const drawer = await panel.boundingBox();
+    assert.ok(Math.abs(footer.y + footer.height - drawer.y - drawer.height) <= 3);
+    if (width >= 1000) {
+      assert.equal(await panel.evaluate(el => el.matches(":modal")), false);
+      await page.locator("#reply").fill("Вопрос по открытому отчёту");
+      assert.ok(await panel.isVisible());
+      await page.locator("#reply").fill("");
+    }
     const entry = panel.locator(".journal-row").first();
     await entry.waitFor();
     assert.ok((await entry.locator("p").innerText()).trim().length > 0);

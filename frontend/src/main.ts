@@ -574,6 +574,7 @@ function showSample(sample: Sample) {
   );
 }
 function restart() {
+  select<HTMLDialogElement>("#results").close();
   leaveGuided();
   sharedRun = undefined;
   const homeUrl = new URL(".", location.href);

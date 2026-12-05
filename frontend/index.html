@@ -75,7 +75,7 @@
         <h1 class="intro" id="home-title">Сборщик<br>правок</h1>
         <img class="hero-logo" src="docs/brand/lumo-pillow.webp" alt="Lumo" width="216" height="72">
         <button id="home-change-mode" class="mode-trigger" type="button" aria-haspopup="dialog" aria-controls="analysis-mode" hidden>Режим сверки</button>
-        <button type="button" class="action hero-upload" data-action="upload" aria-haspopup="dialog" aria-controls="upload">Загрузить свой комплект</button>
+        <button type="button" class="action hero-upload" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить свой комплект</button>
       </header>
       <div class="scene">
         <div class="scene-backdrop" aria-hidden="true">
@@ -128,7 +128,7 @@
           <output id="file-position" aria-live="polite"></output><button type="button" id="file-next" aria-label="Следующий документ">→</button></div>
       </section>
       <div class="library-list" id="library-list"></div>
-      <div class="library-actions" id="library-actions"><button type="button" class="action" data-action="upload" aria-haspopup="dialog" aria-controls="upload">Загрузить свой комплект</button></div>
+      <div class="library-actions" id="library-actions"><button type="button" class="action" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить свой комплект</button></div>
     </aside>
     <section id="conversation" class="conversation-pane" aria-label="Переписка">
       <div class="chat-scroll" id="chat-scroll">
@@ -138,14 +138,14 @@
       <div class="chat-foot">
         <div id="chat-report-tools" class="chat-report-tools" hidden>
           <div class="chat-export">
+            <a id="chat-download" download><span class="icon" data-icon="download" aria-hidden="true"></span>Скачать отчёт</a>
             <select id="chat-format" aria-label="Формат отчёта">
               <option value="docx">DOCX</option>
               <option value="html">HTML</option>
               <option value="json">JSON</option>
             </select>
-            <a id="chat-download" download>Скачать отчёт</a>
           </div>
-          <button type="button" id="chat-questions" aria-controls="results" aria-haspopup="dialog">Вопросы эксперту</button>
+          <button type="button" id="chat-questions" aria-controls="results" aria-haspopup="dialog"><span class="icon" data-icon="chat" aria-hidden="true"></span>Вопросы эксперту</button>
         </div>
         <form class="chat-compose" id="reply-form">
           <button type="button" class="composer-tool file-btn" data-action="attach-files" aria-label="Прикрепить файлы" title="Прикрепить файлы" aria-haspopup="dialog" aria-controls="upload">
@@ -223,7 +223,8 @@
           <label>Название комплекта<input id="upload-name" type="text" maxlength="160" value="Мой комплект" required></label>
           <label id="replace-field" hidden>Изменение комплекта<select id="replace-file"></select></label>
           <label>Дата анализа<input id="upload-date" type="date" required></label>
-          <label>Добавить файлы<input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
+          <label class="upload-picker"><span class="picker-glyph icon" data-icon="upload" aria-hidden="true"></span>
+            <span>Выбрать файлы</span><input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
           <p id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ. Проверим их между собой и с документами общего корпуса.</p>
           <p id="upload-file-status" role="status"></p>
           <ul id="upload-list" aria-label="Выбранные файлы"></ul>
