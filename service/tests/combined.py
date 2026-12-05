@@ -60,6 +60,19 @@ def main():
     demo = Demo(registry, LocalAgent(Path(__file__).resolve().parents[2]), index, corpus)
     upload = source("нормы.txt", "Регламент R1\nВерсия: 1\n1. Объект Болт. Интервал контроля: 6 месяцев.")
     instruction = source("проверки.txt", "Инструкция I5\nВерсия: 1\n1. Объект Вал. Интервал контроля: 12 месяцев. Основание: регламент R2.\n2. Объект Болт. Интервал контроля: 4 месяца. Основание: регламент R1.")
+    standalone = Submission(uuid4(), date(2026, 12, 5), (upload, instruction))
+    with patch.object(corpus, "publication", side_effect=AssertionError("unexpected external corpus")):
+        isolated, created = demo.submit(standalone)
+        assert created and isolated["index_status"] == "ready"
+        replay, created = demo.submit(standalone)
+        assert not created and replay["run_id"] == isolated["run_id"]
+    local_report = registry.run(isolated["run_id"])["report"]
+    local_search = local_report["retrieval"]
+    assert "comparison" not in local_report and local_search["collections"] == ["upload"]
+    assert local_search["dense_model"] == "bge-m3" and not local_search["warnings"]
+    branches = [query["branches"] for query in local_search["queries"]]
+    assert branches and all(set(branch) == {"upload.bm25", "upload.bge-m3"} for branch in branches)
+    assert any(all(any(hit[0] == "R1" for hit in hits) for hits in branch.values()) for branch in branches)
     job = Submission(uuid4(), date(2026, 12, 5), (upload, instruction), name="Сверка", include_corpus=True)
     ref, created = demo.submit(job)
     assert created and ref["index_status"] == "ready"

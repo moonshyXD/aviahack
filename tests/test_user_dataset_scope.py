@@ -7,7 +7,7 @@ from unittest.mock import Mock, create_autospec, patch
 from uuid import uuid4
 
 from service.agent_cli import LocalAgent
-from service.domain import Source, Submission
+from service.domain import IndexUnavailable, Source, Submission
 from service.usecases import Corpus, Demo, Registry, SearchIndex
 
 
@@ -31,9 +31,13 @@ class UserDatasetScopeTests(unittest.TestCase):
                 registry.publish.return_value = {"run_id": run_id, "created": True}
                 registry.run.return_value = {"report": {}}
                 registry.index_job.return_value = nullcontext(([], Mock(return_value={"run_id": run_id})))
-                demo = Demo(registry, LocalAgent(ROOT), create_autospec(SearchIndex, instance=True), corpus)
+                index = create_autospec(SearchIndex, instance=True)
+                index.endpoint = "http://127.0.0.1:9"
+                index.write.side_effect = IndexUnavailable("Индекс отключён в тесте изоляции корпуса.")
+                demo = Demo(registry, LocalAgent(ROOT), index, corpus)
 
-                _, created = demo.submit(submission)
+                with patch("service.hybrid.encoder", side_effect=RuntimeError("test offline encoder")):
+                    _, created = demo.submit(submission)
 
                 corpus.publication.assert_not_called()
                 corpus.originals.assert_not_called()
@@ -42,7 +46,9 @@ class UserDatasetScopeTests(unittest.TestCase):
                 registry.publish.assert_called_once()
                 _, _, files, analysis = registry.publish.call_args.args
                 self.assertCountEqual(files, uploads)
+                index.write.assert_called_once()
                 report = analysis.report
+                self.assertEqual(report["retrieval"]["collections"], ["upload"])
                 self.assertEqual(report["analysis_mode"], "deepseek")
                 self.assertEqual(report["context"]["analysis_date"], day.isoformat())
                 self.assertCountEqual([doc["source_file"] for doc in report["documents"]], originals)

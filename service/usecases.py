@@ -112,7 +112,7 @@ class Demo:
             return self.registry.operation(job.operation_id, job.fingerprint()), run["created"]
         return self.sync(run["run_id"]), run["created"]
 
-    def _analyze(self, job: Submission, require_current=False, search_key=None):
+    def _analyze(self, job: Submission, *, search_key: UUID, require_current=False):
         previous = ()
         old_day = None
         prior_report = {}
@@ -126,22 +126,26 @@ class Demo:
             old_day = base["analysis_date"]
             prior_report = base["report"]
         prior_scope = prior_report.get("comparison")
+        comparison = None
         if job.include_corpus or prior_scope:
             prior_uploads = tuple(f for f in previous if f.name in prior_scope["uploads"]) if prior_scope else ()
             uploads = job.snapshot(prior_uploads)
             publication, originals, error = pinned_corpus(self.corpus, prior_scope, previous)
-            files, info = combined_files(uploads, publication, originals, error)
-            try:
-                prior_state = self.registry.analysis_state(job.base_run_id) if prior_scope else None
-                analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, mode=job.analysis_mode, search_key=search_key,
-                                              index=self.index, uploads=info["uploads"], prior_state=prior_state)
-                scope_report(analysis.report, info, prior_report)
-            except Exception:
-                self.index.discard(search_key)
-                raise
+            files, comparison = combined_files(uploads, publication, originals, error)
+            upload_names = comparison["uploads"]
         else:
             files = job.snapshot(previous)
-            analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, mode=job.analysis_mode)
+            upload_names = [f.name for f in files if not f.storage_key]
+
+        prior_state = self.registry.analysis_state(job.base_run_id) if job.base_run_id else None
+        try:
+            analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, mode=job.analysis_mode,
+                                          search_key=search_key, index=self.index, uploads=upload_names, prior_state=prior_state)
+            if comparison is not None:
+                scope_report(analysis.report, comparison, prior_report)
+        except Exception:
+            self.index.discard(search_key)
+            raise
         if job.base_run_id is not None:
             published = {f["case_id"]: f for f in base["report"]["findings"]}
             for alert in analysis.report.get("alerts", ()):

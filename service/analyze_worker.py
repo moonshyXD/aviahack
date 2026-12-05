@@ -80,6 +80,8 @@ def analyze(args: list[str]) -> dict:
             old = engine.analyze(snapshot(Path(old_input), old_day))
             # Archive reconstruction consumes the same provider budget as the current snapshot.
     source = snapshot_records(prepared["records"], prepared["warnings"], day) if prepared else snapshot(Path(current), day)
+    previous = old
+    norm_files = None
     if search_config:
         from .elastic import Elasticsearch
         from .hybrid import RunSearch
@@ -88,8 +90,10 @@ def analyze(args: list[str]) -> dict:
         def candidates(claims):
             return RunSearch(source, index, retrieval, claims)
         engine = Analyzer(knowledge, extractor, candidates)
-    run = engine.analyze(source, old if not search_config else None,
-                         norm_files=set(retrieval["uploads"]) if search_config else None)
+        norm_files = set(retrieval["uploads"]) or None
+        if not reused or "corpus" in retrieval["collections"]:
+            previous = None
+    run = engine.analyze(source, previous, norm_files=norm_files)
     report = transcript(run, source)
     annotate_extraction(extractor, report, run)
     if search_config:
