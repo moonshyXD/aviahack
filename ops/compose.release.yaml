@@ -1,8 +1,16 @@
 services:
   api:
+    depends_on:
+      search:
+        condition: service_healthy
     image: ${LUMO_IMAGE:?}
     restart: unless-stopped
   db:
     restart: unless-stopped
   search:
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=4s"]
+      interval: 5s
+      timeout: 6s
+      retries: 30
