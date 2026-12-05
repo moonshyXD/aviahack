@@ -135,7 +135,7 @@ export function findingCard(f: Finding, runId: string) {
       : '<div class="verdict">' + e(verdictText(f)) + "</div>";
   return `<section class="evidence-card redline-card" tabindex="-1" data-case="${e(f.case_id)}"><small>${e(heading)}</small>${value}<p>${e(explainFinding(f))}</p>${sourceButtons(runId, f.evidence)}${originalContext(f, runId)}</section>`;
 }
-export function documentCoverage(report: Diagnostic, runId?: string, collapsed = false) {
+export function documentCoverage(report: Diagnostic, runId?: string) {
   const coverage = report.coverage;
   if (!coverage) return "";
   type Row = typeof coverage.unprocessed[number];
@@ -167,10 +167,15 @@ export function documentCoverage(report: Diagnostic, runId?: string, collapsed =
   }
   const groups = Array.from(documents, ([name, group]) => {
     const context = group.context.length ? `<details><summary>Страницы для контекста (${group.context.length})</summary><ul>${group.context.map(item).join("")}</ul></details>` : "";
-    return `<details><summary>${e(name)} · требуют проверки: ${group.issues.length}</summary><ul>${group.issues.map(item).join("")}</ul>${context}</details>`;
+    const count = group.issues.length;
+    return `<details class="coverage-file"><summary><span class="file-name">${e(name)}</span>
+      <span class="coverage-count"><span class="sr-only">Требуют проверки: </span>${count}</span></summary>
+      ${count ? "<ul>" + group.issues.map(item).join("") + "</ul>" : ""}${context}</details>`;
   });
-  if (collapsed) return `<details class="review-details"><summary>${issueCount ? "Требуют проверки · " + issueCount : "Страницы для контекста"}</summary>${groups.join("")}</details>`;
-  return `<section class="evidence-card"><strong>Покрытие сверки</strong><p>Требуют проверки: ${issueCount}. Документов с записями разбора: ${documents.size}.</p>${groups.join("")}</section>`;
+  return `<details class="review-details coverage-panel"><summary class="coverage-heading">
+    <strong>${issueCount ? "Требуют проверки" : "Страницы для контекста"}</strong>
+    ${issueCount ? `<span class="coverage-count">${issueCount}</span>` : ""}</summary>
+    ${groups.join("")}</details>`;
 }
 
 export function emptyReport(report: Diagnostic, runId?: string) {
@@ -186,7 +191,7 @@ export function emptyReport(report: Diagnostic, runId?: string) {
   const message = !reason || reason.startsWith("Нет проверяемых инструкций или сопоставимых норм")
     ? "Добавьте инструкцию или второй документ с требованием к той же операции." : reason;
   const details = (facts.length ? `<details class="review-details"><summary>Что удалось прочитать · ${facts.length}</summary>${facts.join("")}</details>` : "")
-    + documentCoverage(report, runId, true)
+    + documentCoverage(report, runId)
     + (coverage?.reconstructed || report.warnings.length ? "<details class=\"review-details\"><summary>О проверке</summary>" +
       (coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : "") +
       (report.warnings.length ? "<ul>" + report.warnings.map(w => "<li>" + e(w) + "</li>").join("") + "</ul>" : "") + "</details>" : "");

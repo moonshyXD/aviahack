@@ -108,6 +108,9 @@ test("Фильтры, цитаты, три решения и полный экс
   const like = row.getByRole("button", { name: "Принять правку" });
   const dislike = row.getByRole("button", { name: "Отклонить правку" });
   const edit = row.getByRole("button", { name: "Редактировать" });
+  const editorBox = await edit.boundingBox();
+  const expertBox = await row.getByRole("button", { name: "Передать эксперту" }).boundingBox();
+  assert.ok(expertBox.x >= editorBox.x + editorBox.width && Math.abs(expertBox.y - editorBox.y) < 1);
   assert.equal(await like.getAttribute("aria-pressed"), "false");
   assert.equal(await dislike.getAttribute("aria-pressed"), "false");
   assert.equal(await background(like), await background(dislike));
@@ -146,6 +149,7 @@ test("Фильтры, цитаты, три решения и полный экс
   await edit.click();
   assert.equal(await edit.getAttribute("aria-expanded"), "true");
   const wording = "Проводить проверку каждые 18 месяцев. Пометку «А & Б» занести в <журнал>.";
+  assert.ok(await row.locator("textarea").evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20));
   await row.locator("textarea").fill(wording);
   await row.getByRole("button", { name: "Сохранить", exact: true }).click();
   await saved(page);
@@ -235,6 +239,9 @@ test("Фильтры, цитаты, три решения и полный экс
       ),
   );
   for (const screen of [page, mobile]) {
+    const footer = screen.locator(".results-footer");
+    const tops = await footer.locator("button:visible,select:visible,a:visible").evaluateAll(items => items.map(el => el.getBoundingClientRect().top));
+    assert.ok(Math.max(...tops) - Math.min(...tops) <= 1);
     const header = await screen.locator(".results-header").boundingBox();
     const title = await screen.locator("#results-title").boundingBox();
     assert.ok(Math.abs((title.x + title.width / 2) - (header.x + header.width / 2)) <= 1);

@@ -46,10 +46,10 @@ function toolsFor(c: api.EditorialCase, last: api.DecisionAction | undefined, dr
     ? `<button type="button" class="edit-decision" data-review="modified" data-case="${caseId}" aria-expanded="${draft}">${icon("pencil")}Редактировать правку</button>` : "";
   const referred = last === "referred";
   const refer = c.actions.includes("referred")
-    ? `<button type="button" class="refer-decision" data-review="${referred ? "open-question" : "referred"}" data-case="${caseId}"${draft ? " disabled" : ""}>${referred ? "Открыть вопрос" : "Передать эксперту"}</button>` : "";
+    ? `<button type="button" class="refer-decision" data-review="${referred ? "open-question" : "referred"}" data-case="${caseId}"${draft ? " disabled" : ""}>${icon("chat")}${referred ? "Открыть вопрос" : "Передать эксперту"}</button>` : "";
   const pair = votes ? `<div class="reaction-pair" role="group" aria-label="Решение по правке">${votes}</div>` : "";
   return `<div class="finding-actions review-controls">
-    ${pair || edit ? `<div class="review-primary">${pair}${edit}</div>` : ""}${refer}
+    ${pair}${edit || refer ? `<div class="review-primary">${edit}${refer}</div>` : ""}
   </div>`;
 }
 
