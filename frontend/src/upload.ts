@@ -1,4 +1,5 @@
 import { previewFile, publishFile, submitSet, type Snapshot, type UploadFile } from "./agent";
+import { analysisMode } from "./analysis-mode";
 import { escapeHtml, select } from "./ui";
 
 const panel = select<HTMLDialogElement>("#upload");
@@ -11,8 +12,9 @@ const list = select("#upload-list");
 const fileStatus = select("#upload-file-status");
 const status = select("#upload-status");
 const submit = select<HTMLButtonElement>("#upload-submit");
+const localSubmit = select<HTMLButtonElement>("#upload-local-submit");
 const files = new Map<HTMLElement, File>();
-let operationId: string | undefined;
+const operations = new Map<string, string>();
 let active: AbortController | undefined;
 
 let base: Snapshot | undefined;
@@ -20,25 +22,24 @@ let previewed = false;
 const replacement = select<HTMLSelectElement>("#replace-file");
 
 export function openUpload(revision?: Snapshot) {
-  if (base?.run_id !== revision?.run_id) {
+  const changed = base?.run_id !== revision?.run_id;
+  if (changed) {
     list.replaceChildren();
     fileStatus.textContent = "";
     files.clear();
-    operationId = undefined;
-    previewed = false;
-    status.textContent = "";
   }
   base = revision;
   select("#upload-title").textContent = base ? "Новая редакция" : "Загрузить комплект";
   select("#replace-field").hidden = !base;
   name.parentElement!.hidden = Boolean(base);
+  localSubmit.hidden = Boolean(base);
   picker.multiple = !base;
   if (base) {
     date.value = base.analysis_date;
     replacement.replaceChildren(new Option("Добавить новый документ", ""));
     for (const key of base.report.comparison?.uploads || []) replacement.add(new Option(key, key));
   }
-  draftChanged();
+  if (changed || base || !date.value) draftChanged();
   if (!date.value) {
     const now = new Date();
     date.valueAsDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
@@ -47,11 +48,13 @@ export function openUpload(revision?: Snapshot) {
 }
 
 function draftChanged() {
-  operationId = undefined;
+  operations.clear();
   status.textContent = "";
   previewed = false;
   submit.textContent = base ? "Показать последствия" : "Проверить набор";
+  localSubmit.textContent = "Проверить только загруженные файлы";
   submit.disabled = files.size === 0;
+  localSubmit.disabled = submit.disabled;
 }
 
 function validateBatch(batch: File[]) {
@@ -159,11 +162,16 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   const controller = new AbortController();
+  const button = event.submitter === localSubmit ? localSubmit : submit;
+  const includeCorpus = button === submit;
   active = controller;
   fields.disabled = true;
-  status.textContent = "Сверяем документы между собой и с опубликованным корпусом…";
+  status.textContent = includeCorpus ? "Сверяем документы между собой и с опубликованным корпусом…"
+    : "Сверяем загруженные файлы…";
   try {
-    operationId ??= crypto.randomUUID();
+    const key = analysisMode() + ":" + includeCorpus;
+    const operationId = operations.get(key) ?? crypto.randomUUID();
+    operations.set(key, operationId);
     const encoded = await Promise.all(Array.from(files, ([row, file]) => encodeFile(row, file)));
     controller.signal.throwIfAborted();
     if (base && !previewed) {
@@ -177,7 +185,7 @@ form.addEventListener("submit", async (event) => {
       return;
     }
     const run = base ? await publishFile(base, date.value, encoded[0], replacement.value || null, operationId, controller.signal)
-      : await submitSet(name.value.trim(), date.value, encoded, operationId, controller.signal);
+      : await submitSet(name.value.trim(), date.value, encoded, operationId, controller.signal, includeCorpus);
     controller.signal.throwIfAborted();
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set("run", run.run_id);
@@ -188,7 +196,7 @@ form.addEventListener("submit", async (event) => {
     } else {
       status.textContent = "Запрос прерван. Можно повторить сверку.";
     }
-    submit.textContent = "Повторить сверку";
+    button.textContent = includeCorpus ? "Повторить сверку" : "Повторить сверку загруженных файлов";
   } finally {
     active = undefined;
     fields.disabled = false;

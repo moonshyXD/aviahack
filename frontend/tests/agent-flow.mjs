@@ -424,6 +424,66 @@ test("Загрузка пользовательского комплекта, п
   assert.deepEqual(corpusRequests, []);
 });
 
+test("Сверка только загруженных файлов сохраняет область при повторе запроса", async (t) => {
+  const page = await workspace(t, 390);
+  const names = ["R71.txt", "R72.txt"];
+  const paths = names.map(name => fileURLToPath(new URL("../../agent/examples/two-regulations/" + name, import.meta.url)));
+  const posted = [];
+  const corpusRequests = [];
+  page.on("request", r => {
+    if (new URL(r.url()).pathname === "/api/corpus/current") corpusRequests.push(r.url());
+  });
+  let created;
+  await page.route("**/api/sets", async (route) => {
+    const body = route.request().postDataJSON();
+    posted.push(body);
+    if (body.include_corpus) {
+      await route.fulfill({ status: 503, json: { detail: "Корпус недоступен." } });
+    } else if (created) {
+      await route.continue();
+    } else {
+      const response = await route.fetch();
+      if (response.status() === 201) {
+        created = await response.json();
+        await route.abort("connectionreset");
+      } else {
+        await route.fulfill({ response });
+      }
+    }
+  });
+
+  const upload = page.locator('#home [data-action="upload"]');
+  await upload.click();
+  await page.locator("#upload-files").setInputFiles(paths);
+  await page.locator("#upload-date").fill("2026-10-19");
+  await page.getByRole("button", { name: "Проверить набор", exact: true }).click();
+  await page.getByText("Корпус недоступен.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Проверить только загруженные файлы", exact: true }).click();
+  const retry = page.getByRole("button", { name: "Повторить сверку загруженных файлов", exact: true });
+  await retry.waitFor();
+  await page.locator("#close-upload").click();
+  await upload.click();
+  const replay = page.waitForResponse(r => r.url().endsWith("/api/sets") && r.request().method() === "POST");
+  await retry.click();
+  assert.equal((await replay).status(), 200);
+  await page.locator("#results[open] .result-card").first().waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("run"), created.run_id);
+  assert.equal(posted.length, 3);
+  assert.equal(posted[0].include_corpus, true);
+  assert.equal(posted[1].include_corpus ?? false, false);
+  assert.notEqual(posted[0].operation_id, posted[1].operation_id);
+  assert.deepEqual(posted[1], posted[2]);
+  assert.deepEqual(corpusRequests, []);
+  const base = "/api/runs/" + created.run_id;
+  const { report } = await read(page, base);
+  assert.equal(report.comparison, undefined);
+  assert.equal(report.findings.length, 1);
+  assert.equal(report.findings[0].verdict, "conflict");
+  assert.deepEqual(report.findings[0].evidence.map(ev => ev.source_file).sort(), names);
+  const { items } = await read(page, base + "/files");
+  assert.deepEqual(items.map(file => file.name).sort(), names);
+});
+
 test("Форма соблюдает границы 32 файлов и 16 МиБ и позволяет исправить комплект", async (t) => {
   const page = await workspace(t);
   await page.locator('#home [data-action="upload"]').click();
