@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="880" viewBox="45 16 560 385" role="img" aria-labelledby="fold-title fold-desc">
+<title id="fold-title">Fold · стриж-закладка</title>
+<desc id="fold-desc">Стриж в полёте. Его мятное крыло сложено из бумаги, а розовый уголок раздвоенного хвоста напоминает закладку.</desc>
+<defs><linearGradient id="fold-mint" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#efffee"/><stop offset="50%" stop-color="#c8eed9"/><stop offset="100%" stop-color="#90c7b2"/></linearGradient><linearGradient id="fold-top" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#e8defc"/><stop offset="50%" stop-color="#d2c2ec"/><stop offset="100%" stop-color="#a495ce"/></linearGradient><linearGradient id="fold-body" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#b7b1d6"/><stop offset="50%" stop-color="#8c82ac"/><stop offset="100%" stop-color="#6a617d"/></linearGradient><linearGradient id="fold-dark" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#60506b"/><stop offset="50%" stop-color="#44394f"/><stop offset="100%" stop-color="#342c41"/></linearGradient><linearGradient id="fold-cream" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#fff9e6"/><stop offset="50%" stop-color="#efe5db"/><stop offset="100%" stop-color="#d4c8cb"/></linearGradient><linearGradient id="fold-pink" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#ff7bbf"/><stop offset="50%" stop-color="#fc328d"/><stop offset="100%" stop-color="#c52470"/></linearGradient></defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<g id="fold-far-wing" stroke="#413a50" stroke-width="3.3">
+<path d="M365 184 L294 154 L211 87 L149 53 Q143 50 146 55 L180 96 L209 149 L265 197 L319 225Z" fill="url(#fold-top)"/>
+<path d="M148 55 L230 115 L294 154 L332 185 L275 165 L208 129Z" fill="#ece3fa" stroke="none"/>
+<path d="M151 58 L211 125 L262 168 L323 204 L278 189 L209 149 L180 96Z" fill="#aa9cc7" stroke-width="1.9"/>
+<path d="M215 131 L255 162 L286 178 M238 134 L285 167" fill="none" stroke="#f8efff" stroke-width="2.1"/>
+<path d="M208 149 L266 185 L313 210" fill="none" stroke="#746782" stroke-width="2"/>
+</g>
+<g id="fold-tail" stroke="#443b50" stroke-width="3.3">
+<path d="M325 214 L247 218 L151 235 L71 239 L145 263 L202 265 L258 246Z" fill="url(#fold-top)"/>
+<path d="M71 239 L159 246 L237 231 L284 225 L204 251 L147 258Z" fill="#e2daf1" stroke-width="1.8"/>
+<path d="M291 232 L206 256 L156 276 L103 306 L160 297 L237 268 L313 246Z" fill="url(#fold-body)"/>
+<path d="M106 304 L175 276 L223 263 L204 275 L156 294Z" fill="#8b809e" stroke="none"/>
+<path d="M73 239 L104 239 L153 247 L144 256Z" fill="url(#fold-pink)" stroke-width="1.8"/>
+<path d="M73 239 L101 244 L143 255" stroke="#ffbad9" fill="none" stroke-width="1.8"/>
+</g>
+<g id="fold-body" stroke="#393545" stroke-width="3.7">
+<path d="M217 254 L267 206 L331 173 L399 147 L438 145 L454 164 L439 199 L404 219 L343 232 L279 249 L247 260Z" fill="url(#fold-body)"/>
+<path d="M226 252 L275 210 L337 182 L393 160 L412 166 L353 194 L294 217Z" fill="#d2c9e6" stroke="none"/>
+<path d="M228 254 L307 222 L389 189 L429 174 L418 209 L384 224 L311 239 L247 259Z" fill="url(#fold-cream)" stroke-width="2.3"/>
+<path d="M247 256 L325 235 L387 212 L405 196 L361 220Z" fill="#c6bbc9" stroke="none"/>
+</g>
+<g id="fold-head" stroke="#383240" stroke-width="3.4">
+<path d="M383 174 Q401 150 416 138 Q436 124 461 125 Q482 126 497 139 L513 155 L537 160 L520 174 L510 185 Q495 203 473 209 L431 213 L394 205Z" fill="url(#fold-cream)"/>
+<path d="M387 171 Q414 133 440 127 Q468 117 489 132 L511 149 L522 159 L503 167 L488 169 L468 160 L447 159 L427 171 L409 180Z" fill="url(#fold-dark)" stroke-width="2.7"/>
+<path d="M423 140 Q449 126 465 129 L480 135 L454 132Z" fill="#95859c" stroke="none"/>
+<path d="M443 161 Q455 151 469 154 L485 164 Q478 178 464 180 Q452 179 446 170Z" fill="#fff9db" stroke-width="2.3"/>
+<ellipse cx="474" cy="164" rx="6.8" ry="9" fill="#332d39" stroke="none" transform="rotate(18 474 164)"/>
+<circle cx="475" cy="161" r="2.1" fill="#fff9ec" stroke="none"/>
+<path d="M442 161 Q455 148 471 153 L482 159" fill="none" stroke="#322c39" stroke-width="3"/>
+<path d="M505 159 L536 155 L560 159 L529 170 L511 170Z" fill="#5c4d64" stroke-width="2.5"/>
+<path d="M511 160 L537 158 L549 159 L521 164Z" fill="#a58ea1" stroke="none"/>
+<path d="M513 173 L525 172 L534 169 M427 189 L446 196 L464 195" stroke="#9e8e9c" stroke-width="1.9" fill="none"/>
+</g>
+<g id="fold-near-wing" stroke="#3b4548" stroke-width="3.5">
+<path d="M404 173 Q391 166 367 175 L314 200 L273 239 L239 293 L178 383 Q175 388 181 385 L235 346 L278 324 L320 289 L341 262 L369 217 L397 195Z" fill="url(#fold-mint)"/>
+<path d="M402 175 L360 193 L315 228 L278 275 L241 320 L184 381 L231 313 L274 242 L316 202 L369 177Z" fill="#dbf6e2" stroke="none"/>
+<path d="M397 180 L338 227 L311 254 L272 302 L181 384 L237 346 L281 323 L319 289 L344 252 L370 213Z" fill="#a6d9c1" stroke-width="2.2"/>
+<path d="M180 385 L270 291 L303 250 L338 217 L314 249 L273 304 L236 346Z" fill="#f3fff0" stroke-width="1.8"/>
+<path d="M241 343 L298 292 L319 266 M252 328 L277 303 M320 237 L346 210" fill="none" stroke="#79a894" stroke-width="1.7"/>
+<path d="M369 184 L387 177 M371 190 L382 186" fill="none" stroke="#f9fff4" stroke-width="3"/>
+</g>
+</g>
+</svg>

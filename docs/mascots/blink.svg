@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="880" viewBox="47 12 544 374" role="img" aria-labelledby="blink-title blink-desc">
+<title id="blink-title">Blink · светлячок</title>
+<desc id="blink-desc">Механический светлячок с мятным и сиреневым крыльями и ярко-розовым фонарём на конце брюшка.</desc>
+<defs><linearGradient id="blink-shell" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#89648c"/><stop offset="50%" stop-color="#563850"/><stop offset="100%" stop-color="#352635"/></linearGradient><linearGradient id="blink-shade" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#604362"/><stop offset="50%" stop-color="#33253f"/><stop offset="100%" stop-color="#291c34"/></linearGradient><linearGradient id="blink-wing" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#f0fff2"/><stop offset="50%" stop-color="#c0e8d2"/><stop offset="100%" stop-color="#89bda9"/></linearGradient><linearGradient id="blink-wing2" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#f7eafd"/><stop offset="50%" stop-color="#dfc8ee"/><stop offset="100%" stop-color="#a58ac5"/></linearGradient><linearGradient id="blink-face" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#875d82"/><stop offset="50%" stop-color="#664468"/><stop offset="100%" stop-color="#502e51"/></linearGradient><linearGradient id="blink-lamp" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#fff0f8"/><stop offset="50%" stop-color="#ff85c8"/><stop offset="100%" stop-color="#ff0a85"/></linearGradient></defs>
+<g stroke-linecap="round" stroke-linejoin="round">
+<g id="blink-far-wings" stroke="#573d63" stroke-width="3">
+<path fill="url(#blink-wing2)" d="M354 193 Q291 162 188 130 L120 116 Q100 114 99 129 L100 145 Q100 153 112 158 L267 198 L327 214Z"/>
+<path fill="#d2bade" d="M100 144 L172 144 L314 194 L252 181Z" stroke="none"/>
+<path fill="none" stroke="#8e729c" stroke-width="1.7" d="M109 145 L175 144 L316 195 M175 144 L195 132 M218 159 L251 155"/>
+</g>
+<g id="blink-far-legs" fill="none"><path d="M331 246 L337 289 L320 324 L320 344" stroke="#2c1e35" stroke-width="9"/><path d="M331 246 L337 289 L320 324 L320 344" stroke="#5b4961" stroke-width="5"/>
+<path d="M379 254 L403 287 L400 326 L410 337" stroke="#2c1e35" stroke-width="9"/><path d="M379 254 L403 287 L400 326 L410 337" stroke="#64516a" stroke-width="5"/>
+<path d="M404 250 L447 265 L458 287 L474 291" stroke="#2c1e35" stroke-width="9"/><path d="M404 250 L447 265 L458 287 L474 291" stroke="#655064" stroke-width="5"/></g>
+<g id="blink-abdomen" stroke="#302239" stroke-width="4">
+<path fill="url(#blink-shell)" d="M311 193 C273 170 228 179 187 208 C150 234 110 276 98 296 Q93 309 99 322 L110 337 Q114 342 128 339 L194 326 Q238 315 278 287 L316 254Z"/>
+<path fill="#59405c" d="M129 282 Q176 217 235 194 Q211 210 190 242 L167 276Z" stroke="none"/>
+<path fill="#755174" d="M108 288 L145 245 Q173 215 210 204 L166 246 L147 277Z" stroke="none"/>
+<path d="M161 275 Q207 269 232 276 M196 234 Q225 223 244 230 M230 204 Q262 199 281 212" fill="none" stroke="#3b2a43" stroke-width="2.2"/>
+<path fill="url(#blink-shade)" d="M100 290 Q132 274 166 271 L191 306 L181 327 L124 342 Q109 344 102 334 L92 315 Q88 302 100 290Z"/>
+<path fill="#af3879" d="M105 305 L158 290 Q164 289 166 294 L173 308 L113 325Z" stroke="#302239" stroke-width="3"/>
+<path fill="url(#blink-lamp)" d="M108 305 L159 293 L164 303 L113 318Z" stroke="none"/>
+<path fill="#fff3f9" d="M111 305 L158 295 L159 298 L113 309Z" stroke="none"/>
+</g>
+<g id="blink-thorax" stroke="#37293d" stroke-width="4">
+<path fill="#9b7a88" d="M254 219 Q278 188 312 186 L379 196 L398 221 L389 249 Q359 285 316 283 L282 272Z"/>
+<path fill="#f3dcc3" d="M275 248 L306 250 L325 262 L319 281 L295 274Z" stroke-width="2.5"/>
+<path fill="url(#blink-shell)" d="M269 202 L305 173 L349 170 L386 187 L388 218 L366 239 L322 251 L280 237Z"/>
+<path fill="#a27c9e" d="M280 203 L311 180 L343 177 L333 190Z" stroke="none"/>
+<path fill="url(#blink-shade)" d="M277 215 L311 224 L323 250 L298 250 L276 239Z" stroke-width="2.4"/>
+<circle cx="307" cy="233" r="5" fill="#483447" stroke="#291d31" stroke-width="1.5"/><path d="m305.3 234.1 3.4000000000000004 -2.2" stroke="#dfcacc" stroke-width="1.6" stroke-linecap="round"/>
+</g>
+<g id="blink-wing-pair" stroke="#3f4b4d" stroke-width="3.1">
+<path fill="url(#blink-wing)" d="M345 183 Q285 154 228 114 L150 62 L112 53 L88 63 L76 86 Q73 94 81 102 L132 134 L264 178 L328 199Z"/>
+<path d="M82 89 L132 105 L222 143 L326 184 L258 150 L190 115 L117 78Z" fill="#e1f3df" stroke="none"/>
+<path d="M80 90 L133 106 L207 138 L329 189 M133 106 L150 64 M203 136 L222 113" stroke="#74948a" stroke-width="1.9" fill="none"/>
+<path d="M81 97 L131 129 L259 173" stroke="#fbfff2" stroke-width="3" fill="none"/>
+<path fill="url(#blink-wing2)" stroke="#634c73" d="M350 191 Q287 174 222 162 L141 151 L102 157 L84 173 L85 185 Q86 192 99 193 L233 199 L306 209 L337 209Z"/>
+<path d="M91 180 L144 173 L228 178 L323 199 M144 173 L149 154 M213 177 L231 166" stroke="#9476a0" stroke-width="1.8" fill="none"/>
+<path d="M103 189 L217 195" stroke="#fff1ff" stroke-width="3"/>
+</g>
+<g id="blink-neck-and-head" stroke="#352437" stroke-width="4">
+<path fill="#382a3d" d="M379 193 L410 181 L433 211 L407 245 L378 231Z"/>
+<path fill="url(#blink-face)" d="M404 160 Q422 143 455 138 L490 147 L516 170 L528 196 L524 219 L507 237 L482 252 L447 253 L420 239 L405 217 L392 190Z"/>
+<path fill="#95718c" d="M404 170 Q421 149 452 145 L489 151 L509 169 L486 163 L451 158Z" stroke="none"/>
+<path fill="#523551" d="M412 209 Q429 225 449 235 L478 244 L465 250 L444 247 L419 233Z" stroke="none"/>
+<path d="M443 193 Q459 180 480 189 Q486 210 478 223 Q459 222 448 210Z" fill="#fff5df" stroke-width="2.7"/>
+<ellipse cx="474" cy="204" rx="6.5" ry="13" fill="#302436" stroke="none" transform="rotate(-10 474 204)"/>
+<circle cx="475" cy="200" r="2.2" fill="#fff6e8" stroke="none"/>
+<path d="M504 184 Q515 177 522 181 L526 192 Q524 203 518 208 Q510 205 506 199Z" fill="#fff3db" stroke-width="2"/>
+<path d="M518 183 Q525 182 525 192 Q524 198 521 201 Q516 196 517 189Z" fill="#332938" stroke="none"/>
+<path d="M440 190 Q458 178 477 184 M502 182 L518 175" fill="none" stroke="#4b324c" stroke-width="4"/>
+<path d="M503 225 L510 223" fill="none" stroke="#3d2941" stroke-width="2.4"/>
+<circle cx="420" cy="211" r="4.2" fill="#483447" stroke="#291d31" stroke-width="1.5"/><path d="m418.572 211.924 2.8560000000000003 -1.848" stroke="#dfcacc" stroke-width="1.6" stroke-linecap="round"/>
+</g>
+<g id="blink-antennae" stroke="#39273c" fill="none">
+<path d="M451 148 Q455 128 475 110 L502 98 M480 148 Q496 118 524 104 L541 105" stroke-width="4.3"/>
+<path d="M497 101 L507 93 L519 90 L523 93 L514 99 L501 104Z M532 105 L545 99 L556 102 L558 106 L547 110 L536 109Z" fill="#775270" stroke-width="2.1"/>
+</g>
+<g id="blink-near-legs" fill="none"><path d="M312 258 L301 290 L285 317 L274 325" stroke="#2c1e35" stroke-width="11"/><path d="M312 258 L301 290 L285 317 L274 325" stroke="#774b71" stroke-width="7"/>
+<path d="M354 253 L373 289 L357 319 L356 337" stroke="#2c1e35" stroke-width="12"/><path d="M354 253 L373 289 L357 319 L356 337" stroke="#835974" stroke-width="8"/>
+<path d="M395 251 L429 268 L438 286 L455 290" stroke="#2c1e35" stroke-width="11"/><path d="M395 251 L429 268 L438 286 L455 290" stroke="#946d88" stroke-width="7"/></g>
+</g>
+</svg>

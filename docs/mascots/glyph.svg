@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="880" viewBox="27 27 576 396" role="img" aria-labelledby="glyph-title glyph-desc">
+<title id="glyph-title">Glyph · паук-корректор</title>
+<desc id="glyph-desc">Механический паук. Его восемь фигурных лап напоминают скобки в коде. Ярко-розовая нить связывает две отметки.</desc>
+<defs><linearGradient id="glyph-back" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#ddc6fa"/><stop offset="50%" stop-color="#b099d4"/><stop offset="100%" stop-color="#77658d"/></linearGradient><linearGradient id="glyph-body" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#6e547d"/><stop offset="50%" stop-color="#473654"/><stop offset="100%" stop-color="#332839"/></linearGradient><linearGradient id="glyph-cheek" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#8c719c"/><stop offset="50%" stop-color="#72547f"/><stop offset="100%" stop-color="#47334f"/></linearGradient><linearGradient id="glyph-lens" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#fbfff4"/><stop offset="50%" stop-color="#c3efdb"/><stop offset="100%" stop-color="#8ac7b7"/></linearGradient><linearGradient id="glyph-spool" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#ff9ace"/><stop offset="50%" stop-color="#ff398f"/><stop offset="100%" stop-color="#bb2764"/></linearGradient></defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<g id="glyph-thread" fill="none">
+<path d="M66 324 C130 372 151 350 186 324 C196 317 204 312 210 310 M210 310 C304 252 369 336 425 327 Q470 324 501 309 C535 299 544 276 571 273" stroke="#f32789" stroke-width="3.3"/>
+<path d="M61 320 L72 330 M62 329 L69 321 M566 273 L577 273 M571.5 267.5 L571.5 278.5" stroke="#ae2e70" stroke-width="2.8"/>
+</g>
+<g id="glyph-eight-bracket-legs" fill="none"><path d="M281 200 Q260 184 249 162 L241 144 Q236 135 225 136 L210 138 Q202 138 198 127 L191 106 L176 102" stroke="#2c1e35" stroke-width="12"/><path d="M281 200 Q260 184 249 162 L241 144 Q236 135 225 136 L210 138 Q202 138 198 127 L191 106 L176 102" stroke="#7b688b" stroke-width="8"/>
+<path d="M270 207 L240 185 Q232 175 221 177 L204 181 Q194 183 187 177 L165 157 Q157 150 148 154 L108 166 L96 163" stroke="#2c1e35" stroke-width="13"/><path d="M270 207 L240 185 Q232 175 221 177 L204 181 Q194 183 187 177 L165 157 Q157 150 148 154 L108 166 L96 163" stroke="#93769d" stroke-width="9"/>
+<path d="M265 225 L228 213 Q217 211 211 218 L196 234 Q189 241 178 237 L148 225 Q139 222 130 228 L91 259 L78 261" stroke="#2c1e35" stroke-width="14"/><path d="M265 225 L228 213 Q217 211 211 218 L196 234 Q189 241 178 237 L148 225 Q139 222 130 228 L91 259 L78 261" stroke="#ab8bb4" stroke-width="10"/>
+<path d="M272 246 L246 245 Q235 245 230 256 L222 276 Q217 287 207 286 L189 284 Q177 282 173 291 L160 319 L148 332" stroke="#2c1e35" stroke-width="14"/><path d="M272 246 L246 245 Q235 245 230 256 L222 276 Q217 287 207 286 L189 284 Q177 282 173 291 L160 319 L148 332" stroke="#866391" stroke-width="10"/><path d="M362 197 L391 161 Q395 152 404 153 L415 154 Q424 157 430 147 L445 122 L459 120" stroke="#2c1e35" stroke-width="12"/><path d="M362 197 L391 161 Q395 152 404 153 L415 154 Q424 157 430 147 L445 122 L459 120" stroke="#7b688b" stroke-width="8"/>
+<path d="M374 207 L409 180 Q415 174 423 176 L444 182 Q454 185 463 177 L480 161 Q487 154 498 159 L520 171 L532 169" stroke="#2c1e35" stroke-width="13"/><path d="M374 207 L409 180 Q415 174 423 176 L444 182 Q454 185 463 177 L480 161 Q487 154 498 159 L520 171 L532 169" stroke="#9c7da7" stroke-width="9"/>
+<path d="M375 226 L408 214 Q416 212 424 218 L441 232 Q446 237 457 234 L476 228 Q486 223 494 230 L527 255 L547 258" stroke="#2c1e35" stroke-width="14"/><path d="M375 226 L408 214 Q416 212 424 218 L441 232 Q446 237 457 234 L476 228 Q486 223 494 230 L527 255 L547 258" stroke="#b897bd" stroke-width="10"/>
+<path d="M365 251 L392 247 Q403 245 411 256 L427 276 Q434 285 444 281 L454 278 Q463 274 470 281 L485 303 L501 309" stroke="#2c1e35" stroke-width="14"/><path d="M365 251 L392 247 Q403 245 411 256 L427 276 Q434 285 444 281 L454 278 Q463 274 470 281 L485 303 L501 309" stroke="#97789f" stroke-width="10"/></g>
+<g id="glyph-abdomen" stroke="#34283b" stroke-width="4">
+<path d="M252 203 Q240 174 256 148 L282 119 Q301 103 329 107 Q362 109 381 137 Q400 165 386 195 L365 221 L279 228Z" fill="url(#glyph-back)"/>
+<path d="M252 176 Q254 155 268 141 L290 119 Q304 111 319 112 Q286 133 278 155 L275 175Z" fill="#edddff" stroke="none"/>
+<path d="M321 111 Q342 138 339 162 L333 186 M273 145 Q293 145 307 153 M368 137 Q354 143 347 154" stroke="#806a96" stroke-width="2.2" fill="none"/>
+<path d="M253 178 Q281 169 308 178 L328 194 Q352 167 386 157 L391 172 Q384 202 365 218 L280 224Z" fill="url(#glyph-body)" stroke-width="3"/>
+<path d="M272 138 Q284 127 294 124" stroke="#f9edff" stroke-width="4" fill="none"/>
+<path d="M257 171 L273 161 L277 163 M369 157 L382 151" stroke="#e0caea" stroke-width="2.1" fill="none"/>
+</g>
+<g id="glyph-spool" stroke="#33263c" stroke-width="3.4">
+<path d="M244 182 L257 170 L278 175 L283 190 L269 204 L249 201Z" fill="#64516e"/>
+<path d="M247 184 L258 175 L272 178 L275 187 L264 197 L251 194Z" fill="url(#glyph-spool)" stroke-width="2"/>
+<path d="M252 183 L261 177 M254 187 L266 178 M257 190 L270 180" stroke="#ffb5d7" stroke-width="1.7" fill="none"/>
+</g>
+<g id="glyph-face" stroke="#33273b" stroke-width="4">
+<path d="M260 205 Q265 184 289 178 Q324 169 354 181 L379 196 L386 221 L380 249 L360 267 L325 278 L297 272 L267 254 L254 230Z" fill="url(#glyph-cheek)"/>
+<path d="M262 211 Q279 189 308 186 Q340 181 366 195 L373 199 Q357 181 327 178 Q281 172 265 197Z" fill="#b799bc" stroke="none"/>
+<path d="M265 244 L294 256 L315 269 L327 273 L303 272 L276 260Z" fill="#5a4467" stroke="none"/>
+<path d="M277 215 Q286 199 307 202 Q322 205 330 218 Q344 196 362 199 Q380 202 379 219 Q376 246 361 251 Q346 256 332 238 L328 232 Q315 253 298 252 Q280 250 274 233Z" fill="#322b3c" stroke-width="3"/>
+<path d="M281 219 Q288 205 305 207 Q320 210 323 222 Q320 238 307 244 Q293 249 284 238 Q279 231 281 219Z M339 220 Q348 203 362 204 Q374 205 374 218 Q374 234 364 243 Q354 248 344 237 Q338 230 339 220Z" fill="url(#glyph-lens)" stroke-width="2"/>
+<ellipse cx="311" cy="228" rx="6" ry="11" fill="#3b3040" stroke="none" transform="rotate(-14 311 228)"/>
+<ellipse cx="363" cy="223" rx="5.6" ry="10" fill="#3b3040" stroke="none" transform="rotate(-10 363 223)"/>
+<circle cx="312" cy="224" r="2" fill="#fbfff2" stroke="none"/><circle cx="364" cy="219" r="1.8" fill="#fbfff2" stroke="none"/>
+<path d="M286 215 Q294 209 299 211 M345 216 L353 209" fill="none" stroke="#faf9e9" stroke-width="3"/>
+<path d="M308 261 Q321 267 332 258" fill="none" stroke="#382a41" stroke-width="2.7"/>
+<path d="M272 241 L287 248 M365 250 L374 241" fill="none" stroke="#a888a6" stroke-width="2.2"/>
+<circle cx="267" cy="225" r="3.8" fill="#483447" stroke="#291d31" stroke-width="1.5"/><path d="m265.708 225.836 2.584 -1.672" stroke="#dfcacc" stroke-width="1.6" stroke-linecap="round"/>
+</g>
+<g id="glyph-feelers" fill="none" stroke="#503c57" stroke-width="4">
+<path d="M298 268 Q297 283 308 286 L316 283 M344 269 Q349 281 357 279 L363 272"/>
+</g>
+<g id="glyph-leg-highlights" fill="none" stroke="#e1cce3" stroke-width="2">
+<path d="M132 227 L161 231 M203 230 L212 220 M149 155 L164 159 M241 144 L247 157 M425 220 L437 230 M486 230 L500 239 M449 280 L458 277 M201 283 L209 284"/>
+</g>
+</g>
+</svg>
