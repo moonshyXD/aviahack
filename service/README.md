@@ -80,7 +80,8 @@ python3 -m service.tests.smoke
 Главная страница Lumo открывает чат с маскотом. Текущая публикация sites доступна по отдельной ссылке `/?view=corpus`. Для этого нужны работающий стек sites, сборка frontend и файл `~/.config/aviahack/sites-lumo.env` с переменными `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY`. Для этого ключа достаточно `s3:GetObject` на `aviation-corpus/originals/sha256/*`. Путь к файлу можно задать через `LUMO_SITES_READER_ENV`.
 
 ```sh
-TROUT_PORT=5188 TROUT_WEB_DIR="$PWD/../frontend/dist" \
+export LUMO_MODELS_DIR="$PWD/sites/.venv/corpus-models"
+TROUT_PORT=5188 TROUT_WEB_DIR="$PWD/frontend/dist" \
   docker compose -p aviahack-lumo-ts -f compose.yaml -f compose.sites.yaml up -d --build
 ```
 
