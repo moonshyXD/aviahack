@@ -1,7 +1,8 @@
 import { highlightedProposal } from "./highlight";
+import { syncOpenResults } from "./results";
 import { z } from "zod";
 import * as api from "./agent";
-import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
+import { decisionLabels, prepareDecision, reviewWording, saveDecision } from "./editorial";
 import { findingTerms } from "./finding-terms";
 import { explainFinding, expertScoreHelp, findingAddress, docTitle, citationLocation } from "./presentation";
 import { action, agentSays, escapeHtml as e, icon, openDialog, select } from "./ui";
@@ -25,8 +26,20 @@ export function guidedSubject(run: api.Snapshot) {
   return active?.run.run_id === run.run_id ? active.finding : undefined;
 }
 export function leaveGuided() {
+  if (active) syncGuidedWording(active.run, active.finding.case_id);
   active?.node.querySelector(".guided-controls")?.remove();
   active = undefined;
+}
+export function syncGuidedWording(run: api.Snapshot, caseId: string) {
+  const c = run.journal.cases.find(item => item.case_id === caseId);
+  const finding = run.report.findings.find(item => item.case_id === caseId);
+  if (!c || !finding) return;
+  const wording = reviewWording(run, c);
+  const selector = `.guided-case[data-run="${CSS.escape(run.run_id)}"][data-case="${CSS.escape(caseId)}"] .guided-proposal`;
+  for (const proposal of document.querySelectorAll(selector)) {
+    select("strong", proposal).textContent = wording.label;
+    select("blockquote", proposal).innerHTML = highlightedProposal(wording.text, finding.type);
+  }
 }
 function reportLink(run: api.Snapshot) {
   return action("full-report", "Весь отчёт", false, run.run_id);
@@ -101,8 +114,9 @@ export function showGuided(run: api.Snapshot) {
   const buttons = (votes ? `<div class="reaction-pair" role="group" aria-label="Решение по правке">${votes}</div>` : "")
     + (current.actions.includes("modified") ? `<button type="button" class="edit-decision" data-choice="modified" aria-label="Редактировать правку" title="Редактировать правку">${icon("pencil")}<span>Редактировать правку</span></button>` : "")
     + (current.actions.includes("referred") ? '<button type="button" class="refer-decision" data-choice="referred" aria-label="Передать эксперту">Эксперту</button>' : "");
-  const proposal = current.proposal && finding.verdict === "conflict"
-    ? `<div class="guided-proposal"><strong>Предлагаемая правка</strong><blockquote>${highlightedProposal(current.proposal, finding.type)}</blockquote></div>` : "";
+  const wording = reviewWording(run, current);
+  const proposal = wording.text && finding.verdict === "conflict"
+    ? `<div class="guided-proposal"><strong>${wording.label}</strong><blockquote>${highlightedProposal(wording.text, finding.type)}</blockquote></div>` : "";
   const node = agentSays(`<section class="guided-case" data-case="${e(current.case_id)}" data-run="${e(run.run_id)}">
     <div class="reply-bubble"><p class="step-number">Пункт ${cases.indexOf(current) + 1} из ${cases.length}</p><h2>${e(findingAddress(finding))}</h2>
     <p>${e(explainFinding(finding))}</p>
@@ -135,13 +149,23 @@ export function showGuided(run: api.Snapshot) {
     });
     controls.append(keep);
   } else if (pending) status.textContent = "Сервер ещё не подтвердил решение. Проверьте и повторите сохранение.";
-  input.value = pending?.wording ?? current.proposal;
+  input.value = pending?.wording ?? wording.text;
+  const previewDraft = () => {
+    const preview = node.querySelector(".guided-proposal");
+    if (!preview) return;
+    select("strong", preview).textContent = "Черновик правки";
+    select("blockquote", preview).textContent = input.value;
+  };
+  input.addEventListener("input", previewDraft);
   const edit = (value: boolean) => {
     form.hidden = !value;
     options.hidden = value;
     if (value) input.focus();
   };
-  if (pending?.action === "modified") edit(true);
+  if (pending?.action === "modified") {
+    edit(true);
+    previewDraft();
+  }
   let saving = false;
   async function commit(choice: api.DecisionAction, wording: string | null = null) {
     if (saving || active?.node !== node || !current?.actions.includes(choice)) return;
@@ -155,6 +179,7 @@ export function showGuided(run: api.Snapshot) {
     status.textContent = "Сохраняю решение…";
     try {
       await saveDecision(run, request, AbortSignal.timeout(20000));
+      syncOpenResults(run);
       if (active?.node !== node) return;
       sessionStorage.removeItem(key(run));
       agentSays(`<p>${e(current.case_id)} · ${e(decisionLabels[choice])}. Решение сохранено.</p>`);
@@ -165,6 +190,7 @@ export function showGuided(run: api.Snapshot) {
         const journal = await api.loadJournal(run.run_id, AbortSignal.timeout(15000));
         if (active?.node !== node) return;
         run.journal = journal;
+        syncOpenResults(run);
         if (journal.head_id !== run.run_id || journal.items.some(i => i.id === request.operation_id) ||
             error instanceof api.RequestError && error.status === 409) {
           showGuided(run);
@@ -182,6 +208,12 @@ export function showGuided(run: api.Snapshot) {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     if (!button || active?.node !== node) return;
     if (button.hasAttribute("data-cancel")) {
+      input.value = reviewWording(run, current).text;
+      syncGuidedWording(run, current.case_id);
+      if (pending?.action === "modified") {
+        pending = undefined;
+        sessionStorage.removeItem(key(run));
+      }
       edit(false);
       options.querySelector<HTMLButtonElement>('[data-choice="modified"]')?.focus();
       return;

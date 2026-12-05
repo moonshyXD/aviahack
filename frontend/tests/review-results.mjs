@@ -560,3 +560,71 @@ test("Чат повторяет недоставленное решение с �
   assert.deepEqual(sent[0], sent[1]);
   assert.deepEqual((await request("/runs/" + run.run_id + "/decisions")).items.map(i => i.id), [sent[0].operation_id]);
 });
+
+test("Редакторская формулировка синхронизируется в карточке, чате и вопросе эксперту", async t => {
+  const run = await createRun();
+  const page = await open(t, run);
+  await page.goto(origin + "/?chat=1&review=1&run=" + run.run_id);
+  const step = page.locator('.guided-case[data-case="D17/41"]').first();
+  const bubble = step.locator(".guided-proposal blockquote");
+  const suggestion = await bubble.textContent();
+  const wording = "Проверять через 9 месяцев. Примечание <А & Б>.";
+  await step.locator('[data-choice="modified"]').click();
+  await step.locator("textarea").fill("Временная правка");
+  assert.equal(await bubble.textContent(), "Временная правка");
+  await step.locator("[data-cancel]").click();
+  assert.equal(await bubble.textContent(), suggestion);
+  await step.getByRole("button", { name: "Весь отчёт" }).click();
+  const row = card(page);
+  const filters = page.locator("#results-filters");
+  assert.equal(await filters.locator("label").first().evaluate(el => getComputedStyle(el).fontSize), "17px");
+  assert.equal(await filters.locator("select").first().evaluate(el => getComputedStyle(el).fontSize), "18px");
+  const proposal = row.locator(".proposed-wording p");
+  await control(row, "referred").click();
+  await saved(page);
+  const original = await row.locator(".quote-block blockquote").first().textContent();
+  await control(row, "modified").click();
+  await row.locator("textarea").fill(wording);
+  assert.equal(await proposal.textContent(), wording);
+  assert.equal(await row.locator(".proposed-wording span").textContent(), "Черновик правки");
+  await control(row, "cancel").click();
+  assert.equal(await proposal.textContent(), suggestion);
+  await control(row, "modified").click();
+  await row.locator("textarea").fill(wording);
+  await row.locator("button[type=submit]").click();
+  await saved(page);
+  assert.equal(await proposal.textContent(), wording);
+  assert.equal(await bubble.textContent(), wording);
+  assert.equal(await row.locator(".quote-block blockquote").first().textContent(), original);
+  await control(row, "referred").click();
+  await saved(page);
+  await control(row, "open-question").click();
+  const question = page.locator("[data-question-case]").first();
+  assert.equal(await question.locator(".proposed-wording p").textContent(), wording);
+  assert.equal(await question.locator("blockquote").textContent(), original);
+  await page.goto(origin + "/?run=" + run.run_id);
+  await control(row, "modified").click();
+  assert.equal(await row.locator("textarea").inputValue(), wording);
+  await control(row, "cancel").click();
+  await control(row, "accepted").click();
+  await saved(page);
+  assert.equal(await proposal.textContent(), wording);
+  const journal = await request("/runs/" + run.run_id + "/decisions");
+  assert.equal(journal.items.at(-1).after_text, wording);
+});
+
+test("Приветствие выделяет название комплекта, число файлов и дату отдельными строками", async t => {
+  const run = await createRun();
+  const page = await open(t, run, 390);
+  await page.goto(origin + "/?chat=1&run=" + run.run_id);
+  await page.locator("#reply").fill("Привет");
+  await page.locator("#reply").press("Enter");
+  const summary = page.locator(".pack-summary").filter({ hasText: "Здравствуйте!" }).last();
+  assert.deepEqual(await summary.locator("strong").allTextContents(), ["Открыт комплект", "Файлов", "Дата сверки"]);
+  assert.match(await summary.innerText(), /Файлов: 3/);
+  assert.equal(await summary.locator("time").innerText(), "01.04.2026");
+  const labels = await summary.locator("strong").evaluateAll(items => items.map(el => ({
+    y: el.getBoundingClientRect().top, decoration: getComputedStyle(el).textDecorationLine,
+  })));
+  assert.ok(labels.every((item, index) => item.decoration === "underline" && (!index || item.y > labels[index - 1].y)));
+});

@@ -1,5 +1,5 @@
 import { newOperationId } from "./operation-id";
-import { guidedSubject, leaveGuided, showGuided } from "./guided-review";
+import { guidedSubject, leaveGuided, showGuided, syncGuidedWording } from "./guided-review";
 import { analysisMode, chooseAnalysisMode } from "./analysis-mode";
 import { z } from "zod";
 import * as api from "./agent";
@@ -313,8 +313,10 @@ function savedWording(text: string) {
   </dl>`;
 }
 function savedInChat(run: api.Snapshot, event: api.DecisionEvent) {
-  if (currentRun()?.run_id === run.run_id && guidedSubject(run)) {
-    showGuided(run);
+  syncGuidedWording(run, event.case_id);
+  const guided = guidedSubject(run);
+  if (currentRun()?.run_id === run.run_id && guided) {
+    if (guided.case_id === event.case_id) showGuided(run);
     return;
   }
   if (currentRun()?.run_id !== run.run_id) return;
@@ -717,8 +719,12 @@ async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal,
     const files = uploads ? run.files.filter(file => uploads.includes(file.name)) : run.files;
     const date = run.analysis_date.split("-").reverse().join(".");
     agentSays(
-      `<div class="reply-bubble"><p${!text || greeting ? ' class="lumo-welcome"' : ""}>` + (greeting ? "Здравствуйте! " : "") + "Открыт комплект «" + e(runLabel(run)) +
-      "». " + (uploads ? "Загружено файлов: " : "Файлов: ") + files.length + ". Дата сверки — " + e(date) + ".</p></div>" +
+      `<div class="reply-bubble pack-summary${!text || greeting ? " lumo-welcome" : ""}">
+        ${greeting ? "<p>Здравствуйте!</p>" : ""}
+        <p><strong>Открыт комплект</strong> «${e(runLabel(run))}»</p>
+        <p><strong>${uploads ? "Загружено файлов" : "Файлов"}</strong>: ${files.length}</p>
+        <p><strong>Дата сверки</strong> — <time datetime="${e(run.analysis_date)}">${e(date)}</time></p>
+      </div>` +
       (documentList ? fileButtons(run, files.slice(0, 5)) : "") +
       documentLinks(run),
     );

@@ -1,7 +1,7 @@
 import { types, severities, findingTerms } from "./finding-terms";
 import { openUpload } from "./upload";
 import * as api from "./agent";
-import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
+import { decisionLabels, prepareDecision, reviewWording, saveDecision } from "./editorial";
 import { highlightedQuote, highlightedProposal } from "./highlight";
 import { citationLocation, changeSummary, documentCoverage, emptyReport, docTitle, explainFinding, findingAddress, expertScoreHelp, comparisonNotice, target } from "./presentation";
 import { escapeHtml as e, icon, select } from "./ui";
@@ -20,6 +20,7 @@ let owner: AbortController | undefined,
   journalReady = false;
 let focusedCase: string | undefined;
 let editing: string | undefined, pending: api.DecisionRequest | undefined;
+let editingPrevious: string | null = null;
 let onSaved: (run: api.Snapshot, event: api.DecisionEvent) => void;
 let onSource: (run: api.Snapshot, evidence: api.Evidence, caseId: string) => void;
 
@@ -53,8 +54,7 @@ function toolsFor(c: api.EditorialCase, last: api.DecisionAction | undefined, dr
   </div>`;
 }
 
-function wordingForm(c: api.EditorialCase, last?: api.DecisionEvent) {
-  const wording = last?.action === "modified" ? last.after_text : c.proposal;
+function wordingForm(c: api.EditorialCase, wording: string) {
   return `<form class="wording-form" data-case="${e(c.case_id)}">
     <label>Ваша формулировка<textarea name="wording" rows="3" maxlength="16000" required>${e(wording)}</textarea></label>
     <div class="finding-actions">
@@ -103,7 +103,8 @@ function findingRow(run: api.Snapshot, f: api.Finding) {
   const editable = c && c.actions.length > 0 && run.journal.head_id === run.run_id && journalReady;
   const draft = Boolean(editable && c.actions.includes("modified") && editing === f.case_id);
   const quote = source ? `<div class="quote-block"><span>В документе</span><blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>` : "";
-  const proposal = c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предлагаемая правка</span><p>${highlightedProposal(c.proposal, f.type)}</p></div>` : "";
+  const wording = c && reviewWording(run, c);
+  const proposal = wording?.text && f.verdict === "conflict" ? `<div class="proposed-wording"><span>${wording.label}</span><p>${highlightedProposal(wording.text, f.type)}</p></div>` : "";
   const question = f.expert_review?.required && f.expert_review.question;
   return `<article class="result-card" data-result-case="${e(f.case_id)}">
     <header class="finding-header"><h3>${e(address)}</h3>
@@ -116,22 +117,23 @@ function findingRow(run: api.Snapshot, f: api.Finding) {
       ${evidence || ""}</details></header>
     ${proposal ? quote + proposal : question ? '<p class="expert-question">' + e(question) + '</p>' : reason}
     ${expertScoreHelp(f)}
-    ${last ? `<p class="saved-choice"><strong>${e(decisionLabels[last.action])}</strong>${last.action === "modified" ? "<br>" + e(last.after_text) : ""}</p>` : ""}
+    ${last ? `<p class="saved-choice"><strong>${e(decisionLabels[last.action])}</strong></p>` : ""}
     ${editable ? toolsFor(c, last?.action, draft) : ""}
-    ${c && draft ? wordingForm(c, last) : ""}</article>`;
+    ${c && wording && draft ? wordingForm(c, wording.text) : ""}</article>`;
 }
 
 function questionRow(run: api.Snapshot, item: api.DecisionEvent) {
   const finding = run.report.findings.find(f => f.case_id === item.case_id);
-  const proposal = run.journal.cases.find(c => c.case_id === item.case_id)?.proposal;
+  const c = run.journal.cases.find(c => c.case_id === item.case_id);
+  const wording = c && reviewWording(run, c, item.id);
   const evidence = finding && evidenceLinks(finding);
   return `<article class="journal-row" data-question-case="${e(item.case_id)}" tabindex="-1">
     <h3>${e(docTitle(item.doc_id))} · пункт ${e(item.section_id)}</h3>
     <p>${e(item.question || "Текст вопроса не сохранён.")}</p>
     <details class="fold-control question-details"><summary>Подробности</summary>
       <div class="question-context">
-      ${item.before_text ? `<div class="quote-block"><span>В документе</span><blockquote>${e(item.before_text)}</blockquote></div>` : ""}
-      ${proposal ? `<div class="proposed-wording"><span>Предлагаемая правка</span><p>${e(proposal)}</p></div>` : ""}
+      ${item.original_text ? `<div class="quote-block"><span>В документе</span><blockquote>${e(item.original_text)}</blockquote></div>` : ""}
+      ${wording?.text ? `<div class="proposed-wording"><span>${wording.label}</span><p>${e(wording.text)}</p></div>` : ""}
       ${finding ? `<p>${e(explainFinding(finding))}</p>` : ""}
       ${evidence || ""}
       </div>
@@ -222,6 +224,11 @@ async function refresh(run: api.Snapshot, signal: AbortSignal) {
   run.journal = journal;
   journalReady = true;
 }
+export function syncOpenResults(run: api.Snapshot) {
+  if (!active || active.run_id !== run.run_id || !panel.open) return;
+  active.journal = run.journal;
+  if (!editing && !busy) render();
+}
 function showPanel() {
   if (desktopReport.matches) panel.show();
   else panel.showModal();
@@ -286,15 +293,15 @@ async function persist(
 ) {
   const ctrl = owner;
   if (!ctrl || busy || !journalReady) return;
-  const last = api.lastDecision(run, caseId);
+  const previous = action === "modified" ? editingPrevious : api.lastDecision(run, caseId)?.id ?? null;
   if (
     !pending ||
     pending.case_id !== caseId ||
     pending.action !== action ||
     pending.wording !== wording ||
-    pending.previous_id !== (last?.id || null)
+    pending.previous_id !== previous
   )
-    pending = prepareDecision(run, caseId, action, wording);
+    pending = prepareDecision(run, caseId, action, wording, previous);
   disable(true);
   status.textContent = "Сохраняю решение…";
   try {
@@ -311,10 +318,12 @@ async function persist(
       journalReady = false;
       try {
         await refresh(run, ctrl.signal);
+        editingPrevious = api.lastDecision(run, caseId)?.id ?? null;
         render();
         const draft = list.querySelector<HTMLTextAreaElement>("textarea");
         if (draft && wording !== null) {
           draft.value = wording;
+          draft.dispatchEvent(new Event("input", { bubbles: true }));
           draft.focus();
         }
       } catch {
@@ -379,6 +388,15 @@ export function bindResults(saved: typeof onSaved, source: typeof onSource,
       editing = undefined;
       render();
     });
+  panel.addEventListener("input", event => {
+    const field = event.target;
+    if (!(field instanceof HTMLTextAreaElement) || !field.closest(".wording-form")) return;
+    const preview = field.closest(".result-card")?.querySelector(".proposed-wording");
+    if (preview) {
+      select("span", preview).textContent = "Черновик правки";
+      select("p", preview).textContent = field.value;
+    }
+  });
   panel.addEventListener("submit", (event) => {
     event.preventDefault();
     const form = event.target;
@@ -463,6 +481,7 @@ export function bindResults(saved: typeof onSaved, source: typeof onSource,
     if (key === "modified") {
       if (editing !== caseId) {
         editing = caseId;
+        editingPrevious = api.lastDecision(run, caseId)?.id ?? null;
         render();
       }
       list.querySelector("textarea")?.focus();
