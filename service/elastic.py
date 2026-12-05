@@ -10,13 +10,14 @@ class Elasticsearch:
     def __init__(self, endpoint: str):
         self.endpoint = endpoint.rstrip("/")
 
-    def _request(self, method, path, body=None, ndjson=False):
+    def _request(self, method, path, body=None, ndjson=False, timeout=None):
         data = body if ndjson else json.dumps(body).encode() if body is not None else None
         headers = {"Content-Type": "application/x-ndjson" if ndjson else "application/json"}
         request = Request(self.endpoint + path, method=method, data=data, headers=headers)
         try:
             # Index creation and bulk writes may wait for a primary shard to start.
-            timeout = 60 if method == "PUT" or ndjson or path.endswith("/_refresh") else 10
+            if timeout is None:
+                timeout = 60 if method == "PUT" or ndjson or path.endswith("/_refresh") else 10
             with urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as error:
@@ -46,8 +47,10 @@ class Elasticsearch:
         if vector:
             properties["embedding"] = {"type": "dense_vector", "dims": 1024 if vector == "bge-m3" else 384, "index": True, "similarity": "cosine"}
         properties["collection"] = {"type": "keyword"}
-        self._request("PUT", index, {"settings": {"number_of_replicas": 0},
-                                    "mappings": {"properties": properties}})
+        mappings = {"properties": properties}
+        if vector:
+            mappings["_source"] = {"excludes": ["embedding"]}
+        self._request("PUT", index, {"settings": {"number_of_replicas": 0}, "mappings": mappings})
         for offset in range(0, len(materials), 200):
             lines = []
             for number, item in enumerate(materials[offset:offset + 200], start=offset):
@@ -75,8 +78,17 @@ class Elasticsearch:
         return [item["_source"] for item in self.hits(run_id, body)]
 
     def hits(self, run_id, body):
-        body["_source"] = {"excludes": ["embedding"]}
-        result = self._request("POST", f"/trout-{run_id}/_search?allow_partial_search_results=false", body)
+        query = {"_source": {"excludes": ["embedding"]}, **body}
+        path = f"/trout-{run_id}/_search?allow_partial_search_results=false"
+        try:
+            result = self._request("POST", path, query)
+        except IndexUnavailable as error:
+            cause = error.__cause__
+            if not isinstance(cause, TimeoutError) and not isinstance(getattr(cause, "reason", None), TimeoutError):
+                raise
+            # Retrying the identical read is safe for an immutable run index.
+            logging.warning("Timed out reading run %s, retrying search once", run_id)
+            result = self._request("POST", path, query, timeout=30)
         if result.get("timed_out") or result["_shards"]["failed"]:
             raise IndexUnavailable("Elasticsearch вернул неполную выдачу.")
         return result["hits"]["hits"]

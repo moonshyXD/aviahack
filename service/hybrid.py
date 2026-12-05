@@ -12,6 +12,9 @@ from .candidates import IndexedCandidates
 from .domain import IndexUnavailable
 
 
+ADDRESS_FIELDS = ("doc_id", "section_id", "version", "source_file")
+
+
 @lru_cache(maxsize=2)
 def encoder(name):
     from corpus_mcp.models import Model, dense_model
@@ -132,7 +135,8 @@ class RunSearch:
             for name, body in requests.items():
                 branch = collection + "." + name
                 try:
-                    hits = self.index.hits(info["index_id"], body)
+                    hits = self.index.hits(info["index_id"], {**body, "_source": False,
+                                                               "docvalue_fields": list(ADDRESS_FIELDS)})
                 except IndexUnavailable as error:
                     entry["branches"][branch] = {"error": str(error)}
                     warning = f"Поиск {branch} неполон. Проверены явные ссылки и области применения."
@@ -142,8 +146,7 @@ class RunSearch:
                 branches.append(hits)
                 keys = []
                 for hit in hits:
-                    row = hit["_source"]
-                    key = (row["doc_id"], row["section_id"], row["version"], row["source_file"])
+                    key = tuple(hit["fields"][field][0] for field in ADDRESS_FIELDS)
                     keys.append(key)
                     locations[hit["_id"]] = self.locations.get(key, ())
                 entry["branches"][branch] = keys
