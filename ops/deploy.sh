@@ -26,7 +26,10 @@ compose "$incoming" build api
 if compose "$incoming" up -d --no-build &&
    curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 4 \
      http://127.0.0.1:5188/api/analysis-modes | python3 -c 'import json,sys; assert json.load(sys.stdin)["deepseek"]' &&
-   curl -fsS --max-time 5 http://127.0.0.1:5188/ -o /dev/null; then
+   curl -fsS --max-time 5 http://127.0.0.1:5188/ -o /dev/null &&
+   compose "$incoming" exec -T api python -c 'from service.__main__ import configured_corpus; c=configured_corpus(); print(len(c.originals(c.publication())), "verified originals")' &&
+   curl -fsS --max-time 150 'http://127.0.0.1:5188/api/corpus/search?q=MMEL' |
+     python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["variant"]=="bm25+bge-m3-dense/rrf20" and r["items"]'; then
   ln -sfn "$incoming" "$root/next"
   mv -Tf "$root/next" "$root/current"
   trap - EXIT

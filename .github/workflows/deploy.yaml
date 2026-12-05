@@ -42,6 +42,6 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$key"
           printf '%s\n' "$KNOWN_HOST" > "$hosts"
           unset SSH_KEY
-          tar -czf - compose.yaml ops/compose.release.yaml service agent docs/agent requirements.txt frontend/dist |
+          tar -czf - compose.yaml ops/compose.release.yaml service agent sites/corpus_mcp docs/agent requirements.txt frontend/dist |
             ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile="$hosts" "$DESTINATION" "deploy $GITHUB_SHA"

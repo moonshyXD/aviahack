@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
-from tokenizers import Tokenizer
 
 from . import production
 
@@ -16,14 +14,22 @@ FIELDS = ("heading_prefixed", "text_prefixed", "heading_raw", "text_raw")
 
 class Model:
     def __init__(self, name):
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+
         root = Path(os.getenv("CORPUS_MODELS_DIR", Path(__file__).resolve().parents[1] / ".venv/corpus-models")) / name
         options = ort.SessionOptions()
         options.intra_op_num_threads = int(os.getenv("CORPUS_MODEL_THREADS", "2"))
         options.inter_op_num_threads = 1
         if name == production.MODEL:
             options.enable_cpu_mem_arena = False
+        weights = root / "model_quantized.onnx"
+        if name == production.MODEL and os.getenv("BGE_M3_MODEL_FILE"):
+            weights = Path(os.environ["BGE_M3_MODEL_FILE"])
+            options.add_session_config_entry("session.disable_prepacking", "1")
+            options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
         try:
-            self.model = ort.InferenceSession(str(root / "model_quantized.onnx"), options, providers=["CPUExecutionProvider"])
+            self.model = ort.InferenceSession(str(weights), options, providers=["CPUExecutionProvider"])
             self.tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
         except Exception as error:
             raise RuntimeError(f"Cannot load the local {name} model") from error
@@ -55,8 +61,25 @@ class Model:
 _dense_lock = Lock()
 
 
+class RemoteDenseModel:
+    def __init__(self, endpoint):
+        self.endpoint = endpoint
+
+    def encode(self, inputs):
+        import requests
+
+        response = requests.post(self.endpoint, json={"inputs": list(inputs)}, timeout=(4, 60))
+        response.raise_for_status()
+        vectors = np.asarray(response.json()["vectors"], dtype=np.float32)
+        if vectors.shape != (len(inputs), production.DIMENSIONS) or not np.isfinite(vectors).all():
+            raise ValueError("Invalid BGE-M3 response")
+        return vectors
+
+
 @lru_cache(maxsize=1)
 def _load_dense_model():
+    if endpoint := os.getenv("BGE_M3_ENDPOINT"):
+        return RemoteDenseModel(endpoint)
     return Model(production.MODEL)
 
 

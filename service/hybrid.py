@@ -1,5 +1,11 @@
 """Build the run index from its pinned source bytes and retrieve cross-file evidence."""
 from functools import lru_cache
+from hashlib import sha256
+import json
+import logging
+import math
+import os
+from pathlib import Path
 
 from agent.adapters import ScopeSearch
 from .candidates import IndexedCandidates
@@ -17,10 +23,40 @@ def passage_vector(text, name):
     return encoder(name).encode([("passage: " if name == "e5" else "") + text])[0].tolist()
 
 
+def passage_text(row):
+    return (row["source_file"] + "\n" + row["text"])[:16000]
+
+
+def passage_key(text):
+    from corpus_mcp.fetch_models import ASSETS
+    revision = ASSETS["bge-m3"][0]
+    return sha256((revision + "\n" + text).encode()).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def published_vectors(path):
+    from corpus_mcp.production import DIMENSIONS
+
+    try:
+        rows = json.loads(Path(path).read_bytes())
+        if not isinstance(rows, dict):
+            raise ValueError("Invalid vector cache")
+        return {key: vector for key, vector in rows.items()
+                if isinstance(vector, list) and len(vector) == DIMENSIONS
+                and all(isinstance(x, (int, float)) and math.isfinite(x) for x in vector)
+                and math.isclose(sum(x * x for x in vector), 1.0, abs_tol=0.001)}
+    except (OSError, ValueError, OverflowError):
+        logging.warning("Could not read the published passage cache; computing embeddings on demand")
+        return {}
+
+
 def add_vectors(materials, name):
+    cache_path = os.getenv("CORPUS_PASSAGE_CACHE") if name == "bge-m3" else None
+    known = published_vectors(cache_path) if cache_path and Path(cache_path).is_file() else {}
     for row in materials:
-        content = row["text"] if name == "e5" else row["source_file"] + "\n" + row["text"]
-        row["embedding"] = passage_vector(content[:16000], name)
+        content = row["text"][:16000] if name == "e5" else passage_text(row)
+        vector = known.get(passage_key(content)) if known and row.get("collection") == "corpus" else None
+        row["embedding"] = vector if vector is not None else passage_vector(content, name)
 
 
 def prepare(index, key, materials, uploads):

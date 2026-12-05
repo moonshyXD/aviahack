@@ -24,7 +24,8 @@ class SitesCorpus:
         data = json.dumps(body).encode() if body is not None else None
         req = Request(self.search_url + path, data=data, headers={"Content-Type": "application/json"})
         try:
-            with urlopen(req, timeout=8) as response:
+            # The first aggregation over a cold publication must load ES doc values.
+            with urlopen(req, timeout=30 if body is not None else 8) as response:
                 return json.load(response)
         except (URLError, OSError, ValueError) as error:
             raise Unavailable("Не удалось прочитать публикацию sites.") from error
