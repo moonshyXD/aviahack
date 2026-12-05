@@ -644,3 +644,7 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
   .mode-trigger { min-height: 36px; padding: 4px 7px; }
   .mode-options { grid-template-columns: 1fr; margin-top: 16px; }
 }
+.hero-head .mode-trigger { grid-row: 1; grid-column: -2 / -1; justify-self: end; align-self: start; }
+@media (min-width: 701px) {
+  .hero-head .mode-trigger { grid-row: 2; }
+}
