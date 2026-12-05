@@ -32,13 +32,13 @@ test("Проверить набор находит внутреннее расх
   const exported = await (await page.request.get(base + "/export/json")).json();
   const report = exported.report;
   assert.equal(report.comparison.status, "ready", report.comparison.error);
-  assert.equal(report.retrieval.e5, true, report.retrieval.warnings.join(", "));
+  assert.equal(report.retrieval.dense_model, "bge-m3", report.retrieval.warnings.join(", "));
   const findings = report.findings.filter(f => f.verdict === "conflict");
   assert.ok(findings.some(f => f.evidence.some(e => e.doc_id === "R55")));
   const cross = findings.find(f => f.evidence.some(e => e.doc_id === "EASA AD 2024-0053"));
   assert.ok(cross, JSON.stringify(findings.map(f => f.case_id)));
   const pdf = cross.evidence.find(e => e.source_file.toLowerCase().endsWith(".pdf"));
-  assert.ok(report.retrieval.queries.some(q => q.branches["corpus.e5"]?.some(hit => hit[3] === pdf.source_file)));
+  assert.ok(report.retrieval.queries.some(q => q.branches["corpus.bge-m3"]?.some(hit => hit[3] === pdf.source_file)));
   const bytes = await (await page.request.get(base + "/files/" + encodeURIComponent(pdf.source_file))).body();
   const ref = report.comparison.corpus_files.find(r => r.key === pdf.source_file);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), ref.sha256);
@@ -71,7 +71,7 @@ test("Проверить набор находит внутреннее расх
   const revised = await (await page.request.get("/api/runs/" + new URL(page.url()).searchParams.get("run"))).json();
   assert.equal(revised.report.comparison.publication, report.comparison.publication);
   assert.ok(revised.report.findings.some(f => f.case_id === cross.case_id && f.verdict === "compatible"));
-  const warning = "Поиск corpus.e5 неполон. Проверены явные ссылки и области применения.";
+  const warning = "Поиск corpus.bge-m3 неполон. Проверены явные ссылки и области применения.";
   await page.route("**/api/runs/" + revised.run_id, async route => {
     const response = await route.fetch();
     const run = await response.json();

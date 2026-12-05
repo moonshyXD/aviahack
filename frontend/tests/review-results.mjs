@@ -94,6 +94,7 @@ test("Фильтры, цитаты, три решения и полный экс
   assert.equal(await row.locator("mark.disputed").innerText(), "24 месяца");
   assert.equal(await row.locator(".proposed-wording mark").innerText(), "18 месяцев");
   assert.equal(await card(page, "D17/47").locator("mark.disputed").innerText(), "2400 г");
+  await card(page, "D17/46").locator(".finding-details > summary").click();
   assert.equal(await card(page, "D17/46").locator("mark.confirmed").innerText(), "18 месяцев");
   assert.equal(await card(page, "D17/46").locator(".finding-actions button").count(), 0);
   assert.equal(
@@ -111,8 +112,10 @@ test("Фильтры, цитаты, три решения и полный экс
   assert.equal(await dislike.getAttribute("aria-pressed"), "false");
   assert.equal(await background(like), await background(dislike));
   await capture(page, "ed02-desktop");
+  await row.locator(".finding-details > summary").click();
   await row.getByRole("button", { name: /Приложение P84/ }).click();
   await page.locator('.is-cited[data-point="73"] mark.confirmed').waitFor();
+  assert.equal(await page.locator('.is-cited[data-point="73"]').evaluate(el => getComputedStyle(el).backgroundImage), "none");
   assert.equal(
     await page.locator(".is-cited blockquote").innerText(),
     original.report.findings[0].evidence.find((ev) => ev.doc_id === "P84").quote,
@@ -221,11 +224,22 @@ test("Фильтры, цитаты, три решения и полный экс
         (el) => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth,
       ),
   );
+  for (const screen of [page, mobile]) {
+    const header = await screen.locator(".results-header").boundingBox();
+    const title = await screen.locator("#results-title").boundingBox();
+    assert.ok(Math.abs((title.x + title.width / 2) - (header.x + header.width / 2)) <= 1);
+    assert.equal(await screen.locator("#results-title").evaluate(el => getComputedStyle(el).textAlign), "center");
+    assert.equal(await screen.locator("#results-pack").count(), 0);
+  }
   await capture(mobile, "ed02-mobile");
   await control(mobile, "history").press("Enter");
   assert.equal(await mobile.locator(".journal-row").count(), 3);
   await mobile.locator(".journal-row summary").first().press("Enter");
   assert.equal(await mobile.locator(".journal-row dd").nth(1).textContent(), wording);
+  const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const history = mobile.locator(".journal-row").first();
+  assert.ok(await fontSize(history.locator("dd").first()) >= 20);
+  assert.ok(await fontSize(history.locator(".event-meta")) >= 17);
   await mobile.keyboard.press("Escape");
   assert.equal(await mobile.locator("#results").isVisible(), false);
 });
@@ -321,6 +335,7 @@ test("Спорный адрес подсвечивает пункт целико
     assert.notEqual(repeated, text);
     await route.fulfill({ response, body: repeated });
   });
+  await card(page).locator(".finding-details > summary").click();
   await card(page)
     .getByRole("button", { name: /Приложение P84/ })
     .click();
@@ -357,6 +372,14 @@ test("Спорный адрес подсвечивает пункт целико
   assert.equal(event.action, "referred");
   assert.ok(event.question.trim());
   assert.equal(event.after_text, event.before_text);
+  await conflict.getByRole("button", { name: "Открыть вопрос" }).click();
+  const entry = review.locator(".journal-row:focus");
+  assert.equal(await entry.getAttribute("data-question-case"), event.case_id);
+  assert.equal(await entry.locator("details").getAttribute("open"), "");
+  assert.equal(await entry.locator("blockquote").innerText(), event.before_text);
+  assert.ok(await entry.locator("blockquote").evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20));
+  await entry.locator(".result-sources button").first().click();
+  await review.locator("#document-reader").waitFor();
 });
 
 test("Из диалога открывается выбранный пункт, вопрос и полный отчёт", async t => {

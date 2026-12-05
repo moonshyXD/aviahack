@@ -118,15 +118,6 @@
     <aside id="document-library" class="library-pane" aria-labelledby="library-title">
       <div class="pane-heading"><h2 id="library-title" tabindex="-1">Документы</h2><span class="doc-count" id="file-count"></span></div>
       <div class="pack-line" id="pack-line"></div>
-      <section id="file-gallery" class="file-gallery" aria-label="Обзор комплекта" hidden>
-        <div class="file-stage"><div class="sheet-shadow" aria-hidden="true"></div>
-          <button type="button" class="file-cover" id="cover-open" aria-label="Открыть выбранный документ">
-            <span id="cover-format"></span><strong id="cover-title"></strong><span id="cover-filename"></span>
-          </button>
-        </div>
-        <div class="gallery-controls"><button type="button" id="file-prev" aria-label="Предыдущий документ">←</button>
-          <output id="file-position" aria-live="polite"></output><button type="button" id="file-next" aria-label="Следующий документ">→</button></div>
-      </section>
       <div class="library-list" id="library-list"></div>
       <div class="library-actions" id="library-actions"><button type="button" class="action" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить свой комплект</button></div>
     </aside>
@@ -165,7 +156,7 @@
   </main>
 
   <dialog id="results" class="results-panel" aria-labelledby="results-title">
-    <header class="results-header"><div><p id="results-pack"></p><h2 id="results-title">Результаты сверки</h2></div>
+    <header class="results-header"><h2 id="results-title">Результаты сверки</h2>
       <button type="button" class="close-btn" data-review="close" aria-label="Закрыть результаты"><span class="icon" data-icon="close"></span></button>
     </header>
     <nav class="results-tabs" aria-label="Раздел отчёта">
@@ -184,7 +175,7 @@
         <label>Тип расхождения<select id="result-type"></select></label>
         <label>Критичность<select id="result-severity"></select></label>
       </div>
-      <p id="comparison-summary" hidden></p>
+      <div id="comparison-summary" hidden></div>
       <details id="revision-comparison" hidden><summary>Изменения после новой редакции</summary><div id="revision-changes"></div></details>
       <p id="results-status" role="status"></p>
       <section id="results-list" aria-label="Список результатов"></section>
@@ -196,20 +187,20 @@
     </form>
     <footer class="results-footer">
       <div class="report-download">
-        <label for="report-format">Полный отчёт<span class="sr-only"> — формат файла</span></label>
+        <label class="sr-only" for="report-format">Формат полного отчёта</label>
         <div class="report-file-controls">
+          <button type="button" data-review="download"><span class="icon" data-icon="download" aria-hidden="true"></span>Скачать отчёт</button>
           <select id="report-format">
             <option value="docx">DOCX</option>
             <option value="html">HTML</option>
             <option value="json">JSON</option>
           </select>
-          <button type="button" data-review="download">Скачать</button>
         </div>
       </div>
       <div class="report-secondary">
         <button type="button" id="results-revision" hidden>Новая редакция</button>
-        <button type="button" data-action="upload" aria-haspopup="dialog" aria-controls="upload">Загрузить комплект</button>
-        <a id="report-link" target="_blank" rel="noopener">Ссылка на сверку <span aria-hidden="true">↗</span><span class="sr-only"> (откроется в новой вкладке)</span></a>
+        <button type="button" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить комплект</button>
+        <a id="report-link" target="_blank" rel="noopener"><span class="icon" data-icon="link" aria-hidden="true"></span>Ссылка на сверку<span class="sr-only"> (откроется в новой вкладке)</span></a>
       </div>
     </footer>
   </dialog>

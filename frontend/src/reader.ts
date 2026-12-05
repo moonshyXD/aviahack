@@ -21,7 +21,6 @@ export function resetReader() {
   selected = "";
   origin = null;
   select("#library-list").replaceChildren();
-  select("#file-gallery").hidden = true;
   select("#file-count").textContent = "0";
   select("#pack-line").textContent = "Документы для сверки";
   select("#reader-content").textContent = "Здесь появится текст выбранного документа.";
@@ -66,31 +65,7 @@ function pdfDetails(file: SourceFile) {
     ${source ? "<dt>Адрес источника</dt><dd>" + source + "</dd>" : ""}
     ${file.observed_at ? "<dt>Время получения</dt><dd>" + receivedTime(file.observed_at) + "</dd>" : ""}</dl></details>`;
 }
-function renderCover(run: Snapshot) {
-  const index = run.files.findIndex(file => file.name === selected);
-  select("#file-gallery").hidden = index < 0;
-  if (index < 0) return;
-  const file = run.files[index];
-  const name = file.original_name || file.name;
-  select("#cover-format").textContent = name.includes(".") ? name.split(".").pop()!.toUpperCase() : "";
-  select("#cover-title").textContent = documentHeading(file);
-  select("#cover-filename").textContent = name === documentHeading(file) ? "" : name;
-  select("#file-position").textContent = (index + 1) + " из " + run.files.length;
-  select<HTMLButtonElement>("#file-prev").disabled = index === 0;
-  select<HTMLButtonElement>("#file-next").disabled = index === run.files.length - 1;
-}
-function stepDocument(offset: number) {
-  if (!current) return;
-  const next = current.files[current.files.findIndex(file => file.name === selected) + offset];
-  if (next) void openDocument(current, next.name);
-}
-select("#file-prev").onclick = () => stepDocument(-1);
-select("#file-next").onclick = () => stepDocument(1);
-select("#cover-open").onclick = () => {
-  if (current) void openDocument(current, selected, undefined, select<HTMLButtonElement>("#cover-open"));
-};
 function library(run: Snapshot) {
-  renderCover(run);
   select("#file-count").textContent = String(run.files.length);
   select("#pack-line").innerHTML =
     choices.length > 1
@@ -228,7 +203,7 @@ export function retrySource() {
   if (current) void openDocument(current, selected, activeSection, undefined, undefined, selectedCitation);
 }
 export function backToConversation() {
-  const fromLibrary = origin?.matches(".library-file, #cover-open");
+  const fromLibrary = origin?.matches(".library-file");
   setView(fromLibrary ? "library" : "conversation");
   const back = fromLibrary
     ? document.querySelector<HTMLElement>('.library-file[aria-current="true"]')

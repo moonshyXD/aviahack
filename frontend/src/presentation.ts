@@ -194,21 +194,22 @@ export function emptyReport(report: Diagnostic, runId?: string) {
     + (details ? `<details class="fold-control"><summary>Подробности сверки</summary>${details}</details>` : "");
 }
 
-function comparisonSummary(report: Diagnostic) {
-  const c = report.comparison;
-  if (!c) return "";
-  const summary = c.status !== "ready" ? "Корпус не проверен." : report.retrieval?.warnings.length
-    ? "Корпус подключён. Поиск выполнен частично." : "";
-  return summary ? "<p>" + summary + "</p>" : "";
+export function comparisonNotice(report: Diagnostic) {
+  const comparison = report.comparison;
+  if (!comparison) return "";
+  const warnings = [...new Set([...(report.retrieval?.warnings || []), ...report.warnings.filter(w => /e5|bm25|корпус|индекс/i.test(w))])];
+  if (comparison.status === "ready" && !warnings.length) return "";
+  const label = comparison.status !== "ready" ? "Сверены только загруженные файлы." : "Поиск по корпусу выполнен частично.";
+  return warnings.length ? `<details class="fold-control"><summary>${label}</summary><ul>${warnings.map(w => "<li>" + e(w) + "</li>").join("")}</ul></details>` : "<p>" + label + "</p>";
 }
 
 export function diagnostics(report: Diagnostic, runId?: string) {
-  const notes = [...report.warnings];
+  const notes = report.warnings.filter(w => !report.comparison || !/e5|bm25|корпус|индекс/i.test(w));
   if (report.coverage?.empty_reason) notes.push(report.coverage.empty_reason);
-  return comparisonSummary(report) + documentCoverage(report, runId) + (notes.length
-    ? '<div class="evidence-card"><strong>Ограничения сверки</strong><ul>' +
+  return comparisonNotice(report) + documentCoverage(report, runId) + (notes.length
+    ? '<details class="fold-control"><summary>Ограничения сверки</summary><ul>' +
         notes.map((n) => "<li>" + e(n) + "</li>").join("") +
-        "</ul></div>"
+        "</ul></details>"
     : "");
 }
 export function changeSummary(c: Change) {

@@ -3,8 +3,7 @@ import { openUpload } from "./upload";
 import * as api from "./agent";
 import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
 import { highlightedQuote, highlightedProposal } from "./highlight";
-import { citationLabel, changeSummary, documentCoverage, emptyReport, docTitle, explainFinding, findingAddress, target } from "./presentation";
-import { runLabel } from "./reader";
+import { citationLabel, changeSummary, documentCoverage, emptyReport, docTitle, explainFinding, findingAddress, expertScoreHelp, comparisonNotice, target } from "./presentation";
 import { escapeHtml as e, icon, select } from "./ui";
 
 const panel = select<HTMLDialogElement>("#results");
@@ -45,8 +44,9 @@ function toolsFor(c: api.EditorialCase, last: api.DecisionAction | undefined, dr
   }).join("");
   const edit = c.actions.includes("modified")
     ? `<button type="button" class="edit-decision" data-review="modified" data-case="${caseId}" aria-expanded="${draft}">${icon("pencil")}Редактировать правку</button>` : "";
+  const referred = last === "referred";
   const refer = c.actions.includes("referred")
-    ? `<button type="button" class="refer-decision" data-review="referred" data-case="${caseId}"${last === "referred" || draft ? " disabled" : ""}>Передать эксперту</button>` : "";
+    ? `<button type="button" class="refer-decision" data-review="${referred ? "open-question" : "referred"}" data-case="${caseId}"${draft ? " disabled" : ""}>${referred ? "Открыть вопрос" : "Передать эксперту"}</button>` : "";
   const pair = votes ? `<div class="reaction-pair" role="group" aria-label="Решение по правке">${votes}</div>` : "";
   return `<div class="finding-actions review-controls">
     ${pair || edit ? `<div class="review-primary">${pair}${edit}</div>` : ""}${refer}
@@ -63,6 +63,16 @@ function wordingForm(c: api.EditorialCase, last?: api.DecisionEvent) {
     </div></form>`;
 }
 
+function evidenceLinks(f: api.Finding) {
+  return f.evidence
+    .map(
+      (ev, index) =>
+        `<button type="button" class="cite" data-review="source" data-case="${e(f.case_id)}" data-index="${index}">
+      ${citationLabel(ev)}</button>`,
+    )
+    .join("");
+}
+
 function findingRow(run: api.Snapshot, f: api.Finding) {
   const c = run.journal.cases.find((item) => item.case_id === f.case_id);
   const last = api.lastDecision(run, f.case_id);
@@ -70,34 +80,42 @@ function findingRow(run: api.Snapshot, f: api.Finding) {
   const address = findingAddress(f);
   const basis = focusedCase && (f.evidence.find(ev => ev.role === "exception") ||
     f.evidence.find(ev => ev.role === "general_requirement"));
-  const evidence = f.evidence
-    .map(
-      (ev, index) =>
-        `<button type="button" class="cite" data-review="source" data-case="${e(f.case_id)}" data-index="${index}">
-      ${citationLabel(ev)}</button>`,
-    )
-    .join("");
+  const evidence = evidenceLinks(f);
   const reason = `<p class="case-reason">${e(explainFinding(f))}</p>`;
   const editable = c && c.actions.length > 0 && run.journal.head_id === run.run_id && journalReady;
   const draft = Boolean(editable && c.actions.includes("modified") && editing === f.case_id);
+  const quote = source ? `<div class="quote-block"><span>В документе</span><blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>` : "";
+  const proposal = c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предлагаемая правка</span><p>${highlightedProposal(c.proposal, f.type)}</p></div>` : "";
+  const question = f.expert_review?.required && f.expert_review.question;
   return `<article class="result-card" data-result-case="${e(f.case_id)}">
     <h3>${e(address)}</h3>
-    ${findingTerms(f)}
-    <div class="case-quotes">
-    ${
-      source
-        ? `<div class="quote-block"><span>В документе</span>
-      <blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>`
-        : ""
-    }
-    ${basis && basis !== source ? `<div class="quote-block case-basis"><span>${e(docTitle(basis.doc_id))} · пункт ${e(basis.section_id)}</span><blockquote>${highlightedQuote(basis.quote, basis, f)}</blockquote></div>` : ""}</div>
-    ${c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предложение агента</span><p>${highlightedProposal(c.proposal, f.type)}</p></div>` : ""}
-    ${focusedCase ? `<details class="fold-control"><summary>Как Lumo сравнил пункты</summary>${reason}</details>` : reason}
-    ${f.expert_review?.required && f.expert_review.question ? `<p class="expert-question">Вопрос эксперту. ${e(f.expert_review.question)}</p>` : ""}
-    ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}
-    ${last ? `<p class="saved-choice">Решение редактора · <strong>${e(decisionLabels[last.action])}</strong>${last.action === "modified" ? "<br>" + e(last.after_text) : ""}</p>` : ""}
+    ${proposal ? quote + proposal : question ? '<p class="expert-question">' + e(question) + '</p>' : reason}
+    ${expertScoreHelp(f)}
+    <details class="fold-control finding-details"><summary>Подробности</summary>
+      ${findingTerms(f, false)}
+      ${proposal || question ? reason : ""}
+      ${proposal ? "" : quote}
+      ${basis && basis !== source ? `<div class="quote-block case-basis"><span>${e(docTitle(basis.doc_id))} · пункт ${e(basis.section_id)}</span><blockquote>${highlightedQuote(basis.quote, basis, f)}</blockquote></div>` : ""}
+      ${proposal && question ? '<p>' + e(question) + '</p>' : ""}
+      ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}</details>
+    ${last ? `<p class="saved-choice"><strong>${e(decisionLabels[last.action])}</strong>${last.action === "modified" ? "<br>" + e(last.after_text) : ""}</p>` : ""}
     ${editable ? toolsFor(c, last?.action, draft) : ""}
     ${c && draft ? wordingForm(c, last) : ""}</article>`;
+}
+
+function questionRow(run: api.Snapshot, item: api.DecisionEvent) {
+  const finding = run.report.findings.find(f => f.case_id === item.case_id);
+  const proposal = run.journal.cases.find(c => c.case_id === item.case_id)?.proposal;
+  const evidence = finding && evidenceLinks(finding);
+  return `<article class="journal-row" data-question-case="${e(item.case_id)}" tabindex="-1">
+    <h3>${e(docTitle(item.doc_id))} · пункт ${e(item.section_id)}</h3>
+    <p>${e(item.question || "Текст вопроса не сохранён.")}</p>
+    <details class="fold-control"><summary>Подробности</summary>
+      ${item.before_text ? `<div class="quote-block"><span>В документе</span><blockquote>${e(item.before_text)}</blockquote></div>` : ""}
+      ${proposal ? `<div class="proposed-wording"><span>Предлагаемая правка</span><p>${e(proposal)}</p></div>` : ""}
+      ${finding ? `<p>${e(explainFinding(finding))}</p>` : ""}
+      ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}
+    </details></article>`;
 }
 
 function historyRow(item: api.DecisionEvent) {
@@ -119,6 +137,8 @@ function render() {
   for (const button of panel.querySelectorAll<HTMLButtonElement>(".results-tabs button"))
     button.setAttribute("aria-pressed", String(button.dataset.review === tab));
   list.dataset.tab = tab;
+  const notice = select<HTMLElement>("#comparison-summary");
+  notice.hidden = tab !== "findings" || !notice.hasChildNodes();
   const findings = run.report.findings;
   const index = focusedCase ? findings.findIndex(f => f.case_id === focusedCase) : -1;
   panel.classList.toggle("single-case", index >= 0);
@@ -134,11 +154,7 @@ function render() {
     status.textContent = "";
   } else if (tab === "questions") {
     const questions = run.journal.items.filter(item => item.action === "referred").reverse();
-    list.innerHTML = questions.length ? questions.map(item =>
-      `<article class="journal-row"><h3>${e(docTitle(item.doc_id))} · пункт ${e(item.section_id)}</h3>
-      <p>${e(item.question || "Текст вопроса не сохранён.")}</p>
-      <span class="event-meta">${e(item.editor)} · ${e(dateTime.format(new Date(item.created_at)))}</span></article>`
-    ).join("") : '<p class="results-empty">Здесь появятся вопросы по этой сверке, когда вы выберете «Передать эксперту».</p>';
+    list.innerHTML = questions.length ? questions.map(item => questionRow(run, item)).join("") : '<p class="results-empty">Здесь появятся вопросы по этой сверке, когда вы выберете «Передать эксперту».</p>';
     status.textContent = "";
   } else if (tab === "history") {
     list.innerHTML = run.journal.items.length
@@ -199,15 +215,9 @@ export async function openResults(run: api.Snapshot, caseId?: string, initialTab
   editing = undefined;
   tab = initialTab;
   journalReady = false;
-  select("#results-pack").textContent =
-    runLabel(run) + " · " + run.analysis_date.split("-").reverse().join(".");
   const comparison = run.report.comparison;
   const summary = select("#comparison-summary");
-  const warnings = [...new Set([...(run.report.retrieval?.warnings || []), ...run.report.warnings.filter(w => /e5|bm25|корпус|индекс/i.test(w))])];
-  summary.textContent = comparison && (comparison.status !== "ready" || warnings.length)
-    ? [comparison.status !== "ready" ? "Корпус не проверен." : "Поиск выполнен частично.", ...warnings].join(" ")
-    : "";
-  summary.hidden = !summary.textContent;
+  summary.innerHTML = comparisonNotice(run.report);
   const changes = select("#revision-comparison");
   changes.hidden = !comparison || !run.parent_run_id;
   if (!changes.hidden && run.parent_run_id) {
@@ -393,6 +403,17 @@ export function bindResults(saved: typeof onSaved, source: typeof onSource,
       focusedCase = key === "all-cases" ? undefined : rows[index + (key === "next-case" ? 1 : -1)]?.case_id;
       render();
       select(".results-body").scrollTop = 0;
+      return;
+    }
+    if (key === "open-question" && caseId) {
+      focusedCase = undefined;
+      editing = undefined;
+      tab = "questions";
+      render();
+      const question = list.querySelector<HTMLElement>(`[data-question-case="${CSS.escape(caseId)}"]`);
+      const details = question?.querySelector("details");
+      if (details) details.open = true;
+      question?.focus();
       return;
     }
     if (key === "findings" || key === "history" || key === "questions") {

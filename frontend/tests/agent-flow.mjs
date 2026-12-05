@@ -131,13 +131,19 @@ for (const width of [1440, 390]) {
     assert.ok(Math.abs(footer.y + footer.height - drawer.y - drawer.height) <= 3);
     if (width >= 1000) {
       assert.equal(await panel.evaluate(el => el.matches(":modal")), false);
+      if (width >= 1240) {
+        const composer = await page.locator("#reply-form").boundingBox();
+        const mascotWidth = Math.min(150, Math.max(110, width * .085));
+        assert.ok(composer.x >= 10 + mascotWidth + 32);
+        assert.ok(composer.x + composer.width <= drawer.x);
+      }
       await page.locator("#reply").fill("Вопрос по открытому отчёту");
       assert.ok(await panel.isVisible());
       await page.locator("#reply").fill("");
     }
     const entry = panel.locator(".journal-row").first();
     await entry.waitFor();
-    assert.ok((await entry.locator("p").innerText()).trim().length > 0);
+    assert.ok((await entry.locator(":scope > p").innerText()).trim().length > 0);
     await panel.press("Escape");
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#chat-download").click()]);
     assert.match(download.suggestedFilename(), /\.docx$/i);
@@ -435,6 +441,7 @@ test("Загрузка пользовательского комплекта, п
   await page.locator("#upload[open]").waitFor();
   await page.locator("#upload").press("Escape");
   await page.locator('[data-review="findings"]').click();
+  await page.locator('.finding-details > summary').first().click();
   await page.locator('[data-review="source"]').first().click();
   await page.locator(".source-download").waitFor();
   await page.getByRole("button", { name: "Документы", exact: true }).click();
@@ -530,16 +537,12 @@ test("Обычный чат использует текущую публикац
   await allDocuments.click();
   const documents = page.locator("#document-library");
   assert.deepEqual(await documents.locator("[data-doc]").evaluateAll(rows => rows.map(row => row.dataset.doc)), files.map(file => file.name));
-  const position = documents.locator("#file-position");
-  const initialPosition = await position.textContent();
-  const next = documents.getByRole("button", { name: "Следующий документ" });
-  if (await next.isEnabled()) {
-    await next.click();
-    assert.notEqual(await position.textContent(), initialPosition);
-    await documents.getByRole("button", { name: "Предыдущий документ" }).click();
-    assert.equal(await position.textContent(), initialPosition);
-  }
+  assert.equal(await documents.locator("#file-gallery").count(), 0);
   await documents.locator("[data-doc]").last().press("Enter");
+  const selectedFile = documents.locator('[aria-current="true"]');
+  if (await selectedFile.isVisible()) {
+    assert.equal(await selectedFile.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(235, 220, 251)");
+  }
   await page.locator(".reader-sheet h3").waitFor();
   assert.equal(await page.getByRole("button", { name: "Документы", exact: true }).getAttribute("aria-pressed"), "true");
   assert.equal(await documents.locator('[aria-current="true"]').getAttribute("data-doc"), files.at(-1).name);
