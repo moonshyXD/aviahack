@@ -301,6 +301,17 @@ function analyzeCedar() {
     report(run);
   });
 }
+function savedWording(text: string) {
+  const match = /^Объект\s+([^.!?\n]+)\.\s*(?:Исполнение\s+([^.!?\n]+)\.\s*)?Интервал контроля:\s*([^.!?\n]+)\.\s*Основание:\s*(.+?)\.?$/iu.exec(text.trim());
+  if (!match) return `<blockquote>${e(text)}</blockquote>`;
+  const [, object, variant, interval, basis] = match;
+  return `<dl class="receipt-fields">
+    <div class="receipt-interval"><dt>Интервал контроля</dt><dd>${e(interval)}</dd></div>
+    <div><dt>Объект</dt><dd>${e(object)}</dd></div>
+    ${variant ? `<div><dt>Исполнение</dt><dd>${e(variant)}</dd></div>` : ""}
+    <div><dt>Основание</dt><dd>${e(basis)}</dd></div>
+  </dl>`;
+}
 function savedInChat(run: api.Snapshot, event: api.DecisionEvent) {
   if (currentRun()?.run_id === run.run_id && guidedSubject(run)) {
     showGuided(run);
@@ -309,16 +320,21 @@ function savedInChat(run: api.Snapshot, event: api.DecisionEvent) {
   if (currentRun()?.run_id !== run.run_id) return;
   retire("accept", "refer", "preview", "frost", "latest");
   const f = primary(run);
-  const body = event.action === "referred" ? event.question : event.after_text;
+  const titles: Record<api.DecisionAction, string> = {
+    accepted: "Правка принята",
+    rejected: "Правка отклонена",
+    modified: "Ваша формулировка сохранена",
+    referred: "Вопрос эксперту сохранён",
+  };
+  const referred = event.action === "referred";
+  const label = referred ? "Вопрос эксперту" : event.action === "rejected" ? "Формулировка после отказа" : "Сохранённая формулировка";
+  const text = referred ? event.question : event.after_text;
   agentSays(
-    "<h2>" +
-      e(event.action === "accepted" ? "Решение о правке сохранено" : decisionLabels[event.action]) +
-      "</h2><p>" +
-      e(body) +
-      "</p><p>" +
-      e(event.case_id) +
-      " · Записано в журнал решений.</p>" +
-      (f ? nextActions(run, f) : ""),
+    `<div class="reply-bubble decision-receipt">
+      <p class="receipt-address">${e(docTitle(event.doc_id))} · пункт ${e(event.section_id)}</p>
+      <h2>${titles[event.action]}</h2>
+      ${text ? `<p class="receipt-label">${label}</p>${referred ? `<blockquote>${e(text)}</blockquote>` : savedWording(text)}` : ""}
+    </div>` + (f ? nextActions(run, f) : ""),
   );
 }
 function decide(kind: "accepted" | "referred") {

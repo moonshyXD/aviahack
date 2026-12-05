@@ -18,6 +18,8 @@ export function findingAddress(f: Finding) {
   return f.evidence.map((item) => item.doc_id + " · п. " + item.section_id).join(" / ") || f.case_id;
 }
 export function citationLocation(ev: Evidence) {
+  const page = /^(document-scope|applicability)-page-(\d+)$/.exec(ev.section_id);
+  if (page) return (page[1] === "applicability" ? "Применимость" : "Область действия") + " · стр. " + page[2];
   return ev.role === "effective_date" ? "Дата вступления в силу" : ev.section_id === "@edition" ? "Сведения о редакции" : "Пункт " + ev.section_id;
 }
 export function citationLabel(ev: Evidence) {
@@ -160,8 +162,8 @@ export function documentCoverage(report: Diagnostic, runId?: string) {
     const location = id === "unverified-document" || !id ? "Документ целиком"
       : /^page-\d+$/.test(id) ? "Страница " + id.slice(5) : "Пункт " + id;
     const link = row.page && runId && row.source_file
-      ? `<button type="button" class="cite" data-coverage-page="${row.page}" data-file="${e(row.source_file)}" data-source-run="${e(runId)}">Открыть страницу ${row.page}</button><div aria-live="polite"></div>` : "";
-    const quote = row.quote ? `<details><summary>Цитата из пункта</summary><blockquote>${e(row.quote)}</blockquote></details>` : "";
+      ? `<button type="button" class="coverage-page" data-coverage-page="${row.page}" data-file="${e(row.source_file)}" data-source-run="${e(runId)}"><span class="icon" aria-hidden="true">${icon("file")}</span>Открыть страницу ${row.page}</button><div aria-live="polite"></div>` : "";
+    const quote = row.quote ? `<details class="fold-control clause-quote"><summary>Цитата из пункта</summary><blockquote>${e(row.quote)}</blockquote></details>` : "";
     const model = (row.model_quotes || []).map(q => `<blockquote>${e(q)}</blockquote>`).join("");
     return `<li><strong>${e(location)}</strong> · ${e(row.reason)}${quote}${model ? "<p>Фрагменты, выделенные моделью</p>" + model : ""}${link}</li>`;
   }

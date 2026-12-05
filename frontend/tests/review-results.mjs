@@ -74,6 +74,11 @@ async function open(t, run, width = 1440) {
 }
 const card = (page, id = "D17/41") => page.locator('[data-result-case="' + id + '"]');
 const control = (parent, action) => parent.locator('[data-review="' + action + '"]');
+async function openSourceList(container, title) {
+  await container.locator(".result-sources > summary").click();
+  const group = container.locator(".result-sources .coverage-file > summary").filter({ hasText: title });
+  if (await group.count()) await group.first().click();
+}
 async function saved(page) {
   await page.locator("#results-status").filter({ hasText: "Решение сохранено на сервере" }).waitFor();
 }
@@ -116,7 +121,8 @@ test("Фильтры, цитаты, три решения и полный экс
   assert.equal(await background(like), await background(dislike));
   await capture(page, "ed02-desktop");
   await row.locator(".finding-details > summary").click();
-  await row.getByRole("button", { name: /Приложение P84/ }).click();
+  await openSourceList(row, "Приложение P84");
+  await row.getByRole("button", { name: /Приложение P84/ }).first().click();
   await page.locator('.is-cited[data-point="73"] mark.confirmed').waitFor();
   const cited = page.locator('.is-cited[data-point="73"]');
   assert.equal(await cited.evaluate(el => getComputedStyle(el).backgroundImage), "none");
@@ -251,6 +257,8 @@ test("Фильтры, цитаты, три решения и полный экс
   await capture(mobile, "ed02-mobile");
   await control(mobile, "history").press("Enter");
   assert.equal(await mobile.locator(".journal-row").count(), 3);
+  assert.equal(await mobile.locator(".event-meta").getByText("editor", { exact: true }).count(), 0);
+  assert.equal(await mobile.locator(".event-meta time").count(), 3);
   await mobile.locator(".journal-row summary").first().press("Enter");
   assert.equal(await mobile.locator(".journal-row dd").nth(1).textContent(), wording);
   const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
@@ -353,6 +361,7 @@ test("Спорный адрес подсвечивает пункт целико
     await route.fulfill({ response, body: repeated });
   });
   await card(page).locator(".finding-details > summary").click();
+  await openSourceList(card(page), "Приложение P84");
   await card(page)
     .getByRole("button", { name: /Приложение P84/ })
     .click();
@@ -392,10 +401,11 @@ test("Спорный адрес подсвечивает пункт целико
   await conflict.getByRole("button", { name: "Открыть вопрос" }).click();
   const entry = review.locator(".journal-row:focus");
   assert.equal(await entry.getAttribute("data-question-case"), event.case_id);
-  assert.equal(await entry.locator("details").getAttribute("open"), "");
+  assert.equal(await entry.locator(":scope > details").getAttribute("open"), "");
   assert.equal(await entry.locator("blockquote").innerText(), event.before_text);
   assert.ok(await entry.locator("blockquote").evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20));
-  await entry.locator(".result-sources button").first().click();
+  await entry.locator(".result-sources > summary").click();
+  await entry.locator(".result-sources button:visible").first().click();
   await review.locator("#document-reader").waitFor();
 });
 

@@ -178,10 +178,11 @@ test("Вывод меняется вместе с исходным докуме�
   await command(page, "accept").waitFor();
   const thread = page.locator("#thread");
   assert.match(await thread.innerText(), /21 месяц/);
-  await thread.locator(".review-details > summary").last().click();
+  await thread.getByText("Подробности сверки", { exact: true }).last().click();
   assert.match(await thread.innerText(), /не передал оценку/);
   assert.equal(await thread.getByText(warning, { exact: true }).count(), 1);
-  const documentSummary = thread.locator("summary").filter({ hasText: /^D17\.txt · требуют проверки:/ });
+  await thread.locator(".coverage-heading").last().click();
+  const documentSummary = thread.locator(".coverage-file > summary").filter({ hasText: "D17.txt" });
   const documentGroup = documentSummary.locator("..");
   assert.equal(await documentGroup.evaluate(node => node.open), false);
   await documentSummary.click();
@@ -442,7 +443,8 @@ test("Загрузка пользовательского комплекта, п
   await page.locator("#upload").press("Escape");
   await page.locator('[data-review="findings"]').click();
   await page.locator('.finding-details > summary').first().click();
-  await page.locator('[data-review="source"]').first().click();
+  await page.locator(".result-sources > summary").first().click();
+  await page.locator('[data-review="source"]:visible').first().click();
   await page.locator(".source-download").waitFor();
   await page.getByRole("button", { name: "Документы", exact: true }).click();
   await page.locator('.library-file[data-doc="R230-v2.pdf"]').click();

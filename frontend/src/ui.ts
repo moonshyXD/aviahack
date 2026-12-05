@@ -16,7 +16,6 @@ let finishDeparture: (() => void) | null = null;
 let busy = false;
 
 const icons: Record<string, string> = {
-  link: '<path d="m10 13 4-4M8 16l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 0 1-1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0"/>',
   file: '<path d="M6 3h7l5 5v13H6z"/><path d="M13 3v6h5M9 13h6m-6 3h5"/>',
   sheet: '<path fill="white" d="M5 1.8h9l6.5 6.5v12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V3.8A2 2 0 0 1 5 1.8Z"/>' +
     '<path fill="var(--tile)" d="M14 1.8v4.5a2 2 0 0 0 2 2h4.5Z"/><path d="M7.5 12.5h9m-9 4h6"/>',
@@ -263,7 +262,7 @@ export function action(id: string, label: string, primary = false, runId?: strin
   const symbol = actionIcons[id];
   const leading = symbol ? `<span class="icon">${icon(symbol)}</span>` : "";
   const run = runId ? ` data-run="${escapeHtml(runId)}"` : "";
-  const navigation = ["files", "results", "full-report"].includes(id);
+  const navigation = ["files", "results", "full-report", "upload-revision"].includes(id);
   const arrow = navigation ? "" : `<span class="action-arrow icon">${icon("arrow")}</span>`;
   return `<button type="button" class="action${navigation ? " chat-nav-action" : ""}${primary ? " primary" : ""}" data-action="${escapeHtml(id)}"${run}>
     ${leading}<span>${escapeHtml(label)}</span>${arrow}</button>`;
