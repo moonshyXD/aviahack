@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 from typing import Literal
-from .constraints import Limit, consistent
+from .constraints import Limit, consistent, equivalent_unspecified_limits
 from .maintenance import AircraftScope, MAINTENANCE_FORM
 from .review import ExpertReview, ReviewPolicy
 
@@ -44,6 +44,7 @@ class Claim:
     retry_extraction: bool = False
     review_quotes: tuple[str, ...] = ()
     aircraft_scope: AircraftScope | None = None
+    limit_wording: str = ""
 
     def covers(self, instruction: "Claim") -> bool:
         return bool(self.object_id) and self.object_id == instruction.object_id and (
@@ -102,6 +103,7 @@ class Finding:
     requirement_id: str = ""
     basis_indices: tuple[int, ...] = ()
     priority_documents: tuple[str, ...] = ()
+    comparison_pairs: tuple[tuple[int, int], ...] = ()
     object_id: str = ""
 
 
@@ -244,6 +246,15 @@ def compare_interval(
                 return unresolved("Разрешение действия и разрешение пропустить его требуют уточнения.")
         target_label = modal.get(actual, actual)
         expected_label = modal.get(expected, expected)
+    elif equivalent_unspecified_limits((target.claim, *(f.claim for f in decisive))):
+        wording = target.claim.limit_wording
+        uncertain = ranked and not equivalent_unspecified_limits((target.claim, *(f.claim for f in applicable_general)))
+        review = policy.assess(category, "compatible", "uncertain_authority" if uncertain else "")
+        return Finding(case, "compatible", rule, None, evidence,
+                       f"Обе стороны одинаково формулируют предел «{wording}» и задают равную величину.",
+                       category, "info", "high", expert_review=review,
+                       basis_indices=tuple(i for i, e in enumerate(evidence) if any(e == f.evidence for f in decisive)),
+                       priority_documents=priority_documents)
     else:
         try:
             observed = Limit.of(target.claim)
@@ -260,6 +271,11 @@ def compare_interval(
                                     label=f"{limit.label} при длительности такта {factor.label}", unit=factor.unit)
                 limits.append(limit)
         except ValueError as error:
+            if any(c.operator == "unknown" for c in (target.claim, *(f.claim for f in decisive))):
+                finding = unresolved(str(error), "wording_interpretation",
+                                     "Это точное значение, верхняя или нижняя граница? Какой пункт это уточняет?")
+                basis = {f.evidence for f in (*applicable_general, *positive)}
+                return replace(finding, basis_indices=tuple(i for i, e in enumerate(evidence) if e in basis))
             return unresolved(str(error))
         if any(x.dimension != observed.dimension for x in limits):
             category = "units"

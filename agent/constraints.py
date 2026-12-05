@@ -1,6 +1,6 @@
 """Comparison of scalar physical limits expressed in compatible units."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from typing import TYPE_CHECKING
@@ -96,3 +96,17 @@ def consistent(limits: tuple[Limit, ...]) -> bool:
     upper = [x for x in limits if x.operator in {"le", "lt"}]
     return all(lo.value < hi.value or (lo.value == hi.value and lo.operator == "ge" and hi.operator == "le")
                for lo in lower for hi in upper)
+
+
+def equivalent_unspecified_limits(claims) -> bool:
+    """Compare the same stated boundary without assigning it a direction."""
+    if len(claims) < 2 or not claims[0].limit_wording:
+        return False
+    if any(c.operator != "unknown" or c.limit_wording != claims[0].limit_wording for c in claims):
+        return False
+    try:
+        # The temporary equality compares the boundary numbers only.
+        values = [Limit.of(replace(c, operator="eq")) for c in claims]
+    except ValueError:
+        return False
+    return len({(v.dimension, v.value) for v in values}) == 1

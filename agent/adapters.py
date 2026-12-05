@@ -175,7 +175,7 @@ PATTERNS = [(kind, re.compile(pattern, re.I)) for kind, pattern in GRAMMAR.items
 
 
 class GrammarExtractor:
-    version = "local-bilingual-requirements-v19"
+    version = "local-bilingual-requirements-v20"
 
     def extract(self, section: Section, knowledge: Knowledge) -> Claim:
         text = section.text.strip()

@@ -69,4 +69,5 @@ def labelled_measure(section, quantity, normalize):
     obj = normalize(section.object_id) + " / " + subject if section.object_id else subject
     return Claim(role, obj, section.variant, quote=section.text, parameter=parameter,
                  amount=amount, unit=match.lastgroup, operator=op,
-                 priority=section.priority, condition=section.condition, context_sections=contexts)
+                 priority=section.priority, condition=section.condition, context_sections=contexts,
+                 limit_wording=normalize(label) if op == "unknown" else "")

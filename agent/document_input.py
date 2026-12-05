@@ -154,7 +154,7 @@ def amendment_actions(line: str, fields: dict) -> bool:
 def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]]]:
     fields = dict(doc_id="", version="", effective_from="", effective_until="", edition_text="", effective_quote="",
                   amendment_base="", removed=(), retained=(), amendment_uncertain=False,
-                  role="", priority=0, object_id="", variant="", basis="", heading="", metadata_quotes=[])
+                  role="", priority=0, object_id="", variant="", basis="", heading="", title_scope="", title_quote="", metadata_quotes=[])
     remaining = []
     markdown = path.suffix.lower() == ".md"
     for i, raw in enumerate(header.splitlines(), 1):
@@ -169,6 +169,9 @@ def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]
             fields["doc_id"] = fields["doc_id"] or coded_title[1]
         if title:
             fields["heading"] = line
+            qualifier = re.search(r"\b(?:для|кроме|за исключением|при|если|только|без|после|в период|во время|на время|в условиях)\s+.+", line, re.I)
+            if qualifier:
+                fields["title_scope"], fields["title_quote"] = qualifier[0], raw.strip()
             fields["role"], fields["priority"] = DOCUMENT_TYPES[title["kind"].casefold()]
             suffix = line[title.end():].strip(" №:-—")
             if not fields["doc_id"]:
@@ -382,6 +385,14 @@ def generic_record(path, text, warnings, physical_lines=(), markdown_layout=None
         if markdown and (MARKDOWN_HEADING.match(line) or (structured is not None and not meta["role"])):
             row["role"] = "context"
         rows.append(row)
+    if meta["title_scope"] and meta["role"] in {"general", "instruction"}:
+        scope_id = "@title-scope"
+        rows.append(dict(context, section_id=scope_id, text=meta["title_quote"], role="context",
+                         **({"physical_page": 1} if physical_lines else {})))
+        for item in (*rows, *body_rows):
+            if item.get("role") not in {"context", "edition"}:
+                item["condition"] = "; ".join(filter(None, (meta["title_scope"], item.get("condition"))))
+                item["context_sections"] = (scope_id, *item.get("context_sections", ()))
     for item in body_rows:
         body = item["text"].strip()
         if item.get("clause_heading") and not meta["role"]:

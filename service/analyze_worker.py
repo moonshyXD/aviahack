@@ -15,20 +15,34 @@ from agent.review import ExpertReview
 from agent.usecases import Analyzer, BasisGap, Checked, Run, alerts
 
 
+def stored_case(case: Checked):
+    return [asdict(case.finding), sorted(case.watched_docs), [asdict(gap) for gap in case.gaps]]
+
+
+def checked_case(data):
+    finding, docs, gaps = data
+    finding["evidence"] = tuple(Evidence(**e) for e in finding["evidence"])
+    finding["priority_documents"] = tuple(finding.get("priority_documents", ()))
+    finding["basis_indices"] = tuple(finding.get("basis_indices", ()))
+    finding["comparison_pairs"] = tuple(tuple(pair) for pair in finding.get("comparison_pairs", ()))
+    if finding.get("expert_review") is not None:
+        finding["expert_review"] = ExpertReview(**finding["expert_review"])
+    return Checked(Finding(**finding), frozenset(docs), frozenset(BasisGap(**g) for g in gaps))
+
+
 def save_run(run: Run, path: Path) -> None:
     rows = []
     for address, entry in run.entries.items():
         case = run.cases.get(address)
-        decision = None
-        if case:
-            decision = [asdict(case.finding), sorted(case.watched_docs),
-                        [asdict(gap) for gap in case.gaps]]
-        rows.append([asdict(entry), run.source_texts[address], asdict(run.claims[address]), decision])
-    path.write_text(json.dumps([run.context_key, rows], ensure_ascii=False), encoding="utf-8")
+        rows.append([asdict(entry), run.source_texts[address], asdict(run.claims[address]), stored_case(case) if case else None])
+    data = [run.context_key, rows]
+    if run.peer_cases:
+        data.append([stored_case(c) for c in run.peer_cases])
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
 def load_run(path: Path) -> Run:
-    context, rows = json.loads(path.read_text(encoding="utf-8"))
+    context, rows, *extra = json.loads(path.read_text(encoding="utf-8"))
     run = Run(tuple(context), {})
     for entry, text, claim, case in rows:
         address = Address(**entry.pop("address"))
@@ -43,13 +57,9 @@ def load_run(path: Path) -> Run:
         run.claims[address] = Claim(**claim)
         run.source_texts[address] = text
         if case:
-            finding, docs, gaps = case
-            finding["evidence"] = tuple(Evidence(**e) for e in finding["evidence"])
-            finding["priority_documents"] = tuple(finding.get("priority_documents", ()))
-            finding["basis_indices"] = tuple(finding.get("basis_indices", ()))
-            if finding.get("expert_review") is not None:
-                finding["expert_review"] = ExpertReview(**finding["expert_review"])
-            run.cases[address] = Checked(Finding(**finding), frozenset(docs), frozenset(BasisGap(**g) for g in gaps))
+            run.cases[address] = checked_case(case)
+    if extra:
+        run.peer_cases = tuple(checked_case(case) for case in extra[0])
     return run
 
 

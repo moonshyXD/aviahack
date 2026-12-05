@@ -58,8 +58,13 @@ def scope_report(report, comparison, previous_report):
                             {k: f.get("requirement_id", "") for k, f in new.items()})
         events = {a["case_id"]: a for a in report["alerts"]}
         scoped = []
+        def address(e):
+            return e.get("doc_id"), e.get("section_id"), e.get("fragment", "")
+        grouped = {address(e) for f in new.values() for e in f["evidence"] if e.get("role") == "peer_instruction"}
         for key in sorted(old.keys() - set(pairs.values())):
-            reason = "norm_comparison_removed" if old[key]["rule_id"] in {"norm_limits", "norm_priority"} else "instruction_removed"
+            if any(e.get("role") == "target_instruction" and address(e) in grouped for e in old[key]["evidence"]):
+                continue
+            reason = "norm_comparison_removed" if old[key]["rule_id"] in {"norm_limits", "norm_priority", "peer_instructions", "peer_bound"} else "instruction_removed"
             scoped.append(dict(case_id=key, before=old[key], after=None, reason=reason))
         for key, finding in new.items():
             before = old.get(pairs.get(key))

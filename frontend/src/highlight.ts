@@ -46,7 +46,7 @@ export function highlightedQuote(text: string, evidence: Evidence, finding: Find
     tone = "uncertain";
   } else if (
     finding.verdict === "conflict" &&
-    (evidence.role === "target_instruction" || finding.type === "norm_limits")
+    (evidence.role === "target_instruction" || evidence.role === "peer_instruction" || finding.type === "norm_limits")
   ) {
     tone = "disputed";
   } else if (

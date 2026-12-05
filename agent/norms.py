@@ -1,12 +1,12 @@
 """Compare scalar requirements from different documents in the same scope."""
 
-from .constraints import Limit, consistent
+from .constraints import Limit, consistent, equivalent_unspecified_limits
 from .domain import Claim, Finding, SourceFact
 from .review import ReviewPolicy
 
 
-def norm_scope(claim: Claim, *, verified_context: bool = False) -> tuple | None:
-    if (claim.kind != "general" or not claim.object_id or not claim.parameter
+def norm_scope(claim: Claim, *, kind: str = "general", verified_context: bool = False) -> tuple | None:
+    if (claim.kind != kind or not claim.object_id or not claim.parameter
             or claim.aircraft_scope or claim.references or (claim.context_sections and not verified_context) or claim.ambiguous_variant
             or claim.overrides_reference or not (claim.amount or claim.months is not None)):
         return None
@@ -21,6 +21,10 @@ def compare_norms(case_id: str, facts: tuple[SourceFact, ...], policy: ReviewPol
     parameter = facts[0].claim.parameter
     category = "dates" if parameter in {"interval", "deadline"} or parameter.startswith(("duration:", "interval:")) else "numeric"
     docs = ", ".join(sorted({item.doc_id for item in evidence}))
+    if equivalent_unspecified_limits(tuple(f.claim for f in facts)):
+        return Finding(case_id, "compatible", "norm_limits", None, evidence,
+                       "Формулировка предела и его величина совпадают во всех приведённых пунктах.",
+                       category, "info", "high", expert_review=policy.assess(category, "compatible"), requirement_id=case_id)
     try:
         limits = tuple(Limit.of(fact.claim) for fact in facts)
     except ValueError as exc:

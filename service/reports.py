@@ -20,6 +20,8 @@ MEDIA_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 LABELS = {
+    "peer_bound": "Предел в инструкциях",
+    "peer_instructions": "Расхождение между инструкциями",
     "norm_limits": "Совместимость норм", "norm_priority": "Приоритет нормы",
     "norm_comparison_removed": "Оснований для сравнения больше нет",
     "compatible": "Совместимо", "conflict": "Расхождение", "needs_expert": "Требуется решение эксперта",

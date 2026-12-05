@@ -8,6 +8,8 @@ from agent.disclosure import DOC, OBJECTS, SECTION, technical_text
 
 HIDDEN = "[Фрагмент скрыт при выгрузке]"
 RULES = {
+    "peer_bound": "Сопоставление формулировок предела в инструкциях",
+    "peer_instructions": "Несовместимые требования инструкций в одной области применения",
     "general_interval": "Общий срок из применимого регламента",
     "applicable_requirement": "Применимое требование к тому же объекту и параметру",
     "explicit_exception": "Явное исключение для того же объекта и исполнения",
@@ -131,7 +133,14 @@ class ReportView:
         return technical_text(value) or HIDDEN
 
     def rows(self, finding):
-        evidence = finding.get("evidence") or []
+        if finding.get("rule_id") in {"peer_instructions", "peer_bound"}:
+            evidence = finding["evidence"]
+            for i, j in finding["comparison_pairs"]:
+                yield from self.pair_rows(finding, [evidence[i], evidence[j]], (1,))
+        else:
+            yield from self.pair_rows(finding, finding.get("evidence") or [], finding.get("basis_indices"))
+
+    def pair_rows(self, finding, evidence, basis_indices):
         first = evidence[0] if evidence else {}
         rule = finding.get("rule_id")
         rule_label = RULES.get(rule)
@@ -139,8 +148,8 @@ class ReportView:
         if priority and rule_label:
             rule_label += ". Приоритет: " + ", ".join(priority)
         rest = evidence[1:]
-        if finding.get("basis_indices"):
-            others = [evidence[i] for i in dict.fromkeys(finding["basis_indices"]) if 0 < i < len(evidence)]
+        if basis_indices:
+            others = [evidence[i] for i in dict.fromkeys(basis_indices) if 0 < i < len(evidence)]
         elif rule in {"norm_limits", "norm_priority"}:
             others = [e for e in rest if e.get("doc_id") != first.get("doc_id")]
         else:

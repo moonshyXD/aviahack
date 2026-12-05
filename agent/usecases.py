@@ -9,6 +9,7 @@ import json
 
 from .domain import Address, Claim, Evidence, Finding, SourceFact, align_cases, compare_interval
 from .norms import compare_norms, norm_scope
+from .peer_instructions import peer_findings
 from .ports import CandidateSearch, EditionArchive, Entry, Extractor, Knowledge, Section, Snapshot
 from .review import ReviewPolicy
 
@@ -64,12 +65,14 @@ class Run:
     trace: list[Read] = field(default_factory=list)
     work: Work = field(default_factory=Work)
     source_texts: dict[Address, str] = field(default_factory=dict)
+    peer_cases: tuple[Checked, ...] = ()
 
     def findings(self) -> tuple[Finding, ...]:
         return tuple(sorted((c.finding for c in self.results()), key=lambda f: f.case_id))
 
     def results(self) -> tuple[Checked, ...]:
-        return tuple(self.cases.values())
+        grouped = {e.address for c in self.peer_cases for e in c.finding.evidence if e.role == "peer_instruction"}
+        return tuple(case for address, case in self.cases.items() if address not in grouped) + self.peer_cases
 
 
 def index_manifest(entries: tuple[Entry, ...]) -> dict[Address, Entry]:
@@ -529,6 +532,25 @@ def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, polic
         run.work.checked += 1
 
 
+def compare_unreferenced_instructions(run, policy, norm_files):
+    candidates = []
+    for address, checked in run.cases.items():
+        claim = run.claims[address]
+        if claim.kind != "instruction" or checked.gaps != {BasisGap("ссылка на регламент")}:
+            continue
+        evidence = checked.finding.evidence
+        if not evidence or evidence[0].role != "target_instruction" or not evidence[0].source_file:
+            continue
+        if norm_files is not None and evidence[0].source_file not in norm_files:
+            continue
+        if any(e.role != "applicability_context" for e in evidence[1:]):
+            continue
+        if set(claim.context_sections) != {e.section_id for e in evidence[1:]}:
+            continue
+        candidates.append((claim, evidence[0], evidence[1:]))
+    return tuple(Checked(f, frozenset(e.doc_id for e in f.evidence)) for f in peer_findings(candidates, policy))
+
+
 class Analyzer:
     def __init__(
         self, knowledge: Knowledge, extractor: Extractor,
@@ -541,7 +563,7 @@ class Analyzer:
     def analyze(self, snapshot: Snapshot, previous: Run | None = None, *, norm_files: set[str] | None = None) -> Run:
         key = (
             snapshot.analysis_date, self.knowledge.fingerprint, self.knowledge.catalog_version,
-            self.extractor.version, "document-policy-v11",
+            self.extractor.version, "document-policy-v12",
         )
         if previous and previous.context_key[1:] != key[1:]:
             previous = None
@@ -605,6 +627,7 @@ class Analyzer:
             run.cases[address] = replace(checked, finding=replace(checked.finding, requirement_id=identity,
                                                                   object_id=claim.object_id))
         check_standalone_norms(run, previous, reader, self.knowledge.review_policy, search, norm_files)
+        run.peer_cases = compare_unreferenced_instructions(run, self.knowledge.review_policy, norm_files)
         return run
 
 
@@ -642,13 +665,16 @@ def alerts(old: Run, new: Run) -> tuple[Alert, ...]:
     current = {case.finding.case_id: case for case in new.results()}
     aligned = align_cases({k: c.finding.requirement_id for k, c in previous.items()},
                           {k: c.finding.requirement_id for k, c in current.items()})
+    grouped = {e.address for c in new.peer_cases for e in c.finding.evidence if e.role == "peer_instruction"}
     removed = previous.keys() - set(aligned.values())
     for case_id in sorted(removed | current.keys()):
         prior = previous.get(aligned.get(case_id, case_id))
         before = prior.finding if prior else None
         after = current[case_id].finding if case_id in current else None
         if after is None:
-            reason = "norm_comparison_removed" if before.rule_id in {"norm_limits", "norm_priority"} else "instruction_removed"
+            if any(e.role == "target_instruction" and e.address in grouped for e in before.evidence):
+                continue
+            reason = "norm_comparison_removed" if before.rule_id in {"norm_limits", "norm_priority", "peer_instructions", "peer_bound"} else "instruction_removed"
         elif before is None:
             if after.verdict == "compatible" and not (after.expert_review and after.expert_review.required):
                 continue
