@@ -1,6 +1,6 @@
 import * as api from "./agent";
 import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
-import { highlightedQuote } from "./highlight";
+import { highlightedQuote, highlightedProposal } from "./highlight";
 import { citationLabel, docTitle, explainFinding, findingAddress, target } from "./presentation";
 import { runLabel } from "./reader";
 import { escapeHtml as e, select } from "./ui";
@@ -104,7 +104,7 @@ function findingRow(run: api.Snapshot, f: api.Finding) {
       <blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>`
         : ""
     }
-    ${c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предложение агента</span><p>${e(c.proposal)}</p></div>` : ""}
+    ${c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предложение агента</span><p>${highlightedProposal(c.proposal, f.type)}</p></div>` : ""}
     <p class="case-reason">${e(explainFinding(f))}</p>
     ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}
     ${last ? `<p class="saved-choice">Решение редактора · <strong>${e(decisionLabels[last.action])}</strong>${last.action === "modified" ? "<br>" + e(last.after_text) : ""}</p>` : ""}

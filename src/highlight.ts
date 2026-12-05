@@ -6,6 +6,25 @@ const quantity =
   /(?<![\p{L}\p{N}.,])(?:[≤≥<>]=?\s*|не (?:более|менее)\s+)?\d+(?:[.,]\d+)?[ \t\u00a0]*(?:мг|г|кг|мм|см|м|мл|л|мс|мин|ч|%|mg|g|kg|mm|cm|m|ml|l|ms|min|h)(?![\p{L}\p{N}])/giu;
 const valuePatterns: Record<string, RegExp> = { dates: months, numeric: quantity, units: quantity };
 
+function singleValue(text: string, type: string) {
+  const pattern = valuePatterns[type];
+  const matches = pattern ? Array.from(text.matchAll(pattern)) : [];
+  return matches.length === 1 ? matches[0][0] : undefined;
+}
+
+function mark(text: string, snippet: string, offset: number, tone: string, compact: boolean) {
+  return (
+    escapeHtml(text.slice(0, offset)) +
+    `<mark class="quoted-value ${tone}${compact ? " scalar" : ""}">${escapeHtml(snippet)}</mark>` +
+    escapeHtml(text.slice(offset + snippet.length))
+  );
+}
+
+export function highlightedProposal(text: string, type: string) {
+  const value = singleValue(text, type);
+  return value ? mark(text, value, text.indexOf(value), "confirmed", true) : escapeHtml(text);
+}
+
 // An evidence fragment ID identifies a requirement; only the verbatim quote locates its text.
 export function highlightedQuote(text: string, evidence: Evidence, finding: Finding) {
   const quote = evidence.quote;
@@ -18,9 +37,8 @@ export function highlightedQuote(text: string, evidence: Evidence, finding: Find
       "</mark>"
     );
   }
-  const pattern = valuePatterns[finding.type];
-  const matches = pattern ? Array.from(quote.matchAll(pattern)) : [];
-  const snippet = matches.length === 1 ? matches[0][0] : quote;
+  const value = singleValue(quote, finding.type);
+  const snippet = value ?? quote;
   const offset = start + quote.indexOf(snippet);
   let tone = "confirmed";
   if (finding.verdict === "needs_expert") {
@@ -36,13 +54,5 @@ export function highlightedQuote(text: string, evidence: Evidence, finding: Find
   ) {
     tone = "context";
   }
-  return (
-    escapeHtml(text.slice(0, offset)) +
-    '<mark class="quoted-value ' +
-    tone +
-    '">' +
-    escapeHtml(snippet) +
-    "</mark>" +
-    escapeHtml(text.slice(offset + snippet.length))
-  );
+  return mark(text, snippet, offset, tone, value !== undefined);
 }

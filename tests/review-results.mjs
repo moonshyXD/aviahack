@@ -91,11 +91,12 @@ test("Фильтры, цитаты, три решения и полный экс
   const row = card(page);
   assert.equal(await page.locator(".result-card").count(), 3);
   assert.equal(await row.locator("mark.disputed").innerText(), "24 месяца");
+  assert.equal(await row.locator(".proposed-wording mark").innerText(), "18 месяцев");
   assert.equal(await card(page, "D17/47").locator("mark.disputed").innerText(), "2400 г");
   assert.equal(await card(page, "D17/46").locator("mark.confirmed").innerText(), "18 месяцев");
   assert.equal(await card(page, "D17/46").locator(".finding-actions button").count(), 0);
   assert.equal(
-    await row.locator("mark").evaluate((el) => getComputedStyle(el).textDecorationLine),
+    await row.locator("mark.disputed").evaluate((el) => getComputedStyle(el).textDecorationLine),
     "underline",
   );
   const colors = await row
@@ -291,4 +292,50 @@ test("Конкурентные записи, повтор после публи�
   assert.match(await archived.locator("#results-status").innerText(), /Архивная редакция/);
   assert.equal(await archived.locator(".finding-actions button").count(), 0);
   assert.deepEqual((await request("/runs/" + run.run_id + "/export/json")).decisions, [event]);
+});
+
+test("Спорный адрес подсвечивает пункт целиком, нехватка источника ведёт к вопросу эксперту", async (t) => {
+  const cedar = await createRun();
+  const page = await open(t, cedar);
+  // A historical text can contain the same evidence quote twice within its numbered section.
+  await page.route("**/files/P84.txt", async (route) => {
+    const response = await route.fetch();
+    const text = await response.text();
+    const repeated = text.replace(/^(73\. )(.+)$/m, "$1$2 $2");
+    assert.notEqual(repeated, text);
+    await route.fulfill({ response, body: repeated });
+  });
+  await card(page)
+    .getByRole("button", { name: /Приложение P84/ })
+    .click();
+  const quote = page.locator('.is-cited[data-point="73"] blockquote');
+  await quote.locator("mark.context").waitFor();
+  assert.equal(await quote.locator("mark").innerText(), await quote.innerText());
+
+  const frost = await request(
+    "/sets",
+    {
+      name: "Иней · проверка журнала",
+      operation_id: randomUUID(),
+      analysis_date: "2026-04-01",
+      files: [file("D53.txt", await sample("D53.txt")), file("R42.txt", await sample("R42.txt"))],
+    },
+    201,
+  );
+  const review = await open(t, frost, 390);
+  const conflict = review.locator(".result-card").filter({ hasText: "Нужен эксперт" }).first();
+  assert.deepEqual(await conflict.locator(".finding-actions button").allTextContents(), [
+    "Передать эксперту",
+  ]);
+  assert.equal(
+    await conflict.locator("mark.uncertain").evaluate((el) => getComputedStyle(el).textDecorationStyle),
+    "dashed",
+  );
+  await control(conflict, "referred").click();
+  await saved(review);
+  const report = await request("/runs/" + frost.run_id + "/export/json");
+  const event = report.decisions[0];
+  assert.equal(event.action, "referred");
+  assert.ok(event.question.trim());
+  assert.equal(event.after_text, event.before_text);
 });
