@@ -43,7 +43,7 @@ def review_case(finding):
     actions = []
     if finding["verdict"] == "conflict" and proposal:
         actions = ["accepted", "rejected", "modified"]
-    if finding["verdict"] in {"conflict", "needs_expert"}:
+    if finding["verdict"] in {"conflict", "needs_expert"} or review.get("required"):
         actions.append("referred")
     return dict(case_id=finding["case_id"], source_file=target.get("source_file", ""),
                 doc_id=target.get("doc_id", ""), section_id=target.get("section_id", ""),

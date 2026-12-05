@@ -98,6 +98,9 @@ class Finding:
     proposal: str | None = None
     expert_review: ExpertReview | None = None
     requirement_id: str = ""
+    basis_indices: tuple[int, ...] = ()
+    priority_documents: tuple[str, ...] = ()
+    object_id: str = ""
 
 
 def align_cases(previous: dict[str, str], current: dict[str, str]) -> dict[str, str]:
@@ -168,6 +171,7 @@ def compare_interval(
         rank = max(f.claim.priority for f in decisive)
         decisive = tuple(f for f in decisive if f.claim.priority == rank)
         ranked = len(decisive) < len(applicable_general)
+    priority_documents = tuple(sorted({f.evidence.doc_id for f in decisive})) if ranked else ()
     decisive = tuple(f for f in (*decisive, *supporting)
                      if f.evidence.address not in overridden)
     if not decisive:
@@ -269,5 +273,7 @@ def compare_interval(
         ids = ", ".join(sorted({f.evidence.doc_id for f in general}))
         review = policy.assess(category, verdict, "uncertain_authority",
                                f"Какой из документов ({ids}) имеет приоритет для этого требования на дату проверки?")
+    basis = {fact.evidence for fact in decisive}
     return Finding(case, verdict, rule, recommendation if not compatible else None, evidence,
-                   reason, category, "info" if compatible else "medium", "high", proposal, review)
+                   reason, category, "info" if compatible else "medium", "high", proposal, review,
+                   basis_indices=tuple(i for i, item in enumerate(evidence) if item in basis), priority_documents=priority_documents)

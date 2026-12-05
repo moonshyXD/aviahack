@@ -30,7 +30,8 @@ test("Проверить набор находит внутреннее расх
   const run = new URL(page.url()).searchParams.get("run");
   const base = "/api/runs/" + run;
   const exported = await (await page.request.get(base + "/export/json")).json();
-  const report = exported.report;
+  assert.deepEqual(Object.keys(exported), ["findings"]);
+  const { report } = await (await page.request.get(base)).json();
   assert.equal(report.comparison.status, "ready", report.comparison.error);
   assert.equal(report.retrieval.dense_model, "bge-m3", report.retrieval.warnings.join(", "));
   const findings = report.findings.filter(f => f.verdict === "conflict");
@@ -49,8 +50,10 @@ test("Проверить набор находит внутреннее расх
   await page.locator("#report-format").selectOption("json");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator('[data-review="download"]').click()]);
   const reviewed = JSON.parse(await readFile(await download.path(), "utf8"));
-  assert.ok(reviewed.decisions.some(event => event.case_id === cross.case_id && event.action === "accepted"));
-  assert.deepEqual(reviewed.report.comparison, report.comparison);
+  assert.ok(reviewed.findings.some(row => row.doc_b === "EASA AD 2024-0053" && row.unification.startsWith("Редактор принял правку.")));
+  assert.equal(reviewed.findings.length, exported.findings.length);
+  const journal = await (await page.request.get(base + "/decisions")).json();
+  assert.ok(journal.items.some(event => event.case_id === cross.case_id && event.action === "accepted"));
   await page.locator('#results [data-review="close"]').click();
   await page.locator("#reply").fill("Прочитай страницу 2 оригинала " + pdf.source_file);
   await page.locator("#reply-send").click();

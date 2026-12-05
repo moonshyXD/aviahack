@@ -29,8 +29,8 @@ def analyze(docs, day, client):
                     files=[source(n, t) for n, t in docs.items()])
         run = client.request("POST", "/api/sets", body, status=(200, 201))["run_id"]
         saved = client.request("GET", f"/api/runs/{run}/export/json")
-        assert saved["report"] == client.request("GET", f"/api/runs/{run}")["report"]
-        return saved["report"]
+        assert set(saved) == {"findings"}
+        return client.request("GET", f"/api/runs/{run}")["report"]
     with tempfile.TemporaryDirectory() as tmp:
         for name, value in docs.items():
             (Path(tmp) / name).write_text(value, encoding="utf-8")

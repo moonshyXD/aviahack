@@ -88,7 +88,7 @@ class ModelExtractionTests(unittest.TestCase):
             provider = configured_extractor("deepseek").provider
             with patch.object(provider._http, "open", side_effect=OSError) as send:
                 with self.assertRaises(ProviderError):
-                    provider.read("test", "general", 10)
+                    provider.read(self.text.format(3), "general", 10)
             request = send.call_args.args[0]
             self.assertEqual(request.full_url, "https://ai.itmai.ru/v1/chat/completions")
             payload = json.loads(request.data)
@@ -122,6 +122,22 @@ class ModelExtractionTests(unittest.TestCase):
             self.assertEqual(len(edited["llm_extraction"]["verified"]), 2)
             self.assertTrue(edited["alerts"])
             self.assertNotIn("test-key", json.dumps(report))
+
+    def test_private_clause_never_leaves_process_or_consumes_provider_budget(self):
+        secret = "sample.person@example.invalid"
+        (self.docs / "i.txt").write_text("Инструкция I901\n1. " + self.text.format(4) + " Контакт: " + secret)
+        with mock_api(completion) as (url, calls), patch.dict(os.environ, {
+            "DEEPSEEK_API_KEY": "test-key", "DEEPSEEK_BASE_URL": url
+        }):
+            ex = configured_extractor("deepseek")
+            self.run_with(ex)
+            self.assertTrue(any(event["status"] == "privacy_withheld" for event in ex.events))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(ex.calls, 1)
+            self.assertNotIn(secret, repr(calls))
+            with self.assertRaisesRegex(ProviderError, "privacy_withheld"):
+                ex.provider.read(self.text.format(4) + secret, "general", 2)
+            self.assertEqual(len(calls), 1)
 
     def test_untrusted_or_unverifiable_spans_never_become_compatible(self):
         self.target(3)
@@ -200,4 +216,4 @@ class ModelExtractionTests(unittest.TestCase):
                                   (401, {"error":"secret text from upstream"}, "http_401")]:
             with self.subTest(code=code, why=why), mock_api(lambda _: (code, result)) as (url, _):
                 with self.assertRaisesRegex(ProviderError, "^"+why+"$"):
-                    DeepSeek("test-key", "deepseek-flash", url+"/chat/completions").read("test", "general", 2)
+                    DeepSeek("test-key", "deepseek-flash", url+"/chat/completions").read(self.text.format(3), "general", 2)

@@ -52,10 +52,10 @@ function openGuidedSources(run: api.Snapshot, finding: api.Finding) {
     return;
   }
   openDialog(findingAddress(finding), "Источники", `<section class="source-queue" data-case="${e(finding.case_id)}">
-    <div class="source-stage"><div class="source-cover"><span aria-hidden="true">${icon("sheet")}</span><strong data-source-title></strong></div></div>
-    <div class="gallery-controls" aria-label="Переключение источников">
-      <button type="button" data-prev aria-label="Предыдущий источник">←</button><output aria-live="polite"></output>
-      <button type="button" data-next aria-label="Следующий источник">→</button></div>
+    <div class="source-stage"><span class="source-icon" aria-hidden="true">${icon("sheet")}</span><strong data-source-title></strong></div>
+    <div class="gallery-controls" role="group" ${sources.length === 1 ? "hidden" : ""} aria-label="Переключение источников">
+      <button type="button" data-prev aria-label="Предыдущий источник">${icon("arrow")}</button><output aria-live="polite"></output>
+      <button type="button" data-next aria-label="Следующий источник">${icon("arrow")}</button></div>
     <p class="source-address"></p><blockquote></blockquote>
     <details class="fold-control"><summary>Подробности сверки</summary>${details}</details>
     <footer><button type="button" data-run="${e(run.run_id)}">Открыть документ</button></footer></section>`, "side");

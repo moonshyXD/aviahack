@@ -43,7 +43,7 @@ def main():
     assert any(line in e["quote"] for e in now["evidence"])
     event, = [e for e in client.request("GET", "/api/alerts")["items"] if e["run_id"] == revised["run_id"]]
     assert event["case_id"] == card["case_id"] and event["reason"] == "decision_changed"
-    assert client.request("GET", f"/api/runs/{rid}/export/json")["report"] == previous
+    assert client.request("GET", f"/api/runs/{rid}")["report"] == previous
     print("PASS compatible -> needs_expert, one alert, immutable original report")
 
 

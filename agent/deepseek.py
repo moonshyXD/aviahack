@@ -1,10 +1,13 @@
 """DeepSeek JSON-mode adapter. Only the clause text and its local role leave the process."""
 import json
 import os
+
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from .disclosure import technical_text
 
 
 DEFAULT_MODEL = "deepseek-flash"
@@ -58,6 +61,8 @@ class DeepSeek:
         self._http = build_opener(NoRedirect())
 
     def read(self, text, role, timeout):
+        if role not in {"general", "instruction", "easa_text"} or technical_text(text) is None:
+            raise ProviderError("privacy_withheld")
         prompt = PROMPT + "\n" + EASA_REVIEW if role == "easa_text" else PROMPT
         data = {"model": self.model, "messages": [
             {"role": "system", "content": prompt},

@@ -505,7 +505,8 @@ def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, polic
             run.work.reused_findings += 1
             continue
         facts = tuple(source_fact(a, run, reader) for a in addresses)
-        run.cases[anchor] = Checked(compare_norms(case_id, facts, policy), documents)
+        finding = replace(compare_norms(case_id, facts, policy), object_id=facts[0].claim.object_id)
+        run.cases[anchor] = Checked(finding, documents)
         run.work.checked += 1
 
 
@@ -582,7 +583,8 @@ class Analyzer:
                 run.work.checked += 1
             checked = run.cases[address]
             identity = run.entries[address].requirement_id or case_id
-            run.cases[address] = replace(checked, finding=replace(checked.finding, requirement_id=identity))
+            run.cases[address] = replace(checked, finding=replace(checked.finding, requirement_id=identity,
+                                                                  object_id=claim.object_id))
         check_standalone_norms(run, previous, reader, self.knowledge.review_policy, search, norm_files)
         return run
 

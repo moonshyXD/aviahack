@@ -19,9 +19,8 @@ def upload(name, data, **metadata):
 def inspect_run(http, run, name, expected):
     path = "/api/runs/" + run["run_id"]
     files = http.get(path + "/files")["items"]
-    saved = http.get(path + "/export/json")
-    assert saved["files"] == files
-    assert saved["report"] == http.get(path)["report"]
+    saved = http.get(path)
+    assert set(http.get(path + "/export/json")) == {"findings"}
     entry, = [f for f in files if f["name"] == name]
     document, = [d for d in saved["report"]["documents"] if d["source_file"] == name]
     for field, value in expected.items():
@@ -71,7 +70,7 @@ def check_manual_upload(http, directory, row):
     run = http.request("POST", "/api/sets", request, 201)
     expected = dict(source_url=url, observed_at=instant, title=None, provenance_kind="user")
     initial_path = inspect_run(http, run, name, expected)
-    readable_exports(http, initial_path, url, "Источник зафиксирован: " + instant, "Сведения об источнике указаны при загрузке.")
+    readable_exports(http, initial_path, "Адрес источника не указан.", "Источник зафиксирован: " + instant, "Сведения об источнике указаны при загрузке.")
     replay = dict(request, files=[dict(user_file, observed_at=instant)])
     assert http.request("POST", "/api/sets", replay)["run_id"] == run["run_id"]
     http.request("POST", "/api/sets", dict(request, files=[dict(user_file, observed_at="2024-01-01T00:00:00Z")]), 409)

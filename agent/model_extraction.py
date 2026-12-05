@@ -9,6 +9,7 @@ from time import monotonic
 from .action_deadlines import NUMBERS, parse_action_deadline
 from .adapters import GrammarExtractor
 from .deepseek import DEFAULT_MODEL, ITMAI_COMPLETIONS, DeepSeek, ProviderError, endpoint
+from .disclosure import technical_text
 from .document_input import DocumentSection
 from .natural import NUMBER_WORDS
 
@@ -130,6 +131,8 @@ class ModelExtractor:
                  "fragment": section.entry.address.fragment}
         if len(text) > 4800:
             event["status"] = "too_long"
+        elif technical_text(text) is None:
+            event["status"] = "privacy_withheld"
         elif self.failed:
             event["status"] = "provider_unavailable"
         elif self.calls >= self.max_calls or self.remaining < 1:
@@ -168,7 +171,7 @@ class ModelExtractor:
             finally:
                 self.remaining -= monotonic() - start
         self.events.append(event)
-        if event["status"] not in {"accepted", "unverified", "needs_context", "too_long"}:
+        if event["status"] not in {"accepted", "unverified", "needs_context", "too_long", "privacy_withheld"}:
             return replace(base, retry_extraction=True)
         return base
 
@@ -179,7 +182,9 @@ class ModelExtractor:
                    if claim.extraction_spans]
         report["llm_extraction"] = {"provider": "deepseek", "model": self.provider.model,
                                     "calls": self.calls, "counts": counts, "clauses": list(self.events), "verified": origins}
-        if any(status != "accepted" for status in counts):
+        if counts.get("privacy_withheld"):
+            report["warnings"].append(f"Обработаны только локально: {counts['privacy_withheld']} пунктов. Текст этих пунктов не разрешён для отправки в DeepSeek.")
+        if any(status not in {"accepted", "privacy_withheld"} for status in counts):
             report["warnings"].append("Дополнительный разбор DeepSeek не подтвердил часть требований: " +
                                       ", ".join(f"{key}={value}" for key, value in counts.items() if key != "accepted") + ".")
 
@@ -193,7 +198,7 @@ def extractor_version(mode=None):
         return GrammarExtractor.version
     model = os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL
     tag = sha256(endpoint().encode()).hexdigest()[:12]
-    return f"{GrammarExtractor.version}+deepseek-v2/{model}/{tag}"
+    return f"{GrammarExtractor.version}+deepseek-v3/{model}/{tag}"
 
 
 def configured_extractor(mode=None):

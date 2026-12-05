@@ -41,6 +41,8 @@ def load_run(path: Path) -> Run:
         if case:
             finding, docs, gaps = case
             finding["evidence"] = tuple(Evidence(**e) for e in finding["evidence"])
+            finding["priority_documents"] = tuple(finding.get("priority_documents", ()))
+            finding["basis_indices"] = tuple(finding.get("basis_indices", ()))
             if finding.get("expert_review") is not None:
                 finding["expert_review"] = ExpertReview(**finding["expert_review"])
             run.cases[address] = Checked(Finding(**finding), frozenset(docs), frozenset(BasisGap(**g) for g in gaps))

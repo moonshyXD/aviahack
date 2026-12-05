@@ -28,7 +28,8 @@ def main():
                          operation_id=str(uuid4()), analysis_date="2024-04-01", files=files), status=(201,))["run_id"]
     contents = {fmt: client.request("GET", f"/api/runs/{rid}/export/{fmt}", binary=True)
                 for fmt in ("json", "html", "docx")}
-    report = json.loads(contents["json"])["report"]
+    assert set(json.loads(contents["json"])) == {"findings"}
+    report = client.request("GET", f"/api/runs/{rid}")["report"]
     page, word = readable_quotes(contents["html"], contents["docx"])
     cards = {card["case_id"]: card for card in report["findings"]}
     assert {key: c["verdict"] for key, c in cards.items()} == {

@@ -205,9 +205,12 @@ test("Фильтры, цитаты, три решения и полный экс
     await download.saveAs(join(dir, "report." + format));
   }
   const json = JSON.parse(await readFile(join(dir, "report.json"), "utf8"));
-  assert.equal(json.run_id, run.run_id);
-  assert.deepEqual(json.report.findings, original.report.findings);
-  assert.deepEqual(json.decisions, journal.items);
+  assert.deepEqual(Object.keys(json), ["findings"]);
+  const row41 = json.findings.find(f => f.doc_a === "D17" && f.section_a === "41");
+  assert.deepEqual(Object.keys(row41).sort(), ["doc_a", "section_a", "doc_b", "section_b", "object", "type",
+    "rule_applied", "unification", "quote_a", "quote_b"].sort());
+  assert.equal(row41.doc_b, "P84");
+  assert.equal(row41.quote_b, original.report.findings[0].evidence.find(ev => ev.doc_id === "P84").quote);
   const htmlText = await page.evaluate(
     (html) => new DOMParser().parseFromString(html, "text/html").body.textContent,
     await readFile(join(dir, "report.html"), "utf8"),
@@ -231,9 +234,11 @@ test("Фильтры, цитаты, три решения и полный экс
   for (const content of [htmlText, doc.stdout]) {
     for (const f of original.report.findings) assert.ok(content.includes(f.case_id));
     for (const ev of journal.items) {
-      for (const value of [ev.before_text, ev.after_text, ev.created_at, ev.source_file])
+      for (const value of [ev.created_at, ev.source_file])
         assert.ok(content.includes(value), value);
     }
+    assert.ok(content.includes(row41.quote_a) && content.includes(row41.quote_b));
+    assert.ok(!content.includes(wording));
     assert.ok(content.includes("Журнал решений редактора"));
   }
   const mobile = await open(t, run, 320);
@@ -346,7 +351,7 @@ test("Конкурентные записи, повтор после публи�
   const archived = await open(t, run);
   assert.match(await archived.locator("#results-status").innerText(), /Архивная редакция/);
   assert.equal(await archived.locator(".finding-actions button").count(), 0);
-  assert.deepEqual((await request("/runs/" + run.run_id + "/export/json")).decisions, [event]);
+  assert.deepEqual((await request("/runs/" + run.run_id + "/decisions")).items, [event]);
 });
 
 test("Спорный адрес подсвечивает пункт целиком, нехватка источника ведёт к вопросу эксперту", async (t) => {
@@ -393,8 +398,8 @@ test("Спорный адрес подсвечивает пункт целико
   );
   await control(conflict, "referred").click();
   await saved(review);
-  const report = await request("/runs/" + frost.run_id + "/export/json");
-  const event = report.decisions[0];
+  const journal = await request("/runs/" + frost.run_id + "/decisions");
+  const event = journal.items[0];
   assert.equal(event.action, "referred");
   assert.ok(event.question.trim());
   assert.equal(event.after_text, event.before_text);
@@ -620,6 +625,7 @@ test("Приветствие выделяет название комплект�
   await page.locator("#reply").fill("Привет");
   await page.locator("#reply").press("Enter");
   const summary = page.locator(".pack-summary").filter({ hasText: "Здравствуйте!" }).last();
+  await summary.waitFor();
   assert.deepEqual(await summary.locator("strong").allTextContents(), ["Открыт комплект", "Файлов", "Дата сверки"]);
   assert.match(await summary.innerText(), /Файлов: 3/);
   assert.equal(await summary.locator("time").innerText(), "01.04.2026");

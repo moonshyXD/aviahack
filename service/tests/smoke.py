@@ -178,8 +178,9 @@ def check_exports(http, run_path):
 
     saved = http.get(run_path)
     payload = http.get(run_path + "/export/json")
-    assert payload["run_id"] == saved["run_id"] and payload["report"] == saved["report"]
-    assert payload["files"] == http.get(run_path + "/files")["items"]
+    assert set(payload) == {"findings"}
+    assert len(payload["findings"]) == len(saved["report"]["findings"])
+    assert all(row["quote_a"] in [e["quote"] for f in saved["report"]["findings"] for e in f["evidence"]] for row in payload["findings"])
     page = VisibleText()
     page.feed(http.request("GET", run_path + "/export/html", raw=True).decode())
     with ZipFile(BytesIO(http.request("GET", run_path + "/export/docx", raw=True))) as doc:

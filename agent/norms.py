@@ -50,7 +50,8 @@ def compare_norms(case_id: str, facts: tuple[SourceFact, ...], policy: ReviewPol
                               for fact, limit in governing)
             return Finding(case_id, "conflict", "norm_priority", None, evidence, reason, category, "medium", "high",
                            f"Привести подчинённые требования в соответствие с {basis}.",
-                           policy.assess(category, "conflict"), case_id)
+                           policy.assess(category, "conflict"), case_id,
+                           priority_documents=tuple(sorted({fact.evidence.doc_id for fact, _ in governing})))
 
     question = f"Какое из требований ({docs}) действует для этого объекта и на каком основании?"
     return Finding(case_id, "conflict", "norm_limits", None, evidence, reason, category, "medium", "high",
