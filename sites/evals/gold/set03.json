@@ -1,0 +1,33 @@
+{
+  "sources": {
+    "p92": {
+      "doc_id": "R42",
+      "version": "4",
+      "required_fragments": [
+        "Интервал контроля: 8 месяцев",
+        "Исключения: приложение P16"
+      ]
+    },
+    "p31": {
+      "doc_id": "D53",
+      "version": "7",
+      "required_fragments": [
+        "Исполнение Г",
+        "Интервал контроля: 8 месяцев",
+        "Основание: регламент R42"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case_id": "p31",
+      "verdict": "needs_expert",
+      "rule_id": "missing_evidence",
+      "recommended_months": null,
+      "sources": [
+        "p31",
+        "p92"
+      ]
+    }
+  ]
+}

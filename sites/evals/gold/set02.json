@@ -1,0 +1,41 @@
+{
+  "sources": {
+    "p58": {
+      "doc_id": "P37",
+      "version": "6",
+      "required_fragments": [
+        "Исключение не распространяется на исполнение В"
+      ]
+    },
+    "p35": {
+      "doc_id": "I22",
+      "version": "5",
+      "required_fragments": [
+        "Исполнение В",
+        "Интервал контроля: 15 месяцев",
+        "Основание: регламент R25"
+      ]
+    },
+    "p17": {
+      "doc_id": "R25",
+      "version": "2",
+      "required_fragments": [
+        "Интервал контроля: 9 месяцев",
+        "Исключения: приложение P37"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case_id": "p35",
+      "verdict": "conflict",
+      "rule_id": "general_interval",
+      "recommended_months": 9,
+      "sources": [
+        "p35",
+        "p17",
+        "p58"
+      ]
+    }
+  ]
+}

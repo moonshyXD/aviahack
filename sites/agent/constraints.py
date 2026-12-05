@@ -1,0 +1,82 @@
+"""Comparison of scalar physical limits expressed in compatible units."""
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
+from typing import TYPE_CHECKING
+from datetime import date
+
+if TYPE_CHECKING:
+    from .domain import Claim
+
+
+_UNITS = {}
+for dimension, unit, scale, aliases in (
+    ("length", "мм", 1, ("mm", "мм")),
+    ("length", "см", 10, ("cm", "см")),
+    ("length", "м", 1000, ("m", "м")),
+    ("mass", "г", 1, ("g", "г")),
+    ("mass", "кг", 1000, ("kg", "кг")),
+    ("time", "мин", 1, ("min", "мин")),
+    ("time", "ч", 60, ("h", "ч")),
+    ("calendar", "мес.", 1, ("calendar_month", "month", "мес", "месяц")),
+    ("calendar", "г.", 12, ("year", "год")),
+    ("days", "сут.", 1, ("day", "день", "сутки", "дн")),
+    ("cycles", "цикл", 1, ("cycle", "цикл")),
+    ("percent", "%", 1, ("%", "percent")),
+):
+    for alias in aliases:
+        _UNITS[alias] = (dimension, unit, scale)
+
+_SIGNS = {"eq": "=", "le": "≤", "lt": "<", "ge": "≥", "gt": ">"}
+
+
+@dataclass(frozen=True)
+class Limit:
+    dimension: str
+    value: Fraction
+    operator: str
+    label: str
+    unit: str
+
+    @classmethod
+    def of(cls, claim: "Claim") -> "Limit":
+        raw = claim.amount or (str(claim.months) if claim.months is not None else "")
+        if claim.parameter == "deadline" and claim.operator in _SIGNS:
+            day = date.fromisoformat(raw)
+            return cls("date", Fraction(day.toordinal()), claim.operator,
+                       f"{_SIGNS[claim.operator]} {day:%d.%m.%Y}", "date")
+        unit = claim.unit or ("calendar_month" if claim.months is not None else "")
+        spec = _UNITS.get(unit.casefold().strip().rstrip("."))
+        if not spec or claim.operator not in _SIGNS or len(raw) > 80:
+            raise ValueError("Неизвестны единица измерения или оператор ограничения.")
+        try:
+            value = Decimal(raw.replace(",", "."))
+        except InvalidOperation as error:
+            raise ValueError("Не удалось определить числовое значение.") from error
+        if not value.is_finite() or abs(value.as_tuple().exponent) > 80:
+            raise ValueError("Число выходит за поддерживаемую точность.")
+        dimension, display, scale = spec
+        return cls(dimension, Fraction(value) * scale, claim.operator,
+                   f"{_SIGNS[claim.operator]} {raw} {display}", display)
+
+    def permits(self, other: "Limit") -> bool:
+        if self.operator == "eq":
+            return other.operator == "eq" and self.value == other.value
+        lower = self.operator in {"ge", "gt"}
+        side = {"ge", "gt"} if lower else {"le", "lt"}
+        if other.operator != "eq" and other.operator not in side:
+            return False
+        if self.value == other.value:
+            return self.operator in {"ge", "le"} or self.operator == other.operator
+        return other.value > self.value if lower else other.value < self.value
+
+
+def consistent(limits: tuple[Limit, ...]) -> bool:
+    exacts = [x for x in limits if x.operator == "eq"]
+    if exacts:
+        return all(limit.permits(exacts[0]) for limit in limits)
+    lower = [x for x in limits if x.operator in {"ge", "gt"}]
+    upper = [x for x in limits if x.operator in {"le", "lt"}]
+    return all(lo.value < hi.value or (lo.value == hi.value and lo.operator == "ge" and hi.operator == "le")
+               for lo in lower for hi in upper)

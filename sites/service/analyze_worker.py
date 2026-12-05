@@ -1,0 +1,75 @@
+"""Private CLI for reusing a previous, service-owned analysis in an isolated process."""
+
+import json
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+from agent.__main__ import snapshot, transcript
+from agent.adapters import GrammarExtractor, ScopeSearch, read_knowledge
+from agent.domain import Address, Claim, Evidence, Finding
+from agent.ports import Entry
+from agent.review import ExpertReview
+from agent.usecases import Analyzer, BasisGap, Checked, Run, alerts
+
+
+def save_run(run: Run, path: Path) -> None:
+    rows = []
+    for address, entry in run.entries.items():
+        case = run.cases.get(address)
+        decision = None
+        if case:
+            decision = [asdict(case.finding), sorted(case.watched_docs),
+                        [asdict(gap) for gap in case.gaps]]
+        rows.append([asdict(entry), run.source_texts[address], asdict(run.claims[address]), decision])
+    path.write_text(json.dumps([run.context_key, rows], ensure_ascii=False), encoding="utf-8")
+
+
+def load_run(path: Path) -> Run:
+    context, rows = json.loads(path.read_text(encoding="utf-8"))
+    run = Run(tuple(context), {})
+    for entry, text, claim, case in rows:
+        address = Address(**entry.pop("address"))
+        entry["prior_versions"] = tuple(entry["prior_versions"])
+        run.entries[address] = Entry(address=address, **entry)
+        for field in ("references", "excluded_variants", "items", "exception_references"):
+            claim[field] = tuple(claim.get(field, ()))
+        run.claims[address] = Claim(**claim)
+        run.source_texts[address] = text
+        if case:
+            finding, docs, gaps = case
+            finding["evidence"] = tuple(Evidence(**e) for e in finding["evidence"])
+            if finding.get("expert_review") is not None:
+                finding["expert_review"] = ExpertReview(**finding["expert_review"])
+            run.cases[address] = Checked(Finding(**finding), frozenset(docs), frozenset(BasisGap(**g) for g in gaps))
+    return run
+
+
+def analyze(args: list[str]) -> dict:
+    current, day, destination, *base = args
+    engine = Analyzer(read_knowledge(Path("docs/agent")), GrammarExtractor(), ScopeSearch)
+    old = None
+    reused = False
+    if base:
+        old_input, old_day, cached = base
+        if Path(cached).is_file():
+            old = load_run(Path(cached))
+            reused = True
+        else:
+            old = engine.analyze(snapshot(Path(old_input), old_day))
+    source = snapshot(Path(current), day)
+    run = engine.analyze(source, old)
+    report = transcript(run, source)
+    if old is not None:
+        report["alerts"] = [asdict(item) for item in alerts(old, run)]
+        report["work"]["previous_run_reused"] = reused
+    save_run(run, Path(destination))
+    return report
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(analyze(sys.argv[1:]), ensure_ascii=False))
+    except (OSError, ValueError) as error:
+        print(f"Ошибка: {error}", file=sys.stderr)
+        sys.exit(2)

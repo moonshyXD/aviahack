@@ -1,0 +1,35 @@
+PASS    analyze каталог 
+PASS    analyze 2026-03-31 
+PASS    before / адреса и поля карточек 
+PASS    before / дата 
+PASS    before / I31/2.1 / conflict 
+PASS    before / I82/2.1 / compatible 
+PASS    before / I31/2.2 / compatible 
+PASS    before / I82/2.2 / conflict 
+PASS    before / I31/2.3 / compatible 
+PASS    before / I82/2.3 / needs_expert 
+PASS    before / I31/2.4 / modality_control 
+PASS    before / I82/2.4 / terminology_control 
+PASS    before / I31/2.5 / compatible 
+PASS    before / I82/2.5 / conflict 
+PASS    analyze 2026-04-01 
+PASS    after / адреса и поля карточек 
+PASS    after / дата 
+PASS    after / I31/2.1 / conflict 
+PASS    after / I82/2.1 / conflict 
+PASS    after / I31/2.2 / compatible 
+PASS    after / I82/2.2 / conflict 
+PASS    after / I31/2.3 / stale_reference 
+PASS    after / I82/2.3 / needs_expert 
+PASS    after / I31/2.4 / modality_control 
+PASS    after / I82/2.4 / terminology_control 
+PASS    after / I31/2.5 / compatible 
+PASS    after / I82/2.5 / conflict 
+PASS    revisions before → after 
+PASS    revisions before → after 
+PASS    revisions after → after 
+PASS    переход 
+PASS    повтор перехода 
+PASS    повтор снимка 
+PASS    повторяемость содержимого алертов 
+PASS=34 FAIL=0 BLOCKED=0

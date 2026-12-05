@@ -1,0 +1,190 @@
+{
+  "verified_at": "2026-12-04T20:59:59.979462+00:00",
+  "git_base": "62ada166e94d24a6d95541c59e2e8ed35dbecb2a",
+  "t1_docx_sha256": "95f7914b5cead46afc42c1ddc393e7534cdac01258e57424515302d8e6603d9c",
+  "sources": {
+    "easa_original_pdfs": 24,
+    "pdf_pages": 93,
+    "pages_with_text": 93,
+    "publisher_cards": 24,
+    "catalog_pages": 1,
+    "starter_ad_numbers": [
+      "2021-0020",
+      "2021-0213",
+      "2022-0064",
+      "2022-0201",
+      "2024-0053"
+    ],
+    "project_txt_files": 5,
+    "rosaviatsiya_files": 0
+  },
+  "postgres": {
+    "version": "17.11",
+    "network": "none",
+    "base_tables": 24,
+    "published_views": 6,
+    "ddl_result": "COMMIT",
+    "checks_rolled_back": true
+  },
+  "sql_checks": [
+    "five anchored TXT originals",
+    "same code in different sets",
+    "byte-identical replay uses five artifacts",
+    "rejected with 23514",
+    "rejected with 23503",
+    "rejected with 23514",
+    "rejected with 23503",
+    "rejected with 23514",
+    "rejected with 23503",
+    "open reports stay out of public views",
+    "rejected with 55000",
+    "same case with distinct results on the two dates",
+    "conflicts view contains only the incompatible pair",
+    "two primary quotes and one exception per run",
+    "every quote and line number trace to the corresponding original TXT",
+    "dated exception uses the correct original",
+    "rejected with 55000",
+    "rejected with 55000",
+    "all editor actions are attributable and ordered",
+    "rejected with 55000",
+    "rejected with 55000",
+    "rejected with 55000",
+    "rejected with 23514",
+    "identical metadata with different observations and unchanged effective date",
+    "late correction was not yet known",
+    "late correction becomes visible at load",
+    "republication A-B-A returns to first bytes",
+    "card can change with identical original",
+    "a literal reference survives without a target document",
+    "partial amendment and two old clauses are present in actual TXT",
+    "rejected with 23503",
+    "rejected with 23503",
+    "old clause and approving amendment keep their own originals",
+    "finding on a retained clause automatically cites the approving amendment",
+    "rejected with 23514"
+  ],
+  "domain_runs": {
+    "2026-03-31": {
+      "case": "I82/2.1",
+      "verdict": "compatible",
+      "evidence": [
+        {
+          "doc_id": "I82",
+          "version": "1",
+          "section_id": "2.1"
+        },
+        {
+          "doc_id": "R47",
+          "version": "1",
+          "section_id": "1.1"
+        },
+        {
+          "doc_id": "P26",
+          "version": "1",
+          "section_id": "3.1"
+        }
+      ]
+    },
+    "2026-04-01": {
+      "case": "I82/2.1",
+      "verdict": "conflict",
+      "evidence": [
+        {
+          "doc_id": "I82",
+          "version": "1",
+          "section_id": "2.1"
+        },
+        {
+          "doc_id": "R47",
+          "version": "1",
+          "section_id": "1.1"
+        },
+        {
+          "doc_id": "P26",
+          "version": "2",
+          "section_id": "3.1"
+        }
+      ]
+    }
+  },
+  "sha256": {
+    "service/design/data_vault.sql": "37353e78cb42ef7f396d19ebc40dbecfcb16340c074904d9f1641cb485382004",
+    "tests/data_vault/check_design.sql": "c7c9daf56804cde60217b20293b1bdbc7e761ff98776af638e6e709714be8c39",
+    "docs/agent/data-vault-easa.tsv": "41f9e0727e8a0b7a3c72b388982094e16a230a9d9591c6509021090fabca979a",
+    "docs/agent/DATA_VAULT.md": "3b5c483662b7af76639ef95b2bdcf4b3d337774849278946184d1b0c6016705e"
+  },
+  "isolated_archive_import": {
+    "documents": 24,
+    "editions": 24,
+    "artifacts": 49,
+    "captures": 25,
+    "publication_bindings": 48,
+    "legacy_ranges": 25,
+    "references": 2,
+    "targets_without_file_or_id": 1,
+    "model_applicability": 1,
+    "page_one_quotes": 3,
+    "source": "corpus.observations read-only and 49 checksum-verified S3 objects",
+    "ad_witness": "2024-0053, PDF p. 1",
+    "rolled_back": true
+  },
+  "review_counterexamples": {
+    "other_set_original": "23503",
+    "selected_future_edition": "23514",
+    "missing_rule_required_exception": "23514",
+    "unrelated_selected_amendment": "23514",
+    "retains_cancelled_locator": "23503",
+    "valid_retained_clause": "original and approving amendment appear in mart.finding_evidence"
+  },
+  "graph": {
+    "nodes": 1673,
+    "edges": 3491,
+    "lookup": "rv.l_clause_retention -> service/design/data_vault.sql"
+  },
+  "concurrent_manifest_publication": {
+    "seal_first": {
+      "published_inputs": 1,
+      "second_operation": "rejected_55000"
+    },
+    "insert_first": {
+      "published_inputs": 2,
+      "second_operation": "committed"
+    }
+  },
+  "independent_review": {
+    "verdict": "PASS",
+    "run_id": "run_74df4b975566",
+    "task_id": "task_283a2891b40f",
+    "dispatch_id": "ctx_979296322b77",
+    "worker_done": "msg_5c74845e4d8b",
+    "model_option": "gpt-6.2-sol",
+    "effort_option": "high",
+    "original_s3_hashes_verified": 49,
+    "independently_run_domain_cases": [
+      "I82/2.1@2026-03-31",
+      "I82/2.1@2026-04-01"
+    ],
+    "inspected_postgres_catalog": {
+      "base_tables": 24,
+      "views": 6
+    },
+    "write_scenarios_and_archive_import": "reviewed scripts, logs and lead evidence"
+  },
+  "scd2_extension": {
+    "verified_at": "2026-12-04T21:11:23.200686+00:00",
+    "server_version": "17.11",
+    "tests_passed": 40,
+    "checks": [
+      "SCD2 consecutive equal hashes coalesce and A-B-A has three version keys",
+      "SCD2 card metadata stays in its own stream across byte changes",
+      "SCD2 half-open interval selects exactly one version at the boundary",
+      "SCD2 earlier knowledge excludes a correction loaded after the cutoff",
+      "SCD2 tied observations with different hashes expose one ambiguous interval"
+    ],
+    "sha256": {
+      "service/design/data_vault.sql": "d81c2af6f6a46d59254839ed4b3e964823342fef93e2487925ecefe823eea9a4",
+      "tests/data_vault/check_design.sql": "dd1cb54bed384900c96e8fb23d3d19905ae85fde620e015cce95bf5025d4e4ed",
+      "docs/agent/DATA_VAULT.md": "62c495afbfd42fe926737f07753da11c2445bdf4e48d73b579bddf043c88504e"
+    }
+  }
+}

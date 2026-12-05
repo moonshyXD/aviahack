@@ -1,0 +1,257 @@
+{
+  "original": {
+    "errors": [],
+    "observed": {
+      "I45/2.1": [
+        [
+          "conflict",
+          "dates",
+          "medium",
+          "high"
+        ]
+      ],
+      "I45/2.2": [
+        [
+          "compatible",
+          "dates",
+          "info",
+          "high"
+        ]
+      ],
+      "I45/2.3": [
+        [
+          "conflict",
+          "units",
+          "medium",
+          "high"
+        ]
+      ],
+      "I45/2.4": [
+        [
+          "conflict",
+          "modality",
+          "medium",
+          "high"
+        ]
+      ],
+      "I56/2.1": [
+        [
+          "conflict",
+          "dates",
+          "medium",
+          "high"
+        ]
+      ],
+      "I56/2.2": [
+        [
+          "compatible",
+          "dates",
+          "info",
+          "high"
+        ]
+      ],
+      "I56/2.3": [
+        [
+          "needs_expert",
+          "numeric",
+          "review",
+          "low"
+        ]
+      ],
+      "I67/3.1.1": [
+        [
+          "conflict",
+          "units",
+          "medium",
+          "high"
+        ]
+      ],
+      "I67/3.1.2": [
+        [
+          "compatible",
+          "units",
+          "info",
+          "high"
+        ]
+      ],
+      "I78/4.1": [
+        [
+          "needs_expert",
+          "numeric",
+          "review",
+          "low"
+        ]
+      ]
+    }
+  },
+  "reordered": {
+    "errors": [],
+    "observed": {
+      "I45/2.1": [
+        [
+          "conflict",
+          "dates",
+          "medium",
+          "high"
+        ]
+      ],
+      "I45/2.2": [
+        [
+          "compatible",
+          "dates",
+          "info",
+          "high"
+        ]
+      ],
+      "I45/2.3": [
+        [
+          "conflict",
+          "units",
+          "medium",
+          "high"
+        ]
+      ],
+      "I45/2.4": [
+        [
+          "conflict",
+          "modality",
+          "medium",
+          "high"
+        ]
+      ],
+      "I56/2.1": [
+        [
+          "conflict",
+          "dates",
+          "medium",
+          "high"
+        ]
+      ],
+      "I56/2.2": [
+        [
+          "compatible",
+          "dates",
+          "info",
+          "high"
+        ]
+      ],
+      "I56/2.3": [
+        [
+          "needs_expert",
+          "numeric",
+          "review",
+          "low"
+        ]
+      ],
+      "I67/3.1.1": [
+        [
+          "conflict",
+          "units",
+          "medium",
+          "high"
+        ]
+      ],
+      "I67/3.1.2": [
+        [
+          "compatible",
+          "units",
+          "info",
+          "high"
+        ]
+      ],
+      "I78/4.1": [
+        [
+          "needs_expert",
+          "numeric",
+          "review",
+          "low"
+        ]
+      ]
+    }
+  },
+  "renamed": {
+    "errors": [],
+    "observed": {
+      "I45/2.1": [
+        [
+          "conflict",
+          "dates",
+          "medium",
+          "high"
+        ]
+      ],
+      "I45/2.2": [
+        [
+          "compatible",
+          "dates",
+          "info",
+          "high"
+        ]
+      ],
+      "I45/2.3": [
+        [
+          "conflict",
+          "units",
+          "medium",
+          "high"
+        ]
+      ],
+      "I45/2.4": [
+        [
+          "conflict",
+          "modality",
+          "medium",
+          "high"
+        ]
+      ],
+      "I56/2.1": [
+        [
+          "conflict",
+          "dates",
+          "medium",
+          "high"
+        ]
+      ],
+      "I56/2.2": [
+        [
+          "compatible",
+          "dates",
+          "info",
+          "high"
+        ]
+      ],
+      "I56/2.3": [
+        [
+          "needs_expert",
+          "numeric",
+          "review",
+          "low"
+        ]
+      ],
+      "I67/3.1.1": [
+        [
+          "conflict",
+          "units",
+          "medium",
+          "high"
+        ]
+      ],
+      "I67/3.1.2": [
+        [
+          "compatible",
+          "units",
+          "info",
+          "high"
+        ]
+      ],
+      "I78/4.1": [
+        [
+          "needs_expert",
+          "numeric",
+          "review",
+          "low"
+        ]
+      ]
+    }
+  }
+}

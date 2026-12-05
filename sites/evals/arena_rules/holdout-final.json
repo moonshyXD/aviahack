@@ -1,0 +1,21 @@
+{
+  "amendment/analyze/2028-08-31": [],
+  "amendment/analyze/2028-09-01": [
+    "perechen.txt#7.5: ожидалось compatible, получено conflict",
+    "perechen.txt#7.5: нет доказательств vypusk.txt#4.2"
+  ],
+  "amendment/revisions/2028-08-31_2028-09-01": [
+    "perechen.txt#7.5: ожидалось compatible, получено conflict",
+    "perechen.txt#7.5: нет доказательств vypusk.txt#4.2",
+    "ожидались алерты ['perechen.txt#7.4', 'perechen.txt#7.6'], получены ['perechen.txt#7.4', 'perechen.txt#7.5', 'perechen.txt#7.6']"
+  ],
+  "amendment/revisions/2028-09-01_2028-09-01": [
+    "perechen.txt#7.5: ожидалось compatible, получено conflict",
+    "perechen.txt#7.5: нет доказательств vypusk.txt#4.2"
+  ],
+  "models/analyze/2027-10-19": [
+    "pravilo.txt#3.5: ожидалось conflict, получено compatible",
+    "pravilo.txt#3.5: ожидался срок 11, получен None"
+  ],
+  "authority/analyze/2029-01-16": []
+}

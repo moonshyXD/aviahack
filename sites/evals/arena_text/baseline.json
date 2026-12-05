@@ -1,0 +1,20 @@
+{
+  "original": {
+    "errors": [
+      "CLI exit=2: Ошибка: 'utf-8' codec can't decode byte 0xc8 in position 77: invalid continuation byte"
+    ],
+    "observed": {}
+  },
+  "reordered": {
+    "errors": [
+      "CLI exit=2: Ошибка: 'utf-8' codec can't decode byte 0xc8 in position 77: invalid continuation byte"
+    ],
+    "observed": {}
+  },
+  "renamed": {
+    "errors": [
+      "CLI exit=2: Ошибка: 'utf-8' codec can't decode byte 0xc8 in position 77: invalid continuation byte"
+    ],
+    "observed": {}
+  }
+}

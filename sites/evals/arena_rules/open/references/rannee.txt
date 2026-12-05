@@ -1,0 +1,8 @@
+created_for_testing: true
+doc_id: R62
+version: 1
+effective_from: 2026-01-01
+
+Регламент R62
+
+1.6. Объект Сосна. Интервал контроля: 7 месяцев.

@@ -1,0 +1,35 @@
+PASS    analyze каталог 
+PASS    analyze 2026-03-31 
+FAIL    before / адреса и поля карточек 'I31/абзац-1': 1 карточек | 'I31/2.3#revision': 1 карточек | 'I82/абзац-1': 1 карточек
+PASS    before / дата 
+FAIL    before / I31/2.1 / conflict нет доказательства P26/1/3.1 | ожидался conflict, получен needs_expert
+FAIL    before / I82/2.1 / compatible ожидался compatible, получен needs_expert
+PASS    before / I31/2.2 / compatible 
+PASS    before / I82/2.2 / conflict 
+FAIL    before / I31/2.3 / compatible нет доказательства P26/1/3.2 | ожидался compatible, получен needs_expert
+PASS    before / I82/2.3 / needs_expert 
+FAIL    before / I31/2.4 / modality_control нет доказательства R47/1/1.4 | совместимость не установлена: needs_expert
+BLOCKED before / I82/2.4 / terminology_control Не удалось извлечь однозначное требование из текста инструкции.
+BLOCKED before / I31/2.5 / compatible Не удалось извлечь однозначное требование из текста инструкции.
+BLOCKED before / I82/2.5 / conflict Не удалось извлечь однозначное требование из текста инструкции.
+PASS    analyze 2026-04-01 
+FAIL    after / адреса и поля карточек 'I31/абзац-1': 1 карточек | 'I31/2.3#revision': 1 карточек | 'I82/абзац-1': 1 карточек
+PASS    after / дата 
+FAIL    after / I31/2.1 / conflict нет доказательства P26/2/3.1 | ожидался conflict, получен needs_expert
+FAIL    after / I82/2.1 / conflict ожидался conflict, получен needs_expert
+PASS    after / I31/2.2 / compatible 
+PASS    after / I82/2.2 / conflict 
+FAIL    after / I31/2.3 / stale_reference нет доказательства P26/2/@edition|3.2 | неподходящий type='dates'
+PASS    after / I82/2.3 / needs_expert 
+FAIL    after / I31/2.4 / modality_control нет доказательства R47/1/1.4 | совместимость не установлена: needs_expert
+BLOCKED after / I82/2.4 / terminology_control Не удалось извлечь однозначное требование из текста инструкции.
+BLOCKED after / I31/2.5 / compatible Не удалось извлечь однозначное требование из текста инструкции.
+BLOCKED after / I82/2.5 / conflict Не удалось извлечь однозначное требование из текста инструкции.
+PASS    revisions before → after 
+PASS    revisions before → after 
+PASS    revisions after → after 
+FAIL    переход алерты ['I31/2.1', 'I31/2.3#revision', 'I82/2.1'], ожидались ['I31/2.3', 'I82/2.1']
+FAIL    повтор перехода алерты ['I31/2.1', 'I31/2.3#revision', 'I82/2.1'], ожидались ['I31/2.3', 'I82/2.1']
+PASS    повтор снимка 
+PASS    повторяемость содержимого алертов 
+PASS=16 FAIL=12 BLOCKED=6

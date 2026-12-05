@@ -1,0 +1,59 @@
+{
+  "calendar/analyze/2027-02-28": [
+    "list.txt#абзац-1: лишняя находка",
+    "list.txt#2.1: ожидалось compatible, получено needs_expert",
+    "list.txt#2.2: ожидалось compatible, получено needs_expert"
+  ],
+  "calendar/analyze/2027-03-01": [
+    "list.txt#абзац-1: лишняя находка",
+    "list.txt#2.1: ожидалось conflict, получено needs_expert",
+    "list.txt#2.1: ожидался срок 6, получен None",
+    "list.txt#2.2: ожидалось conflict, получено needs_expert",
+    "list.txt#2.2: ожидался срок 9, получен None"
+  ],
+  "calendar/revisions/2027-02-28_2027-03-01": [
+    "list.txt#абзац-1: лишняя находка",
+    "list.txt#2.1: ожидалось conflict, получено needs_expert",
+    "list.txt#2.1: ожидался срок 6, получен None",
+    "list.txt#2.2: ожидалось conflict, получено needs_expert",
+    "list.txt#2.2: ожидался срок 9, получен None"
+  ],
+  "calendar/revisions/2027-03-01_2027-03-01": [
+    "list.txt#абзац-1: лишняя находка",
+    "list.txt#2.1: ожидалось conflict, получено needs_expert",
+    "list.txt#2.1: ожидался срок 6, получен None",
+    "list.txt#2.2: ожидалось conflict, получено needs_expert",
+    "list.txt#2.2: ожидался срок 9, получен None"
+  ],
+  "calendar/revisions/2027-03-01_2027-02-28": [
+    "list.txt#абзац-1: лишняя находка",
+    "list.txt#2.1: ожидалось compatible, получено needs_expert",
+    "list.txt#2.2: ожидалось compatible, получено needs_expert"
+  ],
+  "parallel/analyze/2027-04-04": [
+    "list.txt#абзац-1: лишняя находка",
+    "list.txt#8.2: ожидалось conflict, получено needs_expert",
+    "list.txt#8.2: ожидался срок 11, получен None"
+  ],
+  "tie/analyze/2027-03-05": [
+    "list.txt#абзац-1: лишняя находка"
+  ],
+  "references/analyze/2027-05-01": [
+    "sverka.txt#абзац-1: лишняя находка",
+    "sverka.txt#5.1: ожидалось compatible, получено needs_expert",
+    "sverka.txt#5.1: нет доказательств rannee.txt#1.6",
+    "sverka.txt#5.3: ожидалось compatible, получено needs_expert",
+    "sverka.txt#5.3: нет доказательств rannee.txt#1.6"
+  ],
+  "references/analyze/2027-05-02": [
+    "sverka.txt#абзац-1: лишняя находка",
+    "sverka.txt#5.3: ожидалось compatible, получено needs_expert",
+    "sverka.txt#5.3: нет доказательств pozdee.txt#1.6"
+  ],
+  "references/revisions/2027-05-01_2027-05-02": [
+    "sverka.txt#абзац-1: лишняя находка",
+    "sverka.txt#5.3: ожидалось compatible, получено needs_expert",
+    "sverka.txt#5.3: нет доказательств pozdee.txt#1.6",
+    "ожидались алерты ['sverka.txt#5.1'], получены []"
+  ]
+}

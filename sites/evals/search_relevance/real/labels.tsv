@@ -1,0 +1,29 @@
+split	family	query	required
+dev	tld	On which reference page does the 2024 ATR time limits directive cite TLD Revision 22 dated 16 October 2023?	2024-0053:3
+dev	tld	Нужны две страницы со ссылками на последовательные редакции TLD 20 и 21 для ATR 72.	2022-0064:3,2022-0201:3
+dev	tld	Где приведены даты временных редакций 22.1 и 22.9 документа по ограничениям лётной годности?	2025-0006:3
+dev	tld	Which bibliography gives 22 November 2024 as the date of ATR72 TLD TR 22.5?	2025-0046:3
+dev	doors	Which title page cites Russian FATA directives for the emergency power assist system of the RRJ doors?	2021-0084:1
+dev	ice	Где находится таблица интервалов повторных проверок клапана противообледенительной системы PRSOV?	2025-0011:2
+dev	ice	Where does EASA list the three October and November issues of ATR AOM 2024/12?	2025-0011:3
+dev	hydraulics	Which source page gives approval dates for MMEL items 29-11-01A and 29-11-01B?	2025-0103:2
+dev	hydraulics	На каком титульном листе изменение минимального перечня оборудования связано с главным гидравлическим насосом?	2025-0103:1
+dev	cargo	В какой таблице поправки к руководству по лётной эксплуатации упомянута подготовка груза при перевозке контейнеров?	2025-0173:2
+dev	cargo	Where is the reference to the ATR42/72 flight manual revision dated 30 November 2024?	2025-0173:3
+dev	rudder	Where are revisions of service bulletins ATR42-27-0115 and ATR72-27-1075 listed together under reference publications?	2025-0004:3
+dev	exact-dev	2024-0053 page 3	2024-0053:3
+dev	exact-dev	2024-0053 page 999	
+dev	unanswerable-dev	What was the price of an ATR ticket to Lisbon on 1 January 2020?	
+holdout	mooring	Какая редакция сообщения 2024/10 входит в перечень публикаций по швартовке самолётов?	2025-0223:2
+holdout	mooring	Identify the cover sheet under ATA chapter ten addressing parking and storage of aircraft.	2025-0223:1
+holdout	conditioning	В какой библиографии перечислены бюллетени ATR42-21-0083 и ATR72-21-1065?	2026-0038:3
+holdout	gear	Where does the landing gear directive cite both ATR AOM 2025/11 and Safran SB 32-0001?	2026-0046:3
+holdout	angle	Какая таблица задаёт первоначальные сроки по группам для проверок датчиков угла атаки?	2026-0185:2
+holdout	angle	Где приведена ссылка на AOM 2026/04 Issue 1 от 23 июля?	2026-0185:4
+holdout	oxygen	Which reference list gives the date of issue 2 of the oxygen system operators message 2026/05?	2026-0215:3
+holdout	electrical	Which electrical directive defines the modification SB as ATR42-24-0063 or ATR72-24-1033?	2026-0105:2
+holdout	stabilizer	Найдите две страницы с перечнями публикаций: бюллетени ATR72-55-1016 и ATR72-55-1017 по креплениям стабилизатора.	2024-0171:3,2025-0215:4
+holdout	stabilizer	Where does EASA record the republication of proposed directive PAD 25-047 during consultation?	2025-0110:4
+holdout	exact-holdout	2026-0046 page 2	2026-0046:2
+holdout	exact-holdout	2099-9999 page 1	
+holdout	unanswerable-holdout	Какой аэропорт первым открыл прямые пассажирские рейсы на Марс?	

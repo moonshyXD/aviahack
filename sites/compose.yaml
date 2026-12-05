@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: registry
+      POSTGRES_USER: registry
+      POSTGRES_PASSWORD: local-demo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U registry -d registry"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  search:
+    image: elasticsearch:8.11.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+  api:
+    build:
+      context: .
+      dockerfile: service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://registry:local-demo@db/registry
+      ELASTICSEARCH_URL: http://search:9200
+    volumes:
+      - type: bind
+        source: ${TROUT_WEB_DIR:-./web}
+        target: /app/web
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${TROUT_PORT:-0}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      search:
+        condition: service_started
+volumes:
+  pgdata:
+  esdata:

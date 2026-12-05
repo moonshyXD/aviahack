@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "mode": "online",
+  "task": "QA-RULES-04",
+  "actor": "qa-testing",
+  "source": {
+    "id": "bytebytego-system-design",
+    "repository": "ByteByteGoHq/system-design-101",
+    "revision": "b28380a4710c5ec9638ec037d4168e288f334cba",
+    "path": "data/guides/top-6-cases-to-apply-idempotency.md",
+    "git_sha1": "4d15ce48779aaddaf5b266f1bb63711fc5a2a8fe",
+    "sha256": "176e53e4c8ef7d86bee53f0f7e4b4d1f3368f2b06bb53b403462695b5aa7a539",
+    "bytes": 1897,
+    "url": "https://raw.githubusercontent.com/ByteByteGoHq/system-design-101/b28380a4710c5ec9638ec037d4168e288f334cba/data/guides/top-6-cases-to-apply-idempotency.md"
+  },
+  "locator": {
+    "kind": "file"
+  },
+  "title": "",
+  "total_lines": 40,
+  "document_unit_count": 1,
+  "extractor": "online-text-1",
+  "start": 1,
+  "end": 18,
+  "passage": "---\ntitle: \"Top 6 Cases to Apply Idempotency\"\ndescription: \"Explore 6 key use cases where idempotency is crucial for reliable systems.\"\nimage: \"https://assets.bytebytego.com/diagrams/0377-top-6-cases-of-leveraging-idempotency.png\"\ncreatedAt: \"2024-02-01\"\ndraft: false\ncategories:\n  - cloud-distributed-systems\ntags:\n  - \"Idempotency\"\n  - \"Distributed Systems\"\n---\n\n![](https://assets.bytebytego.com/diagrams/0377-top-6-cases-of-leveraging-idempotency.png)\n\nIdempotency is essential in various scenarios, particularly where operations might be retried or executed multiple times. Here are the top 6 use cases where idempotency is crucial:\n\n## 1. RESTful API Requests\n",
+  "passage_sha256": "dd509818b728748b2f573dd37522d44998dbbe20c3069853d0d9c3e44ffb5651",
+  "access": "online; selected file held in process memory, no durable original or full repository download"
+}

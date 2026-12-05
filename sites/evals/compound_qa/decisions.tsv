@@ -1,0 +1,21 @@
+date	oracle_case	expected_verdict	actual_verdict	expected_review	actual_review	case_id	expected_months	proposal	reason	question	source_references
+2026-06-30	archive-keep	compatible	compatible	False	False	I91/2.1~storage			В инструкции = 9 мес., применимое требование задаёт = 9 мес.		R87/1.1 storage
+2026-06-30	archive-check	conflict	conflict	False	False	I91/2.1~interval	3	Привести пункт к условию: ≤ 3 мес.	В инструкции = 5 мес., применимое требование задаёт ≤ 3 мес.		R87/1.1 interval
+2026-06-30	archive-boundary	compatible	compatible	False	False	I91/2.2			В инструкции = 3 мес., применимое требование задаёт ≤ 3 мес.		R87/1.1 interval
+2026-06-30	archive-copy	needs_expert	compatible	True	False	I91/2.3			В инструкции = 3 мес., применимое требование задаёт ≤ 3 мес.		R87/1.1 interval
+2026-06-30	pine-b-check	conflict	needs_expert	False	True	I92/3.1	4		Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-06-30	pine-a-check	compatible	needs_expert	False	True	I92/3.2			Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-06-30	pine-unknown	needs_expert	needs_expert	True	True	I92/3.3			Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-06-30	pine-b-keep	compatible	needs_expert	False	True	I92/3.4			Уточните основание: R87, R87, пункт 1.2	Как подтвердить основание (R87, R87, пункт 1.2) для этого пункта?	R87/1.2 
+2026-06-30	tier-a-check	conflict	needs_expert	False	True	I93/4.1	4		Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-06-30	tier-b-check	needs_expert	needs_expert	True	True	I93/4.2			Уточните основание: R87, R87, пункт 1.4	Как подтвердить основание (R87, R87, пункт 1.4) для этого пункта?	R87/1.4 
+2026-07-01	archive-keep	conflict	conflict	False	False	I91/2.1~storage	6	Привести пункт к условию: = 6 мес.	В инструкции = 9 мес., применимое требование задаёт = 6 мес.		R87/1.1 storage
+2026-07-01	archive-check	conflict	conflict	False	False	I91/2.1~interval	3	Привести пункт к условию: ≤ 3 мес.	В инструкции = 5 мес., применимое требование задаёт ≤ 3 мес.		R87/1.1 interval
+2026-07-01	archive-boundary	compatible	compatible	False	False	I91/2.2			В инструкции = 3 мес., применимое требование задаёт ≤ 3 мес.		R87/1.1 interval
+2026-07-01	archive-copy	needs_expert	compatible	True	False	I91/2.3			В инструкции = 3 мес., применимое требование задаёт ≤ 3 мес.		R87/1.1 interval
+2026-07-01	pine-b-check	conflict	needs_expert	False	True	I92/3.1	4		Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-07-01	pine-a-check	compatible	needs_expert	False	True	I92/3.2			Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-07-01	pine-unknown	needs_expert	needs_expert	True	True	I92/3.3			Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-07-01	pine-b-keep	compatible	needs_expert	False	True	I92/3.4			Уточните основание: R87, R87, пункт 1.2	Как подтвердить основание (R87, R87, пункт 1.2) для этого пункта?	R87/1.2 
+2026-07-01	tier-a-check	conflict	needs_expert	False	True	I93/4.1	4		Уточните основание: R87	Как подтвердить основание (R87) для этого пункта?	
+2026-07-01	tier-b-check	needs_expert	needs_expert	True	True	I93/4.2			Уточните основание: R87, R87, пункт 1.4	Как подтвердить основание (R87, R87, пункт 1.4) для этого пункта?	R87/1.4 
