@@ -8,6 +8,9 @@ from urllib.request import urlopen
 
 
 ASSETS = {
+    "bge-m3": ("baby2008/bge-m3-onnx-int8/resolve/5687dd50f121f8d39ad7e66d8e772d47c2689a4d",
+               "16de7ea1146ca427e14938ec3e9abfdcaff0e6ac76434cd693ac35d761250bcb",
+               "249df0778f236f6ece390de0de746838ef25b9d6954b68c2ee71249e0a9d8fd4"),
     "e5": ("Xenova/multilingual-e5-small/resolve/761b726",
            "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
            "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"),
@@ -29,7 +32,8 @@ def install(root, name):
     revision, model_hash, tokenizer_hash = ASSETS[name]
     folder = root / name
     folder.mkdir(parents=True, exist_ok=True)
-    for remote, expected in (("onnx/model_quantized.onnx", model_hash), ("tokenizer.json", tokenizer_hash)):
+    weights = "model_quantized.onnx" if name == "bge-m3" else "onnx/model_quantized.onnx"
+    for remote, expected in ((weights, model_hash), ("tokenizer.json", tokenizer_hash)):
         target = folder / Path(remote).name
         if target.is_file() and digest(target) == expected:
             continue
@@ -50,7 +54,7 @@ def install(root, name):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
-    cli.add_argument("--models", nargs="+", choices=ASSETS, default=["e5", "bge"])
+    cli.add_argument("--models", nargs="+", choices=ASSETS, default=["bge-m3"])
     cli.add_argument("--directory", type=Path, default=Path(".venv/corpus-models"))
     args = cli.parse_args()
     for model in args.models:

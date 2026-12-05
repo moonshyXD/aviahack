@@ -1,9 +1,10 @@
 from collections import defaultdict
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, lru_cache
 from itertools import batched
 import re
 
+from . import production
 from .production import VARIANT as DEFAULT
 
 
@@ -52,7 +53,9 @@ for depth in (15, 20):
         name = f"native.heading_prefixed.{depth}.{weight}"
         DIAGNOSTICS[name] = Config("native", depth=depth, weight=weight)
 DIAGNOSTICS = {k: v for k, v in DIAGNOSTICS.items() if k not in CONFIGS}
-ALL_CONFIGS = CONFIGS | DIAGNOSTICS
+ALL_CONFIGS = CONFIGS | DIAGNOSTICS | {
+    DEFAULT: Config("rrf", production.VECTOR_FIELD, production.DEPTH, production.CANDIDATES),
+}
 
 
 def fusion(branches, method):
@@ -76,9 +79,14 @@ class Retrieval:
 
     def search(self, generation, query, limit, variant=None, document=None):
         members = self.catalog.members(generation)
+        ids = self.search_ids(generation, query, limit, variant, document)
+        return [members[key] for key in ids]
+
+    def search_ids(self, generation, query, limit, variant=None, document=None):
         text = query.strip()
         if not 1 <= limit <= 50 or not 1 <= len(text) <= 1000:
             raise ValueError("Invalid limit or query")
+        requested = variant
         variant = variant or DEFAULT
         if variant not in ALL_CONFIGS:
             raise ValueError("Unknown search configuration")
@@ -94,10 +102,24 @@ class Retrieval:
                                                   "sort": ["edition_id", "fragment_id"], "_source": False})
             ids = [hit["_id"] for hit in hits]
         else:
-            if self.catalog.alias != "aviation-corpus-benchmark" and ALL_CONFIGS[variant].vector_fields:
+            if variant == DEFAULT and not self.has_dense_vectors(generation):
+                if requested is not None:
+                    raise ValueError("This publication has no BGE-M3 vectors")
+                variant = "bm25"  # Pinned publications created before the dense field existed.
+            if variant != DEFAULT and self.catalog.alias != "aviation-corpus-benchmark" and ALL_CONFIGS[variant].vector_fields:
                 raise ValueError("Vector configurations require the aviation-corpus-benchmark publication")
             ids = self.rank(generation, text, filters, variant, limit)
-        return [members[key] for key in ids[:limit]]
+        return ids[:limit]
+
+    @lru_cache(maxsize=4)
+    def has_dense_vectors(self, generation):
+        return bool(self.catalog.query(generation, {"query": {"exists": {"field": production.VECTOR_FIELD}},
+                                                    "size": 1, "_source": False}))
+
+    @cached_property
+    def dense_encoder(self):
+        from .models import dense_model
+        return dense_model()
 
     @cached_property
     def encoder(self):
@@ -132,7 +154,8 @@ class Retrieval:
             return self.postfilter(generation, hits, filters)[:limit]
         else:
             text = "query: " + query if cfg.field.endswith("prefixed") else query
-            vector = self.encoder.encode([text])[0].tolist()
+            encoder = self.dense_encoder if cfg.field == production.VECTOR_FIELD else self.encoder
+            vector = encoder.encode([text])[0].tolist()
             knn = {"field": cfg.field, "query_vector": vector, "k": cfg.depth,
                    "num_candidates": cfg.candidates, "filter": filters}
             if cfg.method == "native":

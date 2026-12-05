@@ -47,6 +47,11 @@ export function openUpload(revision?: Snapshot) {
   panel.showModal();
 }
 
+export function attachFiles() {
+  openUpload();
+  picker.click();
+}
+
 function draftChanged() {
   operationId = undefined;
   status.textContent = "";
@@ -182,6 +187,8 @@ form.addEventListener("submit", async (event) => {
     controller.signal.throwIfAborted();
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set("run", run.run_id);
+    url.searchParams.set("chat", "1");
+    url.searchParams.set("review", "1");
     location.assign(url);
   } catch (error) {
     if (!controller.signal.aborted) {

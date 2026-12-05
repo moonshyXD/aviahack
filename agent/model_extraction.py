@@ -139,16 +139,28 @@ class ModelExtractor:
             start = monotonic()
             try:
                 data = self.provider.read(text, section.role, min(self.request_timeout, self.remaining))
-                claim = verified(section, base, data)
+                notes = {}
+                if section.role == "easa_text" and isinstance(data, dict) and "review" in data:
+                    data = dict(data)
+                    notes = data.pop("review")
+                unresolved = not isinstance(notes, dict) or notes.get("group") or notes.get("reference")
+                claim = None if unresolved else verified(section, base, data)
                 if claim:
                     event["status"] = "accepted"
                     base = claim
                 else:
                     event["status"] = "unverified"
-                    if isinstance(data, dict) and isinstance(data.get("conditions"), list):
-                        quotes = [c for c in data["conditions"] if single_span(text, c)]
-                        if quotes:
-                            event.update(status="needs_context", conditions=quotes)
+                    conditions = data.get("conditions") if isinstance(data, dict) else None
+                    quotes = [c for c in conditions if single_span(text, c)] if isinstance(conditions, list) else []
+                    if quotes:
+                        event.update(status="needs_context", conditions=quotes)
+                    if isinstance(notes, dict):
+                        for field in ("modality", "group", "deadline", "reference"):
+                            value = notes.get(field)
+                            if single_span(text, value):
+                                quotes.append(value)
+                    if quotes:
+                        base = replace(base, review_quotes=tuple(dict.fromkeys(quotes)))
             except ProviderError as error:
                 event["status"] = str(error)
                 if str(error) != "invalid_response":

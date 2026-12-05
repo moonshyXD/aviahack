@@ -12,12 +12,13 @@ export function prepareDecision(
   caseId: string,
   action: api.DecisionAction,
   wording: string | null = null,
+  previousId: string | null = api.lastDecision(run, caseId)?.id ?? null,
 ): api.DecisionRequest {
   return {
     operation_id: newOperationId(),
     case_id: caseId,
     action,
-    previous_id: api.lastDecision(run, caseId)?.id || null,
+    previous_id: previousId,
     wording,
   };
 }

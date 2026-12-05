@@ -21,6 +21,8 @@ class Entry:
     requirement_id: str = ""
     scope_quote: str = ""
     effective_quote: str = ""
+    physical_page: int | None = None
+    read_issue: str = ""
 
 
 @dataclass(frozen=True)

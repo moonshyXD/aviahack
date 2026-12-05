@@ -25,6 +25,12 @@ hypothetical or descriptive, use uncertain. Never supply a verdict, normalized v
 Example: {"status":"single","action":"calibration of the sensor","object":"sensor",
 "limit":"an upper limit of 4 days","anchor":"after receipt","conditions":[]}"""
 
+EASA_REVIEW = """For an EASA clause also return a review object with optional string fields modality,
+group, deadline, reference. Copy each phrase verbatim, including qualifications. Modality is the phrase
+expressing an obligation, permission or alternative means. Reference is a table, appendix or paragraph
+reference. Keep status uncertain when applicability depends on external context. These quotes are for
+the reviewer, including when a single elapsed-time requirement cannot be established."""
+
 
 class ProviderError(Exception):
     """A sanitized failure code suitable for a report."""
@@ -52,8 +58,9 @@ class DeepSeek:
         self._http = build_opener(NoRedirect())
 
     def read(self, text, role, timeout):
+        prompt = PROMPT + "\n" + EASA_REVIEW if role == "easa_text" else PROMPT
         data = {"model": self.model, "messages": [
-            {"role": "system", "content": PROMPT},
+            {"role": "system", "content": prompt},
             {"role": "user", "content": json.dumps({"role_in_document": role, "clause": text}, ensure_ascii=False)},
         ], "response_format": {"type": "json_object"},
                 "temperature": 0, "max_tokens": 900, "stream": False}

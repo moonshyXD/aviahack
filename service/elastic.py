@@ -15,7 +15,9 @@ class Elasticsearch:
         headers = {"Content-Type": "application/x-ndjson" if ndjson else "application/json"}
         request = Request(self.endpoint + path, method=method, data=data, headers=headers)
         try:
-            with urlopen(request, timeout=10) as response:
+            # Index creation and bulk writes may wait for a primary shard to start.
+            timeout = 60 if method == "PUT" or ndjson or path.endswith("/_refresh") else 10
+            with urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as error:
             try:
@@ -39,9 +41,10 @@ class Elasticsearch:
     def write(self, run_id, materials, vector=False):
         index = f"/trout-{run_id}"
         properties = {key: {"type": "keyword"} for key in ("source_file", "section_id", "doc_id", "version")}
-        properties["text"] = {"type": "text", "analyzer": "russian"}
+        properties["text"] = {"type": "text"} if vector == "bge-m3" else {"type": "text", "analyzer": "russian"}
+        properties["title"] = {"type": "text"}
         if vector:
-            properties["embedding"] = {"type": "dense_vector", "dims": 384, "index": True, "similarity": "cosine"}
+            properties["embedding"] = {"type": "dense_vector", "dims": 1024 if vector == "bge-m3" else 384, "index": True, "similarity": "cosine"}
         properties["collection"] = {"type": "keyword"}
         self._request("PUT", index, {"settings": {"number_of_replicas": 0},
                                     "mappings": {"properties": properties}})
@@ -49,7 +52,8 @@ class Elasticsearch:
             lines = []
             for number, item in enumerate(materials[offset:offset + 200], start=offset):
                 lines.append(json.dumps({"index": {"_id": str(number)}}))
-                lines.append(json.dumps(item, ensure_ascii=False))
+                document = dict(item, title=item["source_file"]) if vector == "bge-m3" else item
+                lines.append(json.dumps(document, ensure_ascii=False))
             result = self._request("POST", index + "/_bulk", ("\n".join(lines) + "\n").encode(), ndjson=True)
             if result.get("errors") is not False:
                 raise IndexUnavailable("Elasticsearch не принял часть материалов.")
@@ -61,9 +65,9 @@ class Elasticsearch:
         if vector:
             from .hybrid import add_vectors
             try:
-                add_vectors(materials)
+                add_vectors(materials, "e5" if vector is True else vector)
             except Exception as error:
-                raise IndexUnavailable(f"Не удалось восстановить векторы E5 ({type(error).__name__}).") from error
+                raise IndexUnavailable(f"Не удалось восстановить векторы {vector} ({type(error).__name__}).") from error
         self.write(run_id, materials, vector=vector)
 
     def search(self, run_id, query):

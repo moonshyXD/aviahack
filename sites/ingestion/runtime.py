@@ -93,4 +93,9 @@ def update_search() -> int:
     from ingestion.search import CorpusSearch
     from ingestion.vault import search_materials
 
-    return CorpusSearch(os.environ["CORPUS_SEARCH_URL"]).publish(search_materials(os.environ["CORPUS_DATABASE_URL"]))
+    from corpus_mcp.models import with_vectors
+    from corpus_mcp.production import VECTOR_FIELD
+
+    materials = search_materials(os.environ["CORPUS_DATABASE_URL"])
+    fields = (VECTOR_FIELD,)
+    return CorpusSearch(os.environ["CORPUS_SEARCH_URL"]).publish(with_vectors(materials, fields), fields)

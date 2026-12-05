@@ -33,7 +33,7 @@ def load_run(path: Path) -> Run:
         address = Address(**entry.pop("address"))
         entry["prior_versions"] = tuple(entry["prior_versions"])
         run.entries[address] = Entry(address=address, **entry)
-        for field in ("references", "excluded_variants", "items", "exception_references", "context_sections"):
+        for field in ("references", "excluded_variants", "items", "exception_references", "context_sections", "review_quotes"):
             claim[field] = tuple(claim.get(field, ()))
         claim["extraction_spans"] = tuple(tuple(pair) for pair in claim.get("extraction_spans", ()))
         run.claims[address] = Claim(**claim)

@@ -100,10 +100,16 @@ test("Фильтры, цитаты, три решения и полный экс
     await row.locator("mark.disputed").evaluate((el) => getComputedStyle(el).textDecorationLine),
     "underline",
   );
-  const colors = await row
-    .locator(".finding-actions button")
-    .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
-  assert.equal(new Set(colors).size, 4);
+  const decisions = row.locator(".finding-actions button");
+  assert.deepEqual((await decisions.evaluateAll(buttons => buttons.map(button => button.dataset.review))).sort(),
+    ["accepted", "modified", "referred", "rejected"]);
+  const background = button => button.evaluate(el => getComputedStyle(el).backgroundColor);
+  const like = row.getByRole("button", { name: "Принять правку" });
+  const dislike = row.getByRole("button", { name: "Отклонить правку" });
+  const edit = row.getByRole("button", { name: "Редактировать" });
+  assert.equal(await like.getAttribute("aria-pressed"), "false");
+  assert.equal(await dislike.getAttribute("aria-pressed"), "false");
+  assert.equal(await background(like), await background(dislike));
   await capture(page, "ed02-desktop");
   await row.getByRole("button", { name: /Приложение P84/ }).click();
   await page.locator('.is-cited[data-point="73"] mark.confirmed').waitFor();
@@ -112,11 +118,20 @@ test("Фильтры, цитаты, три решения и полный экс
     original.report.findings[0].evidence.find((ev) => ev.doc_id === "P84").quote,
   );
   await page.locator("#open-results").click();
-  await control(row, "accepted").click();
+  await like.press("Enter");
   await saved(page);
-  await control(row, "rejected").click();
+  assert.equal(await like.getAttribute("aria-pressed"), "true");
+  assert.equal(await background(like), "rgb(137, 245, 161)");
+  assert.equal(await like.isDisabled(), true);
+  await dislike.locator("svg").click();
   await saved(page);
-  await control(row, "modified").click();
+  await page.reload();
+  await page.locator("#results-status").filter({ hasText: "Показано пунктов" }).waitFor();
+  assert.equal(await dislike.getAttribute("aria-pressed"), "true");
+  assert.equal(await background(dislike), "rgb(255, 148, 230)");
+  assert.equal(await like.getAttribute("aria-pressed"), "false");
+  await edit.click();
+  assert.equal(await edit.getAttribute("aria-expanded"), "true");
   const wording = "Проводить проверку каждые 18 месяцев. Пометку «А & Б» занести в <журнал>.";
   await row.locator("textarea").fill(wording);
   await row.getByRole("button", { name: "Сохранить", exact: true }).click();
@@ -325,6 +340,9 @@ test("Спорный адрес подсвечивает пункт целико
   );
   const review = await open(t, frost, 390);
   const conflict = review.locator(".result-card").filter({ hasText: "Нужен эксперт" }).first();
+  const help = conflict.locator(".term-help").filter({ hasText: "Скор участия эксперта" });
+  await help.locator("summary").click();
+  assert.match(await help.innerText(), /из 1[\s\S]*0,60 и выше агент рекомендует проверку экспертом/);
   assert.deepEqual(await conflict.locator(".finding-actions button").allTextContents(), [
     "Передать эксперту",
   ]);
@@ -339,4 +357,148 @@ test("Спорный адрес подсвечивает пункт целико
   assert.equal(event.action, "referred");
   assert.ok(event.question.trim());
   assert.equal(event.after_text, event.before_text);
+});
+
+test("Из диалога открывается выбранный пункт, вопрос и полный отчёт", async t => {
+  const run = await createRun();
+  const page = await open(t, run, 390);
+  await control(page, "close").click();
+  assert.equal(await page.locator("#document-reader").isVisible(), false);
+  assert.equal(await page.locator("#document-library").isVisible(), false);
+  const review = page.getByRole("button", { name: "Рассмотреть правку" }).last();
+  await review.click();
+  const next = control(page, "next-case");
+  await next.waitFor();
+  await page.waitForFunction(() => !document.querySelector('[data-review="next-case"]').disabled);
+  assert.equal(await page.locator(".result-card").count(), 1);
+  assert.equal(await page.locator(".result-card").getAttribute("data-result-case"), await review.getAttribute("data-open-case"));
+  await next.click();
+  const second = await page.locator(".result-card").getAttribute("data-result-case");
+  await page.locator("#case-prompt").fill("Почему?");
+  await page.locator("#case-prompt").press("Enter");
+  await page.locator("#results").waitFor({ state: "hidden" });
+  const result = await request("/runs/" + run.run_id);
+  const finding = result.report.findings.find(f => f.case_id === second);
+  const answer = page.locator("#thread .agent-message").last();
+  await answer.locator(".review-advice").waitFor();
+  for (const source of finding.evidence) {
+    assert.ok(await answer.locator('.cite[data-section="' + source.section_id + '"]').count());
+  }
+  await review.click();
+  await control(page, "all-cases").click();
+  assert.equal(await page.locator(".result-card").count(), result.report.findings.length);
+});
+
+test("Пошаговая сверка в чате восстанавливает решение после потери ответа", async t => {
+  const run = await createRun();
+  const page = await open(t, run, 320);
+  await page.goto(origin + "/?chat=1&run=" + run.run_id);
+  await page.getByRole("button", { name: "Результаты сверки", exact: true }).click();
+  const current = page.locator(".guided-case:has(.guided-controls)");
+  const first = await current.getAttribute("data-case");
+  assert.equal(await current.locator('[data-choice="accepted"] svg, [data-choice="rejected"] svg, [data-choice="modified"] svg').count(), 3);
+  const proposal = current.locator(".guided-proposal blockquote");
+  await proposal.waitFor();
+  assert.ok((await proposal.innerText()).trim());
+  assert.equal(await current.getByText("Принять эту правку?").count(), 0);
+  await current.getByRole("button", { name: "Редактировать правку" }).waitFor();
+  await current.locator(".guided-score summary").press("Enter");
+  const snapshot = await request("/runs/" + run.run_id);
+  const score = snapshot.report.findings.find(f => f.case_id === first).expert_review;
+  assert.ok((await current.locator(".term-help[open] p").innerText()).includes(score.threshold.toFixed(2).replace(".", ",")));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  const observed = [];
+  const recorded = Promise.withResolvers();
+  await page.route("**/decisions", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    observed.push(route.request().postDataJSON().operation_id);
+    const response = await route.fetch();
+    assert.ok(response.ok());
+    if (observed.length === 1) {
+      recorded.resolve();
+      return; // Перезагрузка прервёт исходный POST до доставки его ответа.
+    }
+    await route.abort("connectionreset");
+  });
+  await current.locator('[data-choice="accepted"]').dblclick();
+  await recorded.promise;
+  await page.reload();
+  await current.waitFor();
+  const second = await current.getAttribute("data-case");
+  assert.notEqual(first, second);
+  assert.deepEqual((await request("/runs/" + run.run_id + "/decisions")).items.map(x => x.id), observed);
+  assert.equal(observed.length, 1);
+  await page.locator("#reply").fill("Почему?");
+  await page.locator("#reply").press("Enter");
+  await page.locator("#thread article").last().locator(".review-advice").waitFor();
+  assert.equal(await page.locator("#thread article").last().locator("[data-case]").getAttribute("data-case"), second);
+  await current.locator('[data-choice="modified"]').click();
+  await current.locator("textarea").fill("Уточнённая формулировка");
+  await current.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.waitForFunction(id => !document.querySelector('.guided-case[data-case="' + id + '"] .guided-controls'), second);
+  const journal = await request("/runs/" + run.run_id + "/decisions");
+  assert.equal(journal.items.at(-1).after_text, "Уточнённая формулировка");
+});
+
+test("Чат сохраняет черновик при чужом решении и учитывает смену редакции", async t => {
+  const run = await createRun();
+  const page = await open(t, run, 390);
+  await page.goto(origin + "/?chat=1&review=1&run=" + run.run_id);
+  const step = page.locator(".guided-case:has(.guided-controls)");
+  await step.locator('[data-choice="modified"]').click();
+  const draft = "Согласовать срок с редактором.";
+  await step.locator("textarea").fill(draft);
+  const other = await request("/runs/" + run.run_id + "/decisions", decision("rejected"), 201);
+  await step.getByRole("button", { name: "Весь отчёт" }).click();
+  await page.locator("#results-list .saved-choice").filter({ hasText: "Отклонено" }).waitFor();
+  await control(page, "close").click();
+  await step.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await step.locator(".guided-status").filter({ hasText: "Решение в журнале изменилось" }).waitFor();
+  assert.equal(await step.locator("textarea").inputValue(), draft);
+  await page.reload();
+  assert.equal(await step.locator("textarea").inputValue(), draft);
+  await step.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.waitForFunction(() => document.querySelector(".guided-case:has(.guided-controls)")?.dataset.case !== "D17/41");
+  const journal = await request("/runs/" + run.run_id + "/decisions");
+  assert.equal(journal.items.at(-1).previous_id, other.id);
+  const next = await request("/sets/" + run.set_id + "/revisions", {
+    operation_id: randomUUID(), base_run_id: run.run_id, analysis_date: "2026-04-01",
+    replace_name: "P84.txt", file: file("P84.txt", await sample("P84-v4.txt")),
+  }, 201);
+  await step.locator('[data-choice="modified"]').click();
+  const archivedDraft = "Сохранить прежнюю формулировку для обсуждения <п. 2>.";
+  await step.locator("textarea").fill(archivedDraft);
+  await step.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.getByRole("heading", { name: "Архивная редакция", exact: true }).waitFor();
+  assert.equal(await step.count(), 0);
+  await page.reload();
+  const field = page.getByLabel(/Ваш черновик/);
+  assert.equal(await field.inputValue(), archivedDraft);
+  assert.equal(await field.getAttribute("readonly"), "");
+  await page.getByRole("button", { name: "Выделить текст для копирования" }).click();
+  assert.equal(await field.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), archivedDraft);
+  assert.equal((await request("/runs/" + run.run_id + "/decisions")).items.length, 2);
+  assert.equal((await request("/runs/" + next.run_id + "/decisions")).items.length, 0);
+});
+
+test("Чат повторяет недоставленное решение с тем же идентификатором", async t => {
+  const run = await createRun();
+  const page = await open(t, run, 390);
+  await page.goto(origin + "/?chat=1&review=1&run=" + run.run_id);
+  const step = page.locator(".guided-case:has(.guided-controls)");
+  const sent = [];
+  await page.route("**/decisions", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    sent.push(route.request().postDataJSON());
+    return sent.length === 1 ? route.abort("connectionreset") : route.continue();
+  });
+  const button = step.locator('[data-choice="accepted"]');
+  await button.click();
+  await step.getByText("Не удалось подтвердить запись. Повторите сохранение.").waitFor();
+  await page.reload();
+  await button.click();
+  await page.getByText(/Принято\. Решение сохранено/).waitFor();
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0], sent[1]);
+  assert.deepEqual((await request("/runs/" + run.run_id + "/decisions")).items.map(i => i.id), [sent[0].operation_id]);
 });

@@ -41,6 +41,7 @@ class Claim:
     context_sections: tuple[str, ...] = ()
     extraction_spans: tuple[tuple[str, str], ...] = ()
     retry_extraction: bool = False
+    review_quotes: tuple[str, ...] = ()
 
     def covers(self, instruction: "Claim") -> bool:
         return bool(self.object_id) and self.object_id == instruction.object_id and (

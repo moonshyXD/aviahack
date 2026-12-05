@@ -6,40 +6,40 @@ from .candidates import IndexedCandidates
 from .domain import IndexUnavailable
 
 
-@lru_cache(maxsize=1)
-def encoder():
-    from corpus_mcp.models import Model
-    return Model("e5")
+@lru_cache(maxsize=2)
+def encoder(name):
+    from corpus_mcp.models import Model, dense_model
+    return dense_model() if name == "bge-m3" else Model(name)
 
 
 @lru_cache(maxsize=2048)
-def passage_vector(text):
-    return encoder().encode(["passage: " + text])[0].tolist()
+def passage_vector(text, name):
+    return encoder(name).encode([("passage: " if name == "e5" else "") + text])[0].tolist()
 
 
-def add_vectors(materials):
-    # Passage tokens are truncated to 512 by the pinned E5 tokenizer.
+def add_vectors(materials, name):
     for row in materials:
-        row["embedding"] = passage_vector(row["text"][:16000])
+        content = row["text"] if name == "e5" else row["source_file"] + "\n" + row["text"]
+        row["embedding"] = passage_vector(content[:16000], name)
 
 
 def prepare(index, key, materials, uploads):
-    info = dict(index_id=str(key), indexed=False, e5=False, warnings=[], queries=[])
-    info["profile"] = {"lexical": "BM25", "encoder": "multilingual-e5-small@761b726",
-                       "fusion": "RRF", "rank_constant": 60, "candidates_per_branch": 20}
+    info = dict(index_id=str(key), indexed=False, dense_model=None, warnings=[], queries=[])
+    info["profile"] = {"lexical": "BM25", "encoder": "bge-m3", "fusion": "RRF",
+                       "rank_constant": 60, "candidates_per_branch": 20, "num_candidates": 256}
     for item in materials:
         item["collection"] = "upload" if item["source_file"] in uploads else "corpus"
     try:
-        encoder()
-        add_vectors(materials)
-        info["e5"] = True
+        encoder("bge-m3")
+        add_vectors(materials, "bge-m3")
+        info["dense_model"] = "bge-m3"
     except Exception as error:
         # The model is optional on installations that only support lexical retrieval.
-        info["warnings"].append(f"E5 недоступен ({type(error).__name__}). Используем BM25 и сверку по правилам.")
+        info["warnings"].append(f"BGE-M3 недоступен ({type(error).__name__}). Используем BM25 и сверку по правилам.")
         for row in materials:
             row.pop("embedding", None)
     try:
-        index.write(key, materials, vector=info["e5"])
+        index.write(key, materials, vector=info["dense_model"])
         info["indexed"] = True
     except IndexUnavailable as error:
         info["warnings"].append(f"Поисковый индекс недоступен. Выполнена сверка по правилам. {error}")
@@ -71,23 +71,26 @@ class RunSearch:
         entry = dict(source_file=source_file, query=query, branches={})
         info["queries"].append(entry)
         vector = None
-        if info["e5"]:
+        name = info.get("dense_model") or ("e5" if info.get("e5") else None)
+        if name:
             try:
-                vector = encoder().encode(["query: " + query])[0].tolist()
+                vector = encoder(name).encode([("query: " if name == "e5" else "") + query])[0].tolist()
             except Exception as error:
-                message = f"E5 для запроса недоступен ({type(error).__name__})."
+                message = f"{name} для запроса недоступен ({type(error).__name__})."
                 for collection in self.collections:
-                    entry["branches"][collection + ".e5"] = {"error": message}
+                    entry["branches"][collection + "." + name] = {"error": message}
                 if message not in info["warnings"]:
                     info["warnings"].append(message)
         for collection in self.collections:
             filters = {"bool": {"filter": [{"term": {"collection": collection}}],
                                 "must_not": [{"term": {"source_file": source_file}}]}}
-            lexical = {"size": 20, "query": {"bool": {"must": [{"match": {"text": query}}], "filter": [filters]}}}
+            lexical = {"size": 20, "query": {"bool": {"should": [
+                {"match": {"text": query}}, {"match": {"title": {"query": query, "boost": 2}}}],
+                "minimum_should_match": 1, "filter": [filters]}}}
             requests = {"bm25": lexical}
             if vector is not None:
-                requests["e5"] = {"size": 20, "knn": {"field": "embedding", "query_vector": vector,
-                                                       "k": 20, "num_candidates": 80, "filter": filters}}
+                requests[name] = {"size": 20, "knn": {"field": "embedding", "query_vector": vector,
+                                                       "k": 20, "num_candidates": 256 if name == "bge-m3" else 80, "filter": filters}}
             branches = []
             locations = {}
             for name, body in requests.items():

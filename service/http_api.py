@@ -282,6 +282,10 @@ def create_app(demo: Demo, web: Path, *, deepseek_available: bool = False):
         terms = request.query_params.getlist("q")
         return {"items": demo.search(run_id, text(terms[0] if terms else None, 500))}
 
+    @app.api_route("/api/corpus/search", methods=read_methods)
+    def search_corpus(request: Request):
+        return demo.search_corpus(text(request.query_params.get("q"), 500))
+
     @app.get("/api/corpus/current")
     def current_corpus(mode: str = Depends(analysis_mode)):
         return JSONResponse(jsonable_encoder(demo.current_corpus(mode)), headers={"Vary": "X-Analysis-Mode", "Cache-Control":"no-store"})

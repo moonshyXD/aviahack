@@ -11,6 +11,7 @@ from .document_input import document_record
 from .constraints import Limit
 from .domain import AD_ACTION_DEADLINE
 from .easa import PARAMETER as AMP_DEADLINE
+from .easa_coverage import describe_clause
 from .editions import select_editions
 from .usecases import Analyzer, Run, alerts, revise
 
@@ -51,6 +52,7 @@ def snapshot(path: Path, analysis_date: str | None = None) -> LocalSnapshot:
 def coverage(run: Run) -> dict:
     unprocessed = []
     recognized = []
+    context_pages = []
     for address, claim in sorted(run.claims.items()):
         entry = run.entries[address]
         if not run.cases and claim.kind in {"general", "exception"} and (claim.amount or claim.months is not None):
@@ -72,8 +74,22 @@ def coverage(run: Run) -> dict:
             reason = "Не определён объект требования."
         else:
             continue
-        unprocessed.append(dict(doc_id=address.doc_id, section_id=address.section_id,
-                                version=entry.version, source_file=entry.source_file, reason=reason))
+        row = dict(doc_id=address.doc_id, section_id=address.section_id, version=entry.version,
+                   source_file=entry.source_file, reason=reason)
+        if entry.physical_page:
+            row["page"] = entry.physical_page
+        if entry.read_issue:
+            row["reason"] = entry.read_issue
+        elif address.doc_id.startswith("EASA AD "):
+            if address.section_id.startswith("page-"):
+                row["reason"] = "Текст страницы сохранён для проверки контекста."
+                context_pages.append(row)
+                continue
+            if address.section_id != "unverified-document":
+                row["reason"], row["quote"] = describe_clause(run.source_texts[address])
+                if claim.review_quotes:
+                    row["model_quotes"] = list(claim.review_quotes)
+        unprocessed.append(row)
     empty_reason = None
     if not run.cases:
         empty_reason = ("На дату анализа нет доступных пунктов." if not run.entries else
@@ -84,7 +100,7 @@ def coverage(run: Run) -> dict:
                             "Чтобы получить карточку сравнения, добавьте инструкцию или второй документ "
                             "с требованием к тому же объекту и операции.")
     physical = {(a.doc_id, a.section_id) for a in run.entries}
-    return dict(total_sections=len(physical), unprocessed=unprocessed, empty_reason=empty_reason, recognized=recognized)
+    return dict(total_sections=len(physical), unprocessed=unprocessed, context_pages=context_pages, empty_reason=empty_reason, recognized=recognized)
 
 
 def transcript(run: Run, source: LocalSnapshot) -> dict:

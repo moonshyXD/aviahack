@@ -1,19 +1,24 @@
 """Extract explicit references from the text retained in source fragments."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 import re
 
 from ingestion.domain import Edition, Fragment
 
 
-REFERENCE_EXTRACTOR_VERSION = "explicit-references-v2"
+REFERENCE_EXTRACTOR_VERSION = "explicit-references-v3"
 
 _DASH = r"[-‐‑–]"
 _SECTION = r"[0-9]+(?:\.[0-9]+)*(?:\([a-z0-9]+\))?"
 _SECTION_LABEL = r"(?:п(?:ункт\w*)?\.?|(?:sub)?paragraphs?|sec(?:tion)?\.?)"
 _SECTION_SUFFIX = rf"(?:\s*[,;]\s*{_SECTION_LABEL}\s*\(?(?P<section>{_SECTION})\)?)?"
+_FOREIGN_ISSUER = (
+    r"Federal\s+Aviation\s+Administration(?:\s*\(FAA\))?|"
+    r"\(FAA\)|FAA|DGAC|TCCA|CASA|UK\s+CAA|ANAC|foreign"
+)
 _AD = re.compile(
-    rf"\b(?P<issuer>EASA\s+)?(?:AD|Airworthiness\s+Directive)\s+"
+    rf"(?<!\w)(?:(?P<issuer>EASA|{_FOREIGN_ISSUER})\s+)?(?:AD|Airworthiness\s+Directive)\s+"
     rf"(?P<number_label>No\.?\s*[:.]?\s*)?"
     rf"(?P<year>[0-9]{{4}}){_DASH}\s*(?P<number>[0-9]{{4}})"
     rf"(?P<revision>R[0-9]+)?(?![\w‐‑–-])"
@@ -28,12 +33,32 @@ _AD_RELATION = re.compile(
     r"|(?:^|\n)[^\S\n]*(?P<verb>supersedes|revises)\s+)$",
     re.IGNORECASE,
 )
-_OTHER_AD_ISSUER = re.compile(r"\b(?:FAA|DGAC|TCCA|CASA|UK\s+CAA|ANAC|foreign)\s+$", re.IGNORECASE)
+_AD_LIST_JOIN = re.compile(r"\s*(?:,\s*(?:(?:and|or|nor)\s+)?|(?:and|or|nor)\s+)", re.IGNORECASE)
+_PARAGRAPH_BREAK = re.compile(r"\n[^\S\n]*\n")
+_CLAUSE_TEXT = r"(?:[^.!?;\n]|\.(?=[0-9])|\n(?![^\S\n]*\n))*"
+_CONDITION_WORDS = r"\b(?:only\s+if|if|whether|when|assuming|provided\s+that|unless)\b"
+_AD_CONDITION = re.compile(
+    rf"{_CONDITION_WORDS}{_CLAUSE_TEXT}\Z", re.IGNORECASE,
+)
+_AD_TRAILING_CONDITION = re.compile(
+    rf"[^\S\n]*,?[^\S\n]*(?:\n[^\S\n]*)?{_CONDITION_WORDS}{_CLAUSE_TEXT}", re.IGNORECASE,
+)
 _TLD = re.compile(
     rf"\bATR\s*{_DASH}?\s*72(?:\s+|{_DASH})"
     r"(?:TLD|Time\s+Limits\s+Document(?:\s*\(TLD\))?)"
     r"\s+(?:at\s+)?rev(?:ision|\.)?\s*[:№]?\s*(?P<revision>[0-9]+)\b",
     re.IGNORECASE,
+)
+_PUBLICATION_ISSUE = r"(?:(?:\s*,)?\s+(?:(?P<original>original\s+issue)|issue\s+(?P<issue>[0-9]+))\b)?"
+_PUBLICATIONS = (
+    ("SAFRAN:SB", re.compile(
+        rf"\bSafran\s+(?:Service\s+Bulletin(?:\s+\(vendor\))?\s+)?SB\s+"
+        rf"(?P<code>[0-9]{{2}}{_DASH}[0-9]{{4}})(?![\w/‐‑–-]){_PUBLICATION_ISSUE}", re.IGNORECASE,
+    )),
+    ("ATR:AOM", re.compile(
+        rf"\bATR\s+(?:AOM|Airworthiness\s+Operators?\s+Message\s+\(AOM\))(?:\s*:)?\s+"
+        rf"(?P<code>[0-9]{{4}}/[0-9]{{2}})(?![\w/‐‑–-]){_PUBLICATION_ISSUE}", re.IGNORECASE,
+    )),
 )
 _RU_DOCUMENT_NAME = r"(?:регламент\w*|инструкци\w*|документ\w*|стандарт\w*|приложени\w*|приказ\w*|положени\w*)"
 _RU_DOCUMENT = (
@@ -97,7 +122,7 @@ _NO_BASIS = re.compile(
 _NEGATION = re.compile(
     r"\b(?:not\s+(?:applicable\s+to|a\s+reference\s+to|"
     r"(?:expressly\s+)?(?:supersede|revise|cite|apply\s+to|refer\s+to|see|use))|"
-    r"neither|не\s+(?:см\.|согласно|в\s+соответствии\s+со?|ссыла\w*\s+на|применя\w*|"
+    r"neither(?:\s+(?:supersedes|revises|cites))?|не\s+(?:см\.|согласно|в\s+соответствии\s+со?|ссыла\w*\s+на|применя\w*|"
     r"руководствоваться|заменя\w*|отменя\w*|является\s+основанием))\s*$",
     re.IGNORECASE,
 )
@@ -134,13 +159,72 @@ def _prefix(previous: Fragment | None, fragment: Fragment) -> str:
         if isinstance(position, int):
             if previous.address.get(key) != position - 1:
                 return ""
-    return previous.text[-200:] + "\n"
+    return previous.text + "\n"
 
 
 def _same_edition(edition: Edition, namespace: str, code: str, version: str | None) -> bool:
     if (namespace, code) == (edition.namespace, edition.code.upper()):
         return version is None or version == edition.version
-    return namespace == "EASA:AD" and edition.code.upper() == code + (version or "")
+    return namespace == edition.namespace == "EASA:AD" and edition.code.upper() == code + (version or "")
+
+
+def _ad_lists(text: str) -> Iterator[list[re.Match[str]]]:
+    members = []
+    for match in _AD.finditer(text):
+        if members:
+            separator = text[members[-1].end():match.start()]
+            if not _AD_LIST_JOIN.fullmatch(separator) or _PARAGRAPH_BREAK.search(separator):
+                yield members
+                members = []
+        members.append(match)
+    if members:
+        yield members
+
+
+def _ad_references(
+    edition: Edition, fragment: Fragment, text: str, offset: int, members: list[re.Match[str]],
+) -> Iterator[Reference]:
+    first = members[0].start()
+    if _NEGATION.search(text, max(0, first - 100), first):
+        return
+    relation = _AD_RELATION.search(text, max(0, first - 200), first)
+    kind, evidence_start, evidence_end = "cites", None, None
+    if relation:
+        cue = next(word.lower() for word in relation.groups() if word)
+        cue_start = relation.start()
+        while text[cue_start].isspace():
+            cue_start += 1
+        condition = _AD_CONDITION.search(text, 0, cue_start)
+        trailing = _AD_TRAILING_CONDITION.match(text, members[-1].end())
+        alternatives = any(re.search(r"\bor\b", text[left.end():right.start()], re.IGNORECASE)
+                           for left, right in zip(members, members[1:]))
+        if condition or trailing or alternatives:
+            evidence_start = condition.start() if condition else cue_start
+            evidence_end = trailing.end() if trailing else members[-1].end()
+        elif cue_start >= offset:
+            kind = "supersedes" if cue == "supersedure" else cue
+            evidence_start = cue_start
+
+    issuer = "EASA" if edition.namespace == "EASA:AD" else None
+    for match in members:
+        if match["issuer"]:
+            issuer = match["issuer"].upper()
+        start, end = match.span()
+        if start < offset or issuer != "EASA":
+            continue
+        if match["number_label"] and not relation and not text[text.rfind("\n", 0, start) + 1:start].strip():
+            continue
+        code = f"{match['year']}-{match['number']}"
+        version = match["revision"].upper() if match["revision"] else None
+        if match["original"] and version is None:
+            version = "issue:original"
+        # A revision can cite its own document family without specifying the predecessor's edition.
+        same_family_predecessor = kind == "revises" and version is None and edition.version.startswith("R")
+        if not same_family_predecessor and _same_edition(edition, "EASA:AD", code, version):
+            continue
+        quote_start = evidence_start if evidence_start is not None and evidence_start >= offset else start
+        yield Reference(kind, text[start:end], "EASA:AD", code, version, _section_key(match["section"]),
+                        fragment.locator, quote_start - offset, (evidence_end or end) - offset)
 
 
 def _extract_fragment(edition: Edition, fragment: Fragment, prefix: str) -> list[Reference]:
@@ -174,27 +258,9 @@ def _extract_fragment(edition: Edition, fragment: Fragment, prefix: str) -> list
             fragment.locator, evidence_start - offset, end - offset,
         ))
 
-    for match in _AD.finditer(text):
-        context_start = max(0, match.start() - 200)
-        context = text[context_start:match.start()]
-        if not match["issuer"] and (edition.namespace != "EASA:AD" or _OTHER_AD_ISSUER.search(context)):
-            continue
-        code = f"{match['year']}-{match['number']}"
-        version = match["revision"].upper() if match["revision"] else None
-        if match["original"] and version is None:
-            version = "issue:original"
-        relation = _AD_RELATION.search(context)
-        cue = next((value.lower() for value in relation.groups() if value), None) if relation else None
-        kind = "supersedes" if cue == "supersedure" else cue or "cites"
-        recognized_starts.add(match.start())
-        if match["number_label"] and relation is None and not context.rsplit("\n", 1)[-1].strip():
-            continue
-        # A revision can cite its own document family without specifying the predecessor's edition.
-        same_family_predecessor = kind == "revises" and version is None and edition.version.startswith("R")
-        if not same_family_predecessor and _same_edition(edition, "EASA:AD", code, version):
-            continue
-        evidence_start = context_start + relation.start() if relation else None
-        add(kind, *match.span(), "EASA:AD", code, version, match["section"], evidence_start)
+    for members in _ad_lists(text):
+        recognized_starts.update(match.start() for match in members)
+        references.extend(_ad_references(edition, fragment, text, offset, members))
 
     for match in _TLD.finditer(text):
         code, version = "ATR72-TLD", match["revision"]
@@ -202,7 +268,16 @@ def _extract_fragment(edition: Edition, fragment: Fragment, prefix: str) -> list
         if not _same_edition(edition, "ATR:TLD", code, version):
             add("cites", *match.span(), "ATR:TLD", code, version)
 
-    russian_namespace = edition.namespace if edition.namespace not in {"EASA:AD", "ATR:TLD"} else None
+    for namespace, pattern in _PUBLICATIONS:
+        for match in pattern.finditer(text):
+            code = match["code"].translate(_NORMALIZE_DASH)
+            version = "issue:original" if match["original"] else match["issue"]
+            recognized_starts.add(match.start())
+            if not _same_edition(edition, namespace, code, version):
+                add("cites", *match.span(), namespace, code, version)
+
+    aviation_namespaces = {"EASA:AD", "ATR:TLD", "SAFRAN:SB", "ATR:AOM"}
+    russian_namespace = None if edition.namespace in aviation_namespaces else edition.namespace
     for pattern in (_RU_SECTION_FIRST, _RU_DOCUMENT_FIRST, _RU_LETTER_STANDARD, _RU_RELATION):
         for match in pattern.finditer(text):
             code = match["code"].upper().translate(_NORMALIZE_DASH)
@@ -232,7 +307,7 @@ def _extract_fragment(edition: Edition, fragment: Fragment, prefix: str) -> list
             continue
         add("cites", start, end)
 
-    return sorted(set(references), key=lambda ref: (ref.start_char, ref.end_char, ref.kind))
+    return sorted(dict.fromkeys(references), key=lambda ref: (ref.start_char, ref.end_char, ref.kind))
 
 
 def extract_references(edition: Edition, fragments: list[Fragment]) -> tuple[Reference, ...]:

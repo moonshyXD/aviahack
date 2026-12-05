@@ -61,7 +61,7 @@ export TROUT_WEB_DIR="$PWD/frontend/dist" TROUT_PORT=5188
 
 Для локального демо выполните `docker compose -p trout-demo up -d --build`, затем откройте [учебный комплект](http://127.0.0.1:5188/?demo=1). Выберите «По шаблону» и спросите «Какой срок проверки у Кедра?». В ответе можно открыть цитату и сохранить решение. Также доступен [автономный HTML-макет](frontend/docs/wireframes/lumo-demo.html) — скачайте файл и откройте его в браузере.
 
-Для сверки с опубликованным корпусом запустите стек `sites`, подготовьте веса E5 и доступ читателя S3. Если локальное демо уже занимает порт 5188, остановите его командой `docker compose -p trout-demo stop`. [Загрузка корпуса](sites/ingestion/README.md) · [Настройка поиска](sites/docs/CORPUS_MCP.md) · [Доступ к оригиналам](service/README.md#снимок-из-sites)
+Для сверки с опубликованным корпусом запустите стек `sites`, подготовьте веса BGE-M3 и доступ читателя S3. Если локальное демо уже занимает порт 5188, остановите его командой `docker compose -p trout-demo stop`. [Загрузка корпуса](sites/ingestion/README.md) · [Настройка поиска](sites/docs/CORPUS_MCP.md) · [Доступ к оригиналам](service/README.md#снимок-из-sites)
 
 ```bash
 export LUMO_SITES_DIR="$PWD/sites"

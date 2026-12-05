@@ -169,6 +169,16 @@ class ModelExtractionTests(unittest.TestCase):
                 run = self.run_with(ModelExtractor(Stub(lambda _: fields), "test"))
                 self.assertEqual(run.findings()[0].verdict, expected)
 
+    def test_uploaded_clauses_are_read_before_background_documents(self):
+        (self.docs / "a.txt").write_text("Регламент A100\n1. " + self.text.format(3))
+        ex = ModelExtractor(Stub(), "test")
+        ex.max_calls = 2
+        run = Analyzer(self.k, ex, ScopeSearch).analyze(
+            snapshot(self.docs, "2026-12-05"), norm_files={"i.txt", "r.txt"})
+        self.assertEqual(run.findings()[0].verdict, "conflict")
+        self.assertEqual([e["document"] for e in ex.events if e["status"] == "accepted"], ["I901", "R901"])
+        self.assertEqual(ex.events[-1]["status"], "budget_exhausted")
+
     def test_reconstruct_and_current_share_call_budget(self):
         with mock_api(completion) as (url, calls), patch.dict(os.environ, {
             "DEEPSEEK_API_KEY": "test-key", "DEEPSEEK_BASE_URL": url

@@ -1,5 +1,5 @@
 import type { Change, Diagnostic, Evidence, Finding } from "./agent";
-import { action, escapeHtml as e, icon } from "./ui";
+import { action, escapeHtml as e, icon, termHelp } from "./ui";
 
 export function docTitle(id: string) {
   const kind: Record<string, string> = { D: "Инструкция", R: "Регламент", P: "Приложение" };
@@ -33,7 +33,7 @@ export function sourceButtons(runId: string, evidence: Evidence[]) {
     "</div>"
   );
 }
-const scoreText = (score: number) =>
+export const scoreText = (score: number) =>
   score.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function originalContext(f: Finding, runId: string) {
   const rows = f.original_context || [];
@@ -42,24 +42,36 @@ export function originalContext(f: Finding, runId: string) {
     `<button class="cite" data-run="${e(runId)}" data-doc="${e(row.source_file)}" data-section="${e(row.section_id)}">${e(row.source_file)} · п. ${e(row.section_id)}</button><blockquote>${e(row.text)}</blockquote>`
   ).join("") + "</details>";
 }
-export function advice(f: Finding) {
-  const r = f.expert_review;
-  if (!r)
-    return "<p>Для этой сверки агент не передал оценку участия эксперта. Решение можно принять после проверки цитат.</p>";
+function reviewReason(f: Finding) {
   const why: Record<string, string> = {
     conflict_dates: "Сроки расходятся, а действующий срок прямо указан в источнике.",
     verified_match: "Инструкция совпадает с проверенным правилом.",
     insufficient_evidence: "Доступных документов не хватило, чтобы подтвердить требование.",
     wording_interpretation: "Для выбора правки нужно уточнить смысл формулировки.",
   };
+  return why[f.expert_review?.reason_code || ""] || f.reason;
+}
+export function expertScoreHelp(f: Finding, label = "Скор участия эксперта") {
+  const review = f.expert_review;
+  if (!review) return termHelp(label, "Нет оценки", "В этой сверке балл и порог не сохранены. Пункт можно проверить по цитатам.");
+  const rule = review.reason_code === "verified_match" ? "При подтверждённом совпадении правило даёт ноль."
+    : review.reason_code.startsWith("conflict_") ? "Правило берёт базовый балл для этого типа расхождения."
+    : review.reason_code === "wording_interpretation" ? "Если формулировка неоднозначна, балл поднимается как минимум до порога проверки."
+    : "При неопределённости правило берёт большее из двух значений — балл для типа расхождения или минимум для спорного случая.";
+  return termHelp(label, scoreText(review.score) + " из 1",
+    "Чем выше балл, тем нужнее проверка специалиста. " + rule + " " + reviewReason(f)
+    + " При " + scoreText(review.threshold) + " и выше агент рекомендует проверку экспертом.");
+}
+export function advice(f: Finding) {
+  const r = f.expert_review;
+  if (!r) return "<p>Для этой сверки агент не передал оценку участия эксперта.</p>" + expertScoreHelp(f);
   const title = r.required
     ? "Рекомендую передать эксперту"
     : f.verdict === "conflict"
       ? "Рекомендую принять правку"
       : "Правка не требуется";
-  return `<div class="review-advice"><h3>${title}</h3><p>${e(why[r.reason_code] || f.reason)}</p>
-    <p class="review-score">Насколько нужен эксперт — <strong>${scoreText(r.score)} из 1</strong>. При <strong>${scoreText(r.threshold)}</strong> и выше Lumo рекомендует вторую проверку.</p>
-    <details class="score-help"><summary>Как читать эту шкалу?</summary><p>Чем ближе число к 1, тем нужнее участие специалиста. Агент учитывает тип расхождения, применимость правила и наличие подтверждающего документа. Порог и оценка получены при этой сверке.</p></details>
+  return `<div class="review-advice"><h3>${title}</h3><p>${e(reviewReason(f))}</p>
+    ${expertScoreHelp(f)}
     ${r.required && r.question ? "<p>Вопрос эксперту: " + e(r.question) + "</p>" : ""}</div>`;
 }
 export function verdictText(f: Finding) {
@@ -78,6 +90,13 @@ export function explainFinding(f: Finding) {
       return `${source} устанавливает для этой версии изделия интервал ${months(f.recommended_months)}. По этому пункту Lumo предлагает исправить срок в инструкции.`;
     }
     if (f.verdict === "compatible") return `${source} подтверждает срок из инструкции. Его можно оставить.`;
+  }
+  const exactInterval = /^В инструкции = (\d+(?:[.,]\d+)?) мес\., применимое требование задаёт = (\d+(?:[.,]\d+)?) мес\.$/.exec(f.reason);
+  const rule = f.evidence.find(ev => ev.role === "general_requirement");
+  if (exactInterval && rule && f.verdict === "conflict") {
+    const current = months(Number(exactInterval[1].replace(",", ".")));
+    const required = months(Number(exactInterval[2].replace(",", ".")));
+    return `В инструкции указан срок ${current}. По документу «${docTitle(rule.doc_id)}» — ${required}.`;
   }
   const missing = f.reason.match(/^Уточните основание:\s*(P\d+)$/i)?.[1];
   if (missing && f.verdict === "needs_expert") {
@@ -113,7 +132,45 @@ export function findingCard(f: Finding, runId: string) {
       : '<div class="verdict">' + e(verdictText(f)) + "</div>";
   return `<section class="evidence-card redline-card" tabindex="-1" data-case="${e(f.case_id)}"><small>${e(heading)}</small>${value}<p>${e(explainFinding(f))}</p>${sourceButtons(runId, f.evidence)}${originalContext(f, runId)}</section>`;
 }
-export function emptyReport(report: Diagnostic) {
+export function documentCoverage(report: Diagnostic, runId?: string, collapsed = false) {
+  const coverage = report.coverage;
+  if (!coverage) return "";
+  type Row = typeof coverage.unprocessed[number];
+  const documents = new Map<string, { issues: Row[]; context: Row[] }>();
+  let issueCount = 0;
+  function add(row: Row, context: boolean) {
+    const name = row.source_file || row.doc_id || "Документ";
+    const group = documents.get(name) || { issues: [], context: [] };
+    (context ? group.context : group.issues).push(row);
+    if (!context) issueCount++;
+    documents.set(name, group);
+  }
+  for (const row of coverage.unprocessed) {
+    const oldPage = !coverage.context_pages && row.doc_id?.startsWith("EASA AD ") && /^page-\d+$/.test(row.section_id || "");
+    add(row, Boolean(oldPage));
+  }
+  for (const row of coverage.context_pages || []) add(row, true);
+  if (!documents.size) return "";
+
+  function item(row: Row) {
+    const id = row.section_id;
+    const location = id === "unverified-document" || !id ? "Документ целиком"
+      : /^page-\d+$/.test(id) ? "Страница " + id.slice(5) : "Пункт " + id;
+    const link = row.page && runId && row.source_file
+      ? `<button type="button" class="cite" data-coverage-page="${row.page}" data-file="${e(row.source_file)}" data-source-run="${e(runId)}">Открыть страницу ${row.page}</button><div aria-live="polite"></div>` : "";
+    const quote = row.quote ? `<details><summary>Цитата из пункта</summary><blockquote>${e(row.quote)}</blockquote></details>` : "";
+    const model = (row.model_quotes || []).map(q => `<blockquote>${e(q)}</blockquote>`).join("");
+    return `<li><strong>${e(location)}</strong> · ${e(row.reason)}${quote}${model ? "<p>Фрагменты, выделенные моделью</p>" + model : ""}${link}</li>`;
+  }
+  const groups = Array.from(documents, ([name, group]) => {
+    const context = group.context.length ? `<details><summary>Страницы для контекста (${group.context.length})</summary><ul>${group.context.map(item).join("")}</ul></details>` : "";
+    return `<details><summary>${e(name)} · требуют проверки: ${group.issues.length}</summary><ul>${group.issues.map(item).join("")}</ul>${context}</details>`;
+  });
+  if (collapsed) return `<details class="review-details"><summary>${issueCount ? "Требуют проверки · " + issueCount : "Страницы для контекста"}</summary>${groups.join("")}</details>`;
+  return `<section class="evidence-card"><strong>Покрытие сверки</strong><p>Требуют проверки: ${issueCount}. Документов с записями разбора: ${documents.size}.</p>${groups.join("")}</section>`;
+}
+
+export function emptyReport(report: Diagnostic, runId?: string) {
   const coverage = report.coverage;
   const facts = (coverage?.recognized || []).map((fact) => {
     const page = fact.scope_quote.replace(/^Page (\d+) of (\d+)$/, "Страница $1 из $2");
@@ -122,20 +179,16 @@ export function emptyReport(report: Diagnostic) {
       ${fact.condition ? "<p>Условие: " + e(fact.condition) + "</p>" : ""}
       <details><summary>Цитата из оригинала</summary><blockquote>${e(fact.quote)}</blockquote></details></section>`;
   });
-  const missed = coverage?.unprocessed || [];
-  const pageFragment = (r: typeof missed[number]) =>
-    r.doc_id?.startsWith("EASA AD ") && /^page-\d+$/.test(r.section_id || "");
-  const clauses = missed.filter((r) => !pageFragment(r));
-  const pages = missed.filter(pageFragment);
-  const items = (values: string[]) => "<ul>" + values.map((value) => "<li>" + e(value) + "</li>").join("") + "</ul>";
-  const gaps = clauses.map((r) => [r.source_file, "п. " + (r.section_id || "?"), r.reason].filter(Boolean).join(" · "));
-  const notes = pages.map((r) => [r.source_file, r.section_id?.replace("page-", "страница ")].filter(Boolean).join(" · "));
-  return comparisonSummary(report) + '<h3>Карточек сравнения: 0</h3><p>' + e(coverage?.empty_reason || "В этом прогоне нет сопоставимых требований.") + '</p>'
-    + (facts.length ? '<h3>Что прочитано</h3>' + facts.join("") : "")
-    + (coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : "")
-    + (gaps.length ? "<details open><summary>Неразобранные пункты (" + gaps.length + ")</summary>" + items(gaps) + "</details>" : "")
-    + (notes.length ? "<details><summary>Полностраничные фрагменты без отдельного вывода (" + notes.length + ")</summary>" + items(notes) + "</details>" : "")
-    + (report.warnings.length ? "<details><summary>Ограничения сверки</summary>" + items(report.warnings) + "</details>" : "");
+  const reason = coverage?.empty_reason;
+  const message = !reason || reason.startsWith("Нет проверяемых инструкций или сопоставимых норм")
+    ? "Добавьте инструкцию или второй документ с требованием к той же операции." : reason;
+  const details = (facts.length ? `<details class="review-details"><summary>Что удалось прочитать · ${facts.length}</summary>${facts.join("")}</details>` : "")
+    + documentCoverage(report, runId, true)
+    + (coverage?.reconstructed || report.warnings.length ? "<details class=\"review-details\"><summary>О проверке</summary>" +
+      (coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : "") +
+      (report.warnings.length ? "<ul>" + report.warnings.map(w => "<li>" + e(w) + "</li>").join("") + "</ul>" : "") + "</details>" : "");
+  return `<section class="empty-comparison"><h3>Пока нечего сравнивать</h3><p>${e(message)}</p>${action("upload", "Загрузить комплект", true)}</section>`
+    + (details ? `<details class="fold-control"><summary>Подробности сверки</summary>${details}</details>` : "");
 }
 
 function comparisonSummary(report: Diagnostic) {
@@ -146,15 +199,10 @@ function comparisonSummary(report: Diagnostic) {
   return "<p>" + summary + " В загрузке: " + c.uploads.length + ", в публикации корпуса: " + c.corpus_files.length + ".</p>";
 }
 
-export function diagnostics(report: Diagnostic) {
-  const notes = [
-    ...report.warnings,
-    ...(report.coverage?.unprocessed || []).map((x) =>
-      [x.source_file, x.section_id, x.reason].filter(Boolean).join(" · "),
-    ),
-  ];
+export function diagnostics(report: Diagnostic, runId?: string) {
+  const notes = [...report.warnings];
   if (report.coverage?.empty_reason) notes.push(report.coverage.empty_reason);
-  return comparisonSummary(report) + (notes.length
+  return comparisonSummary(report) + documentCoverage(report, runId) + (notes.length
     ? '<div class="evidence-card"><strong>Ограничения сверки</strong><ul>' +
         notes.map((n) => "<li>" + e(n) + "</li>").join("") +
         "</ul></div>"

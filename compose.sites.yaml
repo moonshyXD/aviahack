@@ -3,9 +3,10 @@ services:
     build:
       dockerfile: service/Dockerfile.hybrid
       additional_contexts:
-        sites: ${LUMO_SITES_DIR:-../sites}
+        sites: ${LUMO_SITES_DIR:-./sites}
     volumes:
       - ${LUMO_MODELS_DIR:-../sites/.venv/corpus-models}/e5:/models/e5:ro
+      - ${LUMO_MODELS_DIR:-../sites/.venv/corpus-models}/bge-m3:/models/bge-m3:ro
     env_file:
       - ${LUMO_SITES_READER_ENV:-${HOME}/.config/aviahack/sites-lumo.env}
     environment:

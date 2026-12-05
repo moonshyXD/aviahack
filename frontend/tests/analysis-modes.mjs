@@ -56,10 +56,16 @@ test("Один комплект через оба режима, затем пр�
     await page.locator("#upload-files").setInputFiles([rule, target(4)]);
     await page.locator("#upload-date").fill("2026-12-05");
     await page.locator("#upload-submit").click();
+    await page.locator('#thread [data-action="full-report"]').last().click({ timeout: 80000 });
     await page.locator("#results[open] .result-card").first().waitFor({ timeout: 80000 });
     const data = await report();
     assert.equal(data.analysis_mode, mode);
-    assert.equal(data.llm_extraction.calls, mode === "template" ? 0 : 2);
+    if (mode === "template") assert.equal(data.llm_extraction.calls, 0);
+    else {
+      assert.ok(data.llm_extraction.calls >= 2 && data.llm_extraction.calls <= 12);
+      const verified = data.llm_extraction.verified.map(item => item.document);
+      assert.ok(["R901", "I901"].every(doc => verified.includes(doc)));
+    }
     assert.equal(data.findings[0].verdict, mode === "template" ? "needs_expert" : "conflict");
   }
   const base = runId();
@@ -75,4 +81,47 @@ test("Один комплект через оба режима, затем пр�
   assert.deepEqual(checks.filter(([p]) => p.endsWith("/sets")).map(x => x[1]), ["template", "deepseek"]);
   for (const end of ["/revision-preview", "/revisions"])
     assert.ok(checks.some(([p,m]) => p.endsWith(end) && m === "deepseek"));
+});
+
+test("Старый выбор Lumo восстанавливается как шаблон. Маскот сопровождает только локальную сверку", async t => {
+  const page = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 } });
+  t.after(() => page.close());
+  await page.route("**/api/analysis-modes", route => route.fulfill({ json: { deepseek: true } }));
+  let pending;
+  await page.route("**/api/sets", route => {
+    if (route.request().method() === "POST") {
+      pending = route;
+      return;
+    }
+    return route.continue();
+  });
+  await page.goto("/");
+  assert.equal(await page.locator("#analysis-mode .mode-options button").count(), 2);
+  await page.evaluate(() => sessionStorage.setItem("lumo-analysis-mode", "lumo"));
+  await page.reload();
+  await page.locator("#home-change-mode").waitFor();
+  assert.equal(await page.locator("#home-change-mode").textContent(), "По шаблону");
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("lumo-analysis-mode")), "template");
+  const orbit = page.locator(".upload-orbit");
+  for (const choice of ["template", "deepseek"]) {
+    if (choice === "deepseek") {
+      await page.locator("#home-change-mode").click();
+      await page.locator("#choose-deepseek").click();
+    }
+    await page.getByRole("button", { name: "Загрузить свой комплект" }).click();
+    assert.equal(await orbit.isVisible(), false);
+    await page.locator("#upload-files").setInputFiles({
+      name: choice + ".txt", mimeType: "text/plain", buffer: Buffer.from("Регламент R55"),
+    });
+    const post = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/api/sets");
+    await page.locator("#upload-submit").click();
+    const request = await post;
+    assert.equal(request.headers()["x-analysis-mode"], choice);
+    assert.equal(await orbit.isVisible(), choice === "template");
+    assert.equal(pending.request().url(), request.url());
+    await pending.fulfill({ status: 503, json: { error: "Сверка временно недоступна" } });
+    await page.getByRole("button", { name: "Повторить сверку" }).waitFor();
+    assert.equal(await orbit.isVisible(), false);
+    await page.locator("#close-upload").click();
+  }
 });

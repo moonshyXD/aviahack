@@ -42,6 +42,10 @@ def paragraphs(saved):
 
     def location_label(row):
         section = str(row.get("section_id", ""))
+        if section == "unverified-document":
+            return "документ целиком"
+        if row.get("page"):
+            return f"страница {row['page']}" if section.startswith("page-") else f"пункт {section}, страница {row['page']}"
         page = document_pages.get(row.get("source_file"), {}).get(section)
         return f"страница {page}" if page else f"пункт {section}"
     yield "title", "Отчёт о сверке документов"

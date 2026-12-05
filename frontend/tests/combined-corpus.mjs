@@ -25,6 +25,7 @@ test("Проверить набор находит внутреннее расх
   ]);
   await page.locator("#upload-date").fill("2024-04-01");
   await page.getByRole("button", { name: "Проверить набор" }).click();
+  await page.locator('#thread [data-action="full-report"]').last().click({ timeout: 240_000 });
   await page.locator("#results[open] .result-card").first().waitFor({ timeout: 240_000 });
   const run = new URL(page.url()).searchParams.get("run");
   const base = "/api/runs/" + run;
@@ -65,6 +66,7 @@ test("Проверить набор находит внутреннее расх
   await page.getByRole("button", { name: "Показать последствия" }).click();
   await page.getByRole("button", { name: "Сохранить новую редакцию" }).click({ timeout: 240_000 });
   await page.waitForURL(u => u.searchParams.has("run") && u.searchParams.get("run") !== run, { timeout: 240_000 });
+  await page.locator('#thread [data-action="full-report"]').last().click();
   await page.locator("#revision-comparison:not([hidden])").waitFor();
   const revised = await (await page.request.get("/api/runs/" + new URL(page.url()).searchParams.get("run"))).json();
   assert.equal(revised.report.comparison.publication, report.comparison.publication);

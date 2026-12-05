@@ -76,7 +76,7 @@ def read_docx(path: Path) -> str:
     return "\n".join(blocks(document))
 
 
-def read_pdf(path: Path) -> tuple[str, list[str]]:
+def read_pdf_pages(path: Path) -> tuple[list[str], list[str]]:
     try:
         from pypdf import PdfReader
         from pypdf.errors import PyPdfError
@@ -89,7 +89,12 @@ def read_pdf(path: Path) -> tuple[str, list[str]]:
         raise ValueError(f"{path.name}: не удалось прочитать текст PDF.") from error
     missing = [f"{path.name}: на странице {i} нет извлекаемого текста."
                for i, page in enumerate(pages, 1) if not page.strip()]
-    return "\n".join(pages), missing
+    return pages, missing
+
+
+def read_pdf(path: Path) -> tuple[str, list[str]]:
+    pages, warnings = read_pdf_pages(path)
+    return "\n".join(pages), warnings
 
 
 def read_text(path: Path) -> tuple[str, list[str]]:
@@ -281,10 +286,15 @@ def split_sections(text: str) -> tuple[str, list[dict], list[str]]:
 
 
 def document_record(path: Path) -> tuple[dict, list[str]]:
-    text, warnings = read_text(path)
+    pages = None
+    if path.suffix.lower() == ".pdf":
+        pages, warnings = read_pdf_pages(path)
+        text = "\n".join(pages)
+    else:
+        text, warnings = read_text(path)
     if not text.strip():
         raise ValueError(f"{path.name}: отсутствует извлекаемый текст.")
-    directive = easa_record(text, path.name)
+    directive = easa_record(text, path.name, physical_pages=pages)
     if directive is not None:
         return directive, warnings
     header, body_rows, table_headers = split_sections(text)

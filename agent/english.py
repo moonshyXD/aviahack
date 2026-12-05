@@ -53,7 +53,7 @@ def extract_english(section):
         return Claim("unknown", section.object_id, quote=section.text.strip(), parameter="unknown")
     if section.role == "easa_context":
         return Claim("context", section.object_id, quote=section.text.strip(), parameter="applicability")
-    if section.role in {"easa_text", "easa_limit", "easa_unresolved_limit"}:
+    if section.role in {"easa_text", "easa_partial", "easa_limit", "easa_unresolved_limit"}:
         if section.role in {"easa_limit", "easa_unresolved_limit"}:
             limit = easa.LIMIT.match(easa.directive_words(section.text))
             if limit:

@@ -1,6 +1,7 @@
 """Read one immutable sites publication and its content-addressed originals."""
 import json
 import re
+from functools import cached_property
 from hashlib import sha256
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -33,6 +34,30 @@ class SitesCorpus:
         if len(names) != 1 or not re.fullmatch(self.alias + "-[0-9a-f]{32}", names[0]):
             raise Unavailable("В sites нет однозначной текущей публикации.")
         return names[0]
+
+    @cached_property
+    def retrieval(self):
+        from corpus_mcp.catalog import Publications
+        from corpus_mcp.ranking import Retrieval
+        return Retrieval(Publications(self.search_url, self.alias, None))
+
+    def search(self, query):
+        import requests
+        from corpus_mcp.production import VARIANT
+
+        publication = self.publication()
+        try:
+            keys = self.retrieval.search_ids(publication, query, 10, variant=VARIANT)
+            rows = self.retrieval.catalog.query(publication, {
+                "size": len(keys), "query": {"ids": {"values": keys}},
+                "_source": ["doc_id", "edition_key", "locator_key", "address", "source_filename", "source_url", "text"],
+            }) if keys else []
+        except (ValueError, RuntimeError, OSError, requests.RequestException) as error:
+            raise Unavailable("Поиск по текущей публикации реестра недоступен.") from error
+        by_id = {row["_id"]: row["_source"] for row in rows}
+        if set(by_id) != set(keys):
+            raise Unavailable("Исходные страницы публикации изменились. Повторите поиск.")
+        return {"publication": publication, "variant": VARIANT, "items": [by_id[key] for key in keys]}
 
     def originals(self, publication):
         composite = {"size": 64, "sources": [

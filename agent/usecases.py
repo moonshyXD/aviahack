@@ -528,7 +528,11 @@ class Analyzer:
         run = Run(key, index_manifest(snapshot.manifest()))
         reader = Reader(snapshot, run)
         documents = defaultdict(list)
-        for address, entry in sorted(run.entries.items()):
+        ordered = sorted(run.entries.items())
+        if norm_files:
+            # Give uploaded clauses the extraction budget before the reference corpus.
+            ordered.sort(key=lambda row: row[1].source_file not in norm_files)
+        for address, entry in ordered:
             documents[address.doc_id].append(address)
             old_entry = previous.entries.get(address) if previous else None
             if old_entry and old_entry.content_key == entry.content_key and not previous.claims[address].retry_extraction:

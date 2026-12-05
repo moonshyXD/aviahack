@@ -79,7 +79,7 @@ services:
         condition: service_healthy
   airflow:
     restart: unless-stopped
-    image: sites-corpus-airflow:3.4.0
+    image: sites-corpus-airflow:bge-m3
     build:
       context: ./ingestion
     command: ["standalone"]
@@ -101,6 +101,7 @@ services:
       CORPUS_BUCKET: aviation-corpus
       CORPUS_S3_ENDPOINT: http://s3:9000
       CORPUS_DATABASE_URL: postgresql://corpus_ingest:${CORPUS_DB_PASSWORD:?}@db/registry
+      CORPUS_MODELS_DIR: /models
       CORPUS_MANUAL_DIR: /opt/airflow/manual/rosaviatsiya
     ports:
       - "127.0.0.1:${CORPUS_AIRFLOW_PORT:-18080}:8080"
@@ -108,7 +109,9 @@ services:
       - airflow-state:/opt/airflow
       - ./dags:/opt/airflow/dags:ro
       - ./ingestion:/opt/airflow/ingestion:ro
-      - ./data/rosaviatsiya:/opt/airflow/manual/rosaviatsiya:ro
+      - ./corpus_mcp:/opt/airflow/corpus_mcp:ro
+      - ${CORPUS_MODEL_PATH:-./.venv/corpus-models}/bge-m3:/models/bge-m3:ro
+      - ${CORPUS_MANUAL_PATH:-./data/rosaviatsiya}:/opt/airflow/manual/rosaviatsiya:ro
     depends_on:
       db-init:
         condition: service_completed_successfully
