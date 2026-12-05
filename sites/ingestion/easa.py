@@ -6,12 +6,12 @@ import requests
 
 from ingestion.domain import Document, Original
 from ingestion.files import MAX_FILE_BYTES, read_pdf
+from ingestion.http_sources import MAX_HTML_BYTES, download as download_source
 
 
 BASE = "https://ad.easa.europa.eu"
 NUMBER = re.compile(r"[0-9]{4}-[0-9]{4}(?:R[0-9]+)?(?:-E)?", re.I)
 ATR72 = re.compile(r"\bATR[\s-]*72\b", re.I)
-MAX_HTML_BYTES = 3 * 1024 * 1024
 
 
 def publisher_url(url: str) -> str:
@@ -22,23 +22,7 @@ def publisher_url(url: str) -> str:
 
 
 def download(session: requests.Session, url: str, limit: int) -> tuple[str, bytes]:
-    for _ in range(4):
-        with session.get(publisher_url(url), stream=True, allow_redirects=False, timeout=(6, 35)) as res:
-            if res.is_redirect:
-                url = urljoin(url, res.headers["Location"])
-                continue
-            res.raise_for_status()
-            if res.status_code != 200:
-                raise ValueError(f"Incomplete HTTP response ({res.status_code})")
-            body = bytearray()
-            for chunk in res.iter_content(chunk_size=65536):
-                if len(body) + len(chunk) > limit:
-                    raise ValueError(f"Source exceeds the {limit}-byte limit")
-                body.extend(chunk)
-            if not body:
-                raise ValueError("Source returned an empty body")
-            return url, bytes(body)
-    raise ValueError("Too many redirects from EASA")
+    return download_source(session, url, limit, publisher_url, publisher="EASA")
 
 
 def card_fields(soup: BeautifulSoup) -> dict[str, str]:
