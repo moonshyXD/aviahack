@@ -189,7 +189,7 @@ function coverageWarning(message: string) {
   return `<li><strong>${e(title)}</strong><span>Редакция прекратила действие <time datetime="${year}-${month}-${day}">${day}.${month}.${year}</time></span></li>`;
 }
 
-export function emptyReport(report: Diagnostic, runId?: string) {
+export function emptyReport(report: Diagnostic, runId: string, view: "chat" | "report") {
   const coverage = report.coverage;
   const facts = (coverage?.recognized || []).map((fact) => {
     const page = fact.scope_quote.replace(/^Page (\d+) of (\d+)$/, "Страница $1 из $2");
@@ -208,9 +208,10 @@ export function emptyReport(report: Diagnostic, runId?: string) {
       ${coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : ""}
       ${report.warnings.length ? `<ul class="coverage-notes" role="list">${report.warnings.map(coverageWarning).join("")}</ul>` : ""}</details>` : "");
   const id = "empty-report-details-" + ++emptyReportSequence;
+  const upload = view === "chat" ? action("upload", "Загрузить комплект") : "";
+  const toggle = details ? `<button type="button" class="empty-toggle" data-empty-details="${id}" aria-controls="${id}" aria-expanded="false">Подробности сверки</button>` : "";
   return `<section class="empty-comparison"><h3>Пока нечего сравнивать</h3><p>${e(message)}</p>
-    <div class="empty-actions">${action("upload", "Загрузить комплект")}
-      ${details ? `<button type="button" class="empty-toggle" data-empty-details="${id}" aria-controls="${id}" aria-expanded="false">Подробности сверки</button>` : ""}</div>
+    ${upload || toggle ? `<div class="empty-actions">${upload}${toggle}</div>` : ""}
     ${details ? `<div class="empty-breakdown" id="${id}" hidden>${details}</div>` : ""}</section>`;
 }
 

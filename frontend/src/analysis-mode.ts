@@ -33,7 +33,6 @@ export function chooseAnalysisMode(start: () => void) {
     const first = selected === null;
     generation++;
     selected = mode;
-    document.documentElement.dataset.analysisChoice = mode;
     try {
       sessionStorage.setItem(storageKey, mode);
     } catch { /* The choice still applies while the page is open. */ }

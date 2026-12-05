@@ -256,7 +256,7 @@ function report(run: api.Snapshot) {
   const f = primary(run);
   if (!f) {
     agentSays(
-      "<h2>Сверка завершена</h2>" + emptyReport(run.report, run.run_id) +
+      "<h2>Сверка завершена</h2>" + emptyReport(run.report, run.run_id, "chat") +
         commands(action("files", "Посмотреть документы", false, run.run_id), ...(run.report.comparison ? [action("upload-revision", "Загрузить новую редакцию")] : [])),
     );
     return;

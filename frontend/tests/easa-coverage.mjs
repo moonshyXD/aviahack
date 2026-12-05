@@ -31,7 +31,10 @@ test("Директивы в отчёте открывают физическую
   const panel = page.locator("#results[open]");
   await panel.getByRole("heading", { name: "Пока нечего сравнивать" }).waitFor();
   assert.equal(await panel.locator("#results-filters").isVisible(), false);
-  await panel.getByRole("button", { name: "Загрузить комплект", exact: true }).click();
+  const upload = panel.getByRole("button", { name: "Загрузить комплект", exact: true });
+  assert.equal(await upload.count(), 1);
+  assert.equal(await upload.evaluate(button => !!button.closest("footer")), true);
+  await upload.click();
   await page.locator("#upload[open]").press("Escape");
   const coverage = panel.locator(".review-details").filter({ has: page.locator(":scope > summary", { hasText: "Требуют проверки" }) });
   await panel.getByText("Подробности сверки", { exact: true }).click();

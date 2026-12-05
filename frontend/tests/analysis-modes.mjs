@@ -83,8 +83,8 @@ test("Один комплект через оба режима, затем пр�
     assert.ok(checks.some(([p,m]) => p.endsWith(end) && m === "deepseek"));
 });
 
-test("Старый выбор Lumo восстанавливается как шаблон. Маскот сопровождает только локальную сверку", async t => {
-  const page = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 } });
+test("Старый выбор Lumo восстанавливается как шаблон. Маскот сопровождает загрузку в обоих режимах", async t => {
+  const page = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
   t.after(() => page.close());
   await page.route("**/api/analysis-modes", route => route.fulfill({ json: { deepseek: true } }));
   let pending;
@@ -117,7 +117,18 @@ test("Старый выбор Lumo восстанавливается как ш�
     await page.locator("#upload-submit").click();
     const request = await post;
     assert.equal(request.headers()["x-analysis-mode"], choice);
-    assert.equal(await orbit.isVisible(), choice === "template");
+    assert.equal(await orbit.isVisible(), true);
+    const runner = orbit.locator(".upload-runner");
+    const start = await runner.boundingBox();
+    assert.ok(start);
+    await page.waitForFunction(({ x, y }) => {
+      const current = document.querySelector(".upload-runner").getBoundingClientRect();
+      return Math.hypot(current.x - x, current.y - y) > 10;
+    }, start);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(await runner.isVisible(), true);
+    assert.equal(await runner.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     assert.equal(pending.request().url(), request.url());
     await pending.fulfill({ status: 503, json: { error: "Сверка временно недоступна" } });
     await page.getByRole("button", { name: "Повторить сверку" }).waitFor();

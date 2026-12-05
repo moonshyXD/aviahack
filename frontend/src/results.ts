@@ -208,7 +208,7 @@ function render() {
       ? rows.map((f) => findingRow(run, f)).join("")
       : run.report.findings.length
         ? '<p class="results-empty">Нет пунктов с таким сочетанием фильтров.</p><button type="button" data-review="clear">Сбросить фильтры</button>'
-        : emptyReport(run.report, run.run_id);
+        : emptyReport(run.report, run.run_id, "report");
     if (run.report.findings.length) list.insertAdjacentHTML("beforeend", documentCoverage(run.report, run.run_id));
     status.textContent = "";
   }
