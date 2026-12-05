@@ -954,7 +954,7 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
   border-radius: 0;
 }
 .results-panel:not(.single-case)::backdrop { background: #17172526; }
-#report-actions { display:inline-flex; align-items:stretch; justify-self:end; grid-area:results; border-radius:12px; background:white; box-shadow:0 0 0 1px var(--control-line); }
+#report-actions { display:inline-flex; align-items:stretch; justify-self:end; grid-area:results; border-radius:12px; background:white; }
 #report-actions .results-trigger { border-radius:12px 0 0 12px; background:white; }
 #report-more { anchor-name:--report-more; display:grid; place-items:center; min-width:36px; border:0; border-left:1px solid #cdb9e1; border-radius:0 12px 12px 0; background:transparent; color:#48335f; }
 #report-more::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
