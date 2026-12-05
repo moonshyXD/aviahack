@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 _UNITS = {}
 for dimension, unit, scale, aliases in (
+    ("speed", "м/с", 1, ("mps",)),
+    ("speed", "км/ч", Fraction(5, 18), ("kmh",)),
     ("length", "мм", 1, ("mm", "мм")),
     ("length", "см", 10, ("cm", "см")),
     ("length", "м", 1000, ("m", "м")),
@@ -54,6 +56,8 @@ class Limit:
                        f"{_SIGNS[claim.operator]} {day:%d.%m.%Y}", "date")
         unit = claim.unit or ("calendar_month" if claim.months is not None else "")
         spec = _UNITS.get(unit.casefold().strip().rstrip("."))
+        if claim.operator == "unknown":
+            raise ValueError("Не определено, задаёт ли число точное значение, верхнюю или нижнюю границу.")
         if not spec or claim.operator not in _SIGNS or len(raw) > 80:
             raise ValueError("Неизвестны единица измерения или оператор ограничения.")
         dimension, display, scale = spec

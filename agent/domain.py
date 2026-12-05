@@ -146,6 +146,11 @@ def compare_interval(
             return unresolved("Не удалось установить директиву и пункт, указанные в программе.")
         if not target.claim.amount:
             return unresolved("Не удалось однозначно определить операцию или периодичность в программе.")
+    if gaps and not general and target.evidence.source_file and parameter != "revision":
+        fields = [name for name, present in (("объект", target.claim.object_id), ("параметр", parameter != "unknown"),
+                                              ("значение", target.claim.months is not None or target.claim.amount)) if not present]
+        if fields:
+            return unresolved("Не удалось извлечь из инструкции: " + ", ".join(fields) + ".")
     if gaps:
         missing = ", ".join(sorted(set(gaps)))
         disputed = [fact.claim.ambiguous_variant for fact in general if fact.claim.ambiguous_variant and

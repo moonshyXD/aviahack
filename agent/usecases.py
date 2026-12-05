@@ -212,7 +212,7 @@ def check_instruction(
     unreadable = []
     for section_id in claim.context_sections:
         locator = Address(address.doc_id, section_id)
-        if claim.aircraft_scope and locator in run.claims:
+        if locator in run.claims and (claim.aircraft_scope or run.claims[locator].parameter == "section_context"):
             unreadable.append(reader.evidence(locator, run.claims[locator].quote, "applicability_context"))
     appendix_ids = set()
     appendix_sections = set()
@@ -481,15 +481,22 @@ def refresh(prior: Checked, reader: Reader) -> Checked:
 
 def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, policy: ReviewPolicy,
                            search: CandidateSearch, norm_files: set[str] | None) -> None:
+    def scope_for(address):
+        claim = run.claims[address]
+        contexts = (run.claims.get(Address(address.doc_id, section)) for section in claim.context_sections)
+        grounded = all(context and context.kind == "context" and context.parameter == "section_context"
+                       for context in contexts)
+        return norm_scope(claim, verified_context=grounded)
+
     groups = defaultdict(set)
     for address, claim in sorted(run.claims.items()):
-        scope = norm_scope(claim)
+        scope = scope_for(address)
         if scope is None or (norm_files is not None and run.entries[address].source_file not in norm_files):
             continue
         groups[scope].add(address)
         if norm_files is not None:
             for hit in search.search(claim):
-                if hit in run.claims and norm_scope(run.claims[hit]) == scope:
+                if hit in run.claims and scope_for(hit) == scope:
                     groups[scope].add(hit)
 
     covered_by = defaultdict(set)
@@ -514,6 +521,10 @@ def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, polic
             continue
         facts = tuple(source_fact(a, run, reader) for a in addresses)
         finding = replace(compare_norms(case_id, facts, policy), object_id=facts[0].claim.object_id)
+        contexts = dict.fromkeys(Address(a.doc_id, sec) for a in addresses for sec in run.claims[a].context_sections)
+        if contexts:
+            citations = tuple(reader.evidence(a, run.claims[a].quote, "applicability_context") for a in contexts)
+            finding = replace(finding, evidence=(*finding.evidence, *citations))
         run.cases[anchor] = Checked(finding, documents)
         run.work.checked += 1
 

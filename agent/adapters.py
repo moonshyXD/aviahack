@@ -100,6 +100,8 @@ class LocalSnapshot:
             ) if k in row}
             if natural:
                 metadata = {k: row[k] for k in ("role", "object_id", "variant", "priority", "basis", "heading")}
+                metadata["clause_heading"] = row.get("clause_heading", "")
+                metadata["condition"] = row.get("condition", "")
                 metadata["columns"] = tuple(row.get("columns", ()))
                 metadata["context_sections"] = tuple(row.get("context_sections", ()))
                 metadata["uncertain_header"] = row.get("uncertain_header", False)
@@ -130,7 +132,7 @@ class LocalSnapshot:
                     if logical in sections:
                         raise ValueError(f"Неоднозначный адрес требования: {logical}.")
                     content = digest([part.text, part.object_id, part.variant, part.basis, part.heading,
-                                      part.role, part.priority, part.condition, part.entry.scope_quote])
+                                      part.role, part.priority, part.condition, part.clause_heading, part.context_sections, part.entry.scope_quote])
                     logical_id = case_id + "~" + quote(key, safe="")
                     child = replace(part.entry, address=logical, content_key=content,
                                     case_id=logical_id, requirement_id=logical_id)
@@ -173,11 +175,13 @@ PATTERNS = [(kind, re.compile(pattern, re.I)) for kind, pattern in GRAMMAR.items
 
 
 class GrammarExtractor:
-    version = "local-bilingual-requirements-v18"
+    version = "local-bilingual-requirements-v19"
 
     def extract(self, section: Section, knowledge: Knowledge) -> Claim:
         text = section.text.strip()
         if isinstance(section, DocumentSection):
+            if section.role == "context":
+                return Claim("context", quote=text, parameter="section_context")
             if section.role == "pdf_uncertain":
                 return Claim("unknown", quote=section.text)
             russian = extract_rosaviatsiya(section)

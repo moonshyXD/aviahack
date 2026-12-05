@@ -73,7 +73,7 @@ def requirement_sentences(text: str) -> list[str]:
 
 
 def split_requirements(section: DocumentSection) -> tuple[tuple[str, DocumentSection], ...]:
-    if section.role not in {"general", "instruction", "exception"} or section.columns:
+    if section.role not in {"general", "instruction", "exception"} or section.columns or section.clause_heading:
         return ()
     text = section.text.strip()
     obj, variant, basis = section.object_id, section.variant, section.basis

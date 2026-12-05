@@ -30,20 +30,21 @@ class DocumentSection(Section):
     context_sections: tuple[str, ...] = ()
     uncertain_header: bool = False
     version_quote: str = ""
+    clause_heading: str = ""
 
 
 DOCUMENT_TYPES = {
     "work instruction": ("instruction", 0), "instruction": ("instruction", 0),
     "regulation": ("general", 0), "standard": ("general", 0),
     "инструкция": ("instruction", 0), "руководство": ("instruction", 0),
-    "регламент": ("general", 1), "стандарт": ("general", 2),
+    "федеральные авиационные правила": ("general", 3), "регламент": ("general", 1), "стандарт": ("general", 2),
     "норматив": ("general", 3), "нормативный документ": ("general", 3), "нормативный акт": ("general", 3),
     "положение": ("general", 0), "технологическая карта": ("instruction", 0), "приложение": ("exception", 0),
     "дополнение": ("exception", 0), "протокол": ("general", 0),
 }
 MARKDOWN_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+", re.M)
 TYPES = "|".join(sorted(DOCUMENT_TYPES, key=len, reverse=True))
-TITLE = re.compile(rf"^(?:(?:тип(?: документа)?|вид(?: документа)?|документ|название(?: документа)?|наименование(?: документа)?)\s*:\s*)?(?:(?:рабочая|технологическая|эксплуатационная|техническая|технический|отраслевой|государственный)\s+)?(?P<kind>{TYPES})\b", re.I)
+TITLE = re.compile(rf"^(?:(?:тип(?: документа)?|вид(?: документа)?|документ|название(?: документа)?|наименование(?: документа)?)\s*:\s*)?(?:(?:внутренняя|рабочая|технологическая|эксплуатационная|техническая|технический|отраслевой|государственный)\s+)?(?P<kind>{TYPES})\b", re.I)
 CODE = r"(?:[A-ZА-ЯЁ]{1,12}(?:[-‑–/][A-Za-zА-Яа-яЁё0-9]+)+(?:\.\d+)*|[A-ZА-ЯЁ]{1,8}\d+(?:\.\d+)*)"
 NUMBER = re.compile(r"^[ \t]*(?:(?:п\.|пункт)\s*)?(\d+(?:\.\d+)*)(?:[.)](?=\s|$)|(?=\s|$))[ \t]*", re.I | re.M)
 VERSION = re.compile(r"\b(?:редакци[яи]|ред\.|версия|version)(?:\s+от)?\s*[:№]?\s*(\d+(?:[.\-/]\d+)*|[A-ZА-ЯЁ](?!\w))\b", re.I)
@@ -161,6 +162,11 @@ def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]
         if not line:
             continue
         title = TITLE.match(line)
+        # A coded title may declare its document type after the dash.
+        coded_title = re.fullmatch(rf"(?:\([^()]*\)\s*)?({CODE})\s+[—–-]\s+(.+)", line) if markdown else None
+        if coded_title and (declared := TITLE.match(coded_title[2])):
+            title = declared
+            fields["doc_id"] = fields["doc_id"] or coded_title[1]
         if title:
             fields["heading"] = line
             fields["role"], fields["priority"] = DOCUMENT_TYPES[title["kind"].casefold()]
@@ -229,13 +235,18 @@ def table_cells(line: str, separator: str) -> list[str]:
     return [cell.strip() for cell in line.strip().strip("|").split(separator)]
 
 
-def split_sections(text: str, physical_lines=()) -> tuple[str, list[dict], list[str]]:
+def split_sections(text: str, physical_lines=(), ignored_lines=()) -> tuple[str, list[dict], list[str]]:
     header, rows, table_headers = [], [], []
     labels = []
     separator = ""
     current = None
     started = False
     for i, line in enumerate(text.splitlines(keepends=True), 1):
+        if i - 1 in ignored_lines:
+            current, labels, separator = None, [], ""
+            if not started:
+                header.append("\n")
+            continue
         location = {"physical_page": physical_lines[i-1]} if physical_lines else {}
         possible = next((sep for sep in ("|", "\t", ";") if sep in line), "")
         if not possible and re.search(r" {2,}", line.strip()):
@@ -292,10 +303,15 @@ def document_record(path: Path) -> tuple[dict, list[str]]:
         text, warnings = read_text(path)
         if not text.strip():
             raise ValueError(f"{path.name}: отсутствует извлекаемый текст.")
-        directive = easa_record(text, path.name)
-        if directive is not None:
-            return directive, warnings
-        return generic_record(path, text, warnings)
+        layout = None
+        if path.suffix.lower() == ".md":
+            from .markdown_sections import markdown_blocks
+            layout = markdown_blocks(text)
+        if layout is None or (not layout.sections and not layout.ignored_lines):
+            directive = easa_record(text, path.name)
+            if directive is not None:
+                return directive, warnings
+        return generic_record(path, text, warnings, markdown_layout=layout)
 
     from .pdf_reader import read_pages
     readings = read_pages(path)
@@ -321,9 +337,12 @@ def document_record(path: Path) -> tuple[dict, list[str]]:
     return record, warnings
 
 
-def generic_record(path, text, warnings, physical_lines=()):
-    header, body_rows, table_headers = split_sections(text, physical_lines)
+def generic_record(path, text, warnings, physical_lines=(), markdown_layout=None):
     markdown = path.suffix.lower() == ".md"
+    text, structured, ignored = markdown_layout or (text, None, ())
+    header, body_rows, table_headers = split_sections(text, physical_lines, ignored)
+    if structured is not None:
+        body_rows.extend(structured)
     programme_header = MARKDOWN_HEADING.sub("", header) if markdown else header
     programme = PROGRAMME.search(programme_header) and re.search(r"^основание для сверки:[^\n]*росавиации\b", programme_header, re.I | re.M)
     meta, remaining = header_metadata("" if programme else header, path)
@@ -359,9 +378,14 @@ def generic_record(path, text, warnings, physical_lines=()):
             row["physical_page"] = 1
     for number, line in remaining:
         location = {"physical_page": physical_lines[number-1]} if physical_lines else {}
-        rows.append(dict(context, section_id=f"абзац-{number}", text=line.strip(), **location))
+        row = dict(context, section_id=f"абзац-{number}", text=line.strip(), **location)
+        if markdown and (MARKDOWN_HEADING.match(line) or (structured is not None and not meta["role"])):
+            row["role"] = "context"
+        rows.append(row)
     for item in body_rows:
         body = item["text"].strip()
+        if item.get("clause_heading") and not meta["role"]:
+            item["role"] = "context"
         if body:
             rows.append({**context, **item, "text": body})
         else:

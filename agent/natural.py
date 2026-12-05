@@ -4,6 +4,7 @@ import re
 
 from .document_input import CODE, VERSION, DocumentSection
 from .domain import Claim
+from .labelled_measure import labelled_measure
 from .text_values import elapsed, placement_or_action, proportions
 from .calendar_dates import DATE_TOKEN, action_deadline
 
@@ -42,6 +43,9 @@ QUANTITY = re.compile(
     + "|".join(f"(?P<{unit}>{pattern})" for unit, pattern in UNITS.items())
     + r")(?!\w)", re.I,
 )
+LABELLED_UNITS = {**UNITS, "kmh": r"км/ч", "mps": r"м/с", "count": r"раз(?:а)?"}
+LABELLED_QUANTITY = re.compile(r"(?P<number>\d+(?:[.,]\d+)?)\s*(?:" +
+                              "|".join(f"(?P<{unit}>{pattern})" for unit, pattern in LABELLED_UNITS.items()) + ")", re.I)
 COUNT_NOUNS = {
     "ячейка": r"яч(?:ейк[ауи]|еек)", "образец": r"образ(?:ец|ца|цов)", "экземпляр": r"экземпляр(?:а|ов)?",
     "страница": r"страниц(?:а|ы|у)?", "элемент": r"элемент(?:а|ов)?",
@@ -377,6 +381,13 @@ def extract_natural(section: DocumentSection, duration_patterns: tuple[tuple[str
     if section.role == "edition":
         return Claim("edition", quote=section.version_quote or text, parameter="revision", amount=section.entry.version,
                      priority=section.priority)
+    if section.role in {"instruction", "general"} and not section.basis and not section.columns:
+        measure = labelled_measure(section, LABELLED_QUANTITY, normalized)
+        if measure is not None:
+            return measure
+        if (section.clause_heading and normalized(section.clause_heading) == "общие положения"
+                and not re.search(r"\d|\b(?:долж|обязател|требуется|запрещ|необходим|следует)\w*", text, re.I)):
+            return Claim("context", quote=text)
     table_text, table_object, table_variant, table_basis = table_fields(section)
     refs, ref_version = explicit_references(text)
     basis = table_basis or section.basis
@@ -423,7 +434,9 @@ def extract_natural(section: DocumentSection, duration_patterns: tuple[tuple[str
         obj = fields["parameter"]
     if fields and fields["parameter"] == "revision" and not obj and refs:
         obj = refs[0]
-    if not fields or not role or (not obj and role != "instruction") or (role == "exception" and not variant):
+    if fields and not obj and role == "general":
+        role = "unknown"
+    if not fields or not role or (role == "exception" and not variant):
         unknown_parameter = "unknown"
         if role in {"general", "exception", "instruction"}:
             named = [name for name, pattern in PARAMETERS.items() if re.search(r"\b" + pattern, substantive, re.I)]
@@ -444,6 +457,7 @@ def extract_natural(section: DocumentSection, duration_patterns: tuple[tuple[str
     linked_exceptions = re.search(r"\bисключени\w*\s*:\s*(.+)", text, re.I)
     exception_refs = explicit_references(linked_exceptions[1])[0] if linked_exceptions else ()
     return Claim(role, obj, variant, references=refs, quote=text, reference_version=ref_version, condition=condition,
+                 context_sections=section.context_sections,
                  exception_references=exception_refs,
                  overrides_reference=role in {"general", "exception"} and len(refs) == 1 and bool(re.search(
                      r"\b(?:взамен|замен[её]н(?:а|о)?|этот пункт прямо заменяет пункт)\b", text, re.I)),

@@ -70,7 +70,9 @@ def coverage(run: Run) -> dict:
             recognized.append(dict(doc_id=address.doc_id, section_id=address.section_id, version=entry.source_version or entry.version,
                                    source_file=entry.source_file, scope_quote=entry.scope_quote, quote=claim.quote,
                                    description=description, condition=claim.condition))
-        if claim.kind == "unknown":
+        if claim.kind in {"unknown", "instruction"} and not claim.object_id and (claim.amount or claim.months is not None):
+            reason = "Значение извлечено, но объект требования не определён."
+        elif claim.kind == "unknown":
             reason = "Не распознаны роль пункта или применимое требование."
         elif claim.parameter == "unknown" or (claim.kind == "instruction" and claim.months is None and not claim.amount):
             reason = "Не удалось извлечь однозначное требование из текста инструкции."
