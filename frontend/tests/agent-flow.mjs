@@ -123,6 +123,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("heading", { name: "Вопрос эксперту сохранён" }).waitFor();
     await page.reload();
     await page.getByText("Вы сохранили вопрос эксперту").waitFor();
+    await page.locator("#report-more").click();
     await page.locator("#chat-questions").click();
     const panel = page.locator("#results[open]");
     await panel.locator('[data-review="questions"][aria-pressed="true"]').waitFor();
@@ -145,6 +146,7 @@ for (const width of [1440, 390]) {
     await entry.waitFor();
     assert.ok((await entry.locator(":scope > p").innerText()).trim().length > 0);
     await panel.press("Escape");
+    await page.locator("#report-more").click();
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#chat-download").click()]);
     assert.match(download.suggestedFilename(), /\.docx$/i);
   });

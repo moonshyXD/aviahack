@@ -40,7 +40,20 @@
       </div>
       <div class="mast-tools">
       <button id="change-mode" class="mode-trigger" type="button" aria-haspopup="dialog" aria-controls="analysis-mode" hidden>Режим сверки</button>
-      <button id="open-results" class="results-trigger" type="button" aria-haspopup="dialog" aria-controls="results" hidden><span class="icon" data-icon="file"></span>Полный отчёт</button>
+      <div id="report-actions" hidden>
+        <button id="open-results" class="results-trigger" type="button" aria-haspopup="dialog" aria-controls="results"><span class="icon" data-icon="file"></span>Полный отчёт</button>
+        <button id="report-more" type="button" popovertarget="report-options" aria-label="Действия с отчётом"></button>
+        <div id="report-options" popover="auto" role="group" aria-label="Действия с отчётом">
+          <button type="button" id="report-history" aria-controls="results" aria-haspopup="dialog"><span class="icon" data-icon="checklist"></span>Журнал сверки</button>
+          <button type="button" id="chat-questions" aria-controls="results" aria-haspopup="dialog"><span class="icon" data-icon="chat"></span>Вопросы эксперту</button>
+          <div class="chat-export">
+            <a id="chat-download" download><span class="icon" data-icon="download"></span>Скачать отчёт</a>
+            <select id="chat-format" aria-label="Формат отчёта">
+              <option value="docx">DOCX</option><option value="html">HTML</option><option value="json">JSON</option>
+            </select>
+          </div>
+        </div>
+      </div>
       <button type="button" class="new-chat" data-action="reset"><span class="icon" data-icon="chat"></span>Новый чат</button>
       <button id="bell" class="bell-btn" type="button" aria-label="Уведомления" title="Уведомления" aria-controls="notices" popovertarget="notices">
         <svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -127,17 +140,6 @@
         <div id="thread" role="log" aria-label="История сообщений" aria-live="polite" aria-relevant="additions"></div>
       </div>
       <div class="chat-foot">
-        <div id="chat-report-tools" class="chat-report-tools" hidden>
-          <div class="chat-export">
-            <a id="chat-download" download><span class="icon" data-icon="download" aria-hidden="true"></span>Скачать отчёт</a>
-            <select id="chat-format" aria-label="Формат отчёта">
-              <option value="docx">DOCX</option>
-              <option value="html">HTML</option>
-              <option value="json">JSON</option>
-            </select>
-          </div>
-          <button type="button" id="chat-questions" aria-controls="results" aria-haspopup="dialog"><span class="icon" data-icon="chat" aria-hidden="true"></span>Вопросы эксперту</button>
-        </div>
         <form class="chat-compose" id="reply-form">
           <button type="button" class="composer-tool file-btn" data-action="attach-files" aria-label="Прикрепить файлы" title="Прикрепить файлы" aria-haspopup="dialog" aria-controls="upload">
             <svg class="clip-drawing" viewBox="5 3 37 41" aria-hidden="true" focusable="false"><use href="#pencil-clip"/></svg>

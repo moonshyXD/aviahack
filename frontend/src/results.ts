@@ -2,7 +2,7 @@ import { types, severities, findingTerms } from "./finding-terms";
 import { openUpload } from "./upload";
 import * as api from "./agent";
 import { decisionLabels, prepareDecision, reviewWording, saveDecision } from "./editorial";
-import { highlightedQuote, highlightedProposal } from "./highlight";
+import { highlightedQuote, highlightedProposal, wordingDiff } from "./highlight";
 import { citationLocation, changeSummary, documentCoverage, emptyReport, docTitle, explainFinding, findingAddress, expertScoreHelp, comparisonNotice, target } from "./presentation";
 import { escapeHtml as e, icon, select } from "./ui";
 
@@ -140,16 +140,30 @@ function questionRow(run: api.Snapshot, item: api.DecisionEvent) {
     </details></article>`;
 }
 
-function historyRow(item: api.DecisionEvent) {
+function historyRows(items: api.DecisionEvent[]) {
+  const changes = new Map<string, string>();
+  const rows = items.map(item => {
+    const previousChange = changes.get(item.case_id);
+    if (item.before_text !== item.after_text) changes.set(item.case_id, item.id);
+    return historyRow(item, previousChange);
+  });
+  return rows.reverse().join("");
+}
+function historyRow(item: api.DecisionEvent, previousChange?: string) {
   const author = item.editor.trim();
-  return `<article class="journal-row">
+  const changed = item.before_text !== item.after_text;
+  const previous = previousChange
+    ? `<button type="button" class="history-jump" data-review="previous-change" data-event="${e(previousChange)}">Показать последнюю правку</button>` : "";
+  const content = changed
+    ? `<details class="fold-control" data-wording-diff><summary>Что изменилось</summary><dl>
+        <dt>До решения</dt><dd>${e(item.before_text)}</dd><dt>После решения</dt><dd>${e(item.after_text)}</dd></dl></details>`
+    : `<p>${item.action === "accepted" ? "Формулировка принята без изменений." : "Формулировка не изменилась."}</p>${previous}`;
+  return `<article class="journal-row" data-history-event="${e(item.id)}">
     <div class="event-meta"><time datetime="${e(item.created_at)}">${e(dateTime.format(new Date(item.created_at)))}</time>
       ${author && author.toLowerCase() !== "editor" ? `<span>${e(author)}</span>` : ""}</div>
     <h3>${e(decisionLabels[item.action])}</h3>
     <p>${e(docTitle(item.doc_id))} · пункт ${e(item.section_id)} · редакция ${e(item.version)}</p>
-    <details class="fold-control"><summary>${item.action === "referred" ? "Сохранённый вопрос" : "Что изменилось"}</summary><dl>
-      <dt>До решения</dt><dd>${e(item.before_text)}</dd><dt>После решения</dt><dd>${e(item.after_text)}</dd>
-    </dl>${item.question ? "<p>" + e(item.question) + "</p>" : ""}</details></article>`;
+    ${item.question ? "<p>" + e(item.question) + "</p>" : ""}${content}</article>`;
 }
 function render() {
   const run = active;
@@ -181,7 +195,7 @@ function render() {
     status.textContent = "";
   } else if (tab === "history") {
     list.innerHTML = run.journal.items.length
-      ? [...run.journal.items].reverse().map(historyRow).join("")
+      ? historyRows(run.journal.items)
       : '<p class="results-empty">Решений пока нет. Здесь появятся действия редактора по этой сверке.</p>';
     status.textContent = "";
   } else {
@@ -388,6 +402,18 @@ export function bindResults(saved: typeof onSaved, source: typeof onSource,
       editing = undefined;
       render();
     });
+  list.addEventListener("toggle", event => {
+    const details = event.target;
+    if (!(details instanceof HTMLDetailsElement) || !details.open || !details.hasAttribute("data-wording-diff")) return;
+    const id = details.closest<HTMLElement>("[data-history-event]")?.dataset.historyEvent;
+    const item = active?.journal.items.find(entry => entry.id === id);
+    if (!item) return;
+    const diff = wordingDiff(item.before_text, item.after_text);
+    const [before, after] = details.querySelectorAll("dd");
+    before.innerHTML = diff.before;
+    after.innerHTML = diff.after;
+    details.removeAttribute("data-wording-diff");
+  }, true);
   panel.addEventListener("input", event => {
     const field = event.target;
     if (!(field instanceof HTMLTextAreaElement) || !field.closest(".wording-form")) return;
@@ -438,6 +464,15 @@ export function bindResults(saved: typeof onSaved, source: typeof onSource,
       focusedCase = key === "all-cases" ? undefined : rows[index + (key === "next-case" ? 1 : -1)]?.case_id;
       render();
       select(".results-body").scrollTop = 0;
+      return;
+    }
+    if (key === "previous-change" && button.dataset.event) {
+      const details = list.querySelector<HTMLDetailsElement>(`[data-history-event="${CSS.escape(button.dataset.event)}"] details`);
+      if (details) {
+        details.open = true;
+        select("summary", details).focus();
+        details.scrollIntoView({ block: "nearest" });
+      }
       return;
     }
     if (key === "open-question" && caseId) {

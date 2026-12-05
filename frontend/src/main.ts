@@ -129,8 +129,7 @@ function activateRun(run: api.Snapshot) {
     url.searchParams.delete("review");
     history.replaceState(null, "", url);
   }
-  select("#open-results").hidden = false;
-  select("#chat-report-tools").hidden = false;
+  select("#report-actions").hidden = false;
   const format = select<HTMLSelectElement>("#chat-format");
   const download = select<HTMLAnchorElement>("#chat-download");
   const updateDownload = () => {
@@ -138,7 +137,6 @@ function activateRun(run: api.Snapshot) {
   };
   format.onchange = updateDownload;
   updateDownload();
-  select<HTMLElement>("#chat-questions").dataset.run = run.run_id;
   if (sharedRun && sharedRun.run_id !== run.run_id) {
     sharedRun = run;
     history.replaceState(null, "", "?chat=1&run=" + encodeURIComponent(run.run_id));
@@ -598,8 +596,8 @@ function restart() {
   const homeUrl = new URL(".", location.href);
   if (demoMode) homeUrl.searchParams.set("demo", "1");
   history.replaceState(null, "", homeUrl);
-  select("#open-results").hidden = true;
-  select("#chat-report-tools").hidden = true;
+  select("#report-options").hidePopover();
+  select("#report-actions").hidden = true;
   controller?.abort();
   controller = null;
   retry = undefined;
@@ -864,7 +862,13 @@ document.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("button") : null;
   if (!button) return;
   const d = button.dataset;
-  if (d.openCase && d.run) {
+  if (d.emptyDetails) {
+    const content = document.getElementById(d.emptyDetails);
+    if (content) {
+      content.hidden = !content.hidden;
+      button.setAttribute("aria-expanded", String(!content.hidden));
+    }
+  } else if (d.openCase && d.run) {
     const run = runs.get(d.run);
     if (run) void openResults(run, d.openCase);
   } else if (d.coveragePage && d.file && d.sourceRun) void showCoveragePage(button, d.sourceRun, d.file, Number(d.coveragePage));
@@ -943,14 +947,16 @@ bindComposer(select<HTMLFormElement>("#entry-form"), entry, select<HTMLButtonEle
 bindComposer(select<HTMLFormElement>("#reply-form"), reply, select<HTMLButtonElement>("#reply-send"), answer);
 resetReader();
 renderAlerts();
-select("#chat-questions").addEventListener("click", () => {
-  const run = runs.get(select<HTMLElement>("#chat-questions").dataset.run || "");
-  if (run) void openResults(run, undefined, "questions");
-});
-select("#open-results").addEventListener("click", () => {
+const reportOptions = select("#report-options");
+function openReportTab(tab: "findings" | "history" | "questions") {
+  reportOptions.hidePopover();
   const run = currentRun();
-  if (run && !controller) void openResults(run);
-});
+  if (run && !controller) void openResults(run, undefined, tab);
+}
+select("#report-history").addEventListener("click", () => openReportTab("history"));
+select("#chat-questions").addEventListener("click", () => openReportTab("questions"));
+select("#open-results").addEventListener("click", () => openReportTab("findings"));
+select("#chat-download").addEventListener("click", () => reportOptions.hidePopover());
 bindResults(savedInChat, (run, ev, caseId) => {
   void openDocument(
     run,

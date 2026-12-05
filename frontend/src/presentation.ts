@@ -180,25 +180,38 @@ export function documentCoverage(report: Diagnostic, runId?: string) {
     ${groups.join("")}</details>`;
 }
 
+let emptyReportSequence = 0;
+
+function coverageWarning(message: string) {
+  const expiry = /^(.+?): выбранная редакция прекратила действие (\d{4})-(\d{2})-(\d{2})\.?$/u.exec(message);
+  if (!expiry) return `<li>${e(message)}</li>`;
+  const [, title, year, month, day] = expiry;
+  return `<li><strong>${e(title)}</strong><span>Редакция прекратила действие <time datetime="${year}-${month}-${day}">${day}.${month}.${year}</time></span></li>`;
+}
+
 export function emptyReport(report: Diagnostic, runId?: string) {
   const coverage = report.coverage;
   const facts = (coverage?.recognized || []).map((fact) => {
     const page = fact.scope_quote.replace(/^Page (\d+) of (\d+)$/, "Страница $1 из $2");
     const location = [fact.source_file || fact.doc_id, "п. " + fact.section_id, page].filter(Boolean).join(" · ");
-    return `<section class="evidence-card"><strong>${e(fact.description)}</strong><p>${e(location)}</p>
-      ${fact.condition ? "<p>Условие: " + e(fact.condition) + "</p>" : ""}
-      <details><summary>Цитата из оригинала</summary><blockquote>${e(fact.quote)}</blockquote></details></section>`;
+    return `<article class="recognized-fact"><h4>${e(fact.description)}</h4><p class="fact-location">${e(location)}</p>
+      ${fact.condition ? `<p class="fact-condition"><strong>Условие</strong><span>${e(fact.condition)}</span></p>` : ""}
+      <details class="fold-control fact-quote"><summary>Цитата из оригинала</summary><blockquote>${e(fact.quote)}</blockquote></details></article>`;
   });
   const reason = coverage?.empty_reason;
   const message = !reason || reason.startsWith("Нет проверяемых инструкций или сопоставимых норм")
     ? "Добавьте инструкцию или второй документ с требованием к той же операции." : reason;
-  const details = (facts.length ? `<details class="review-details"><summary>Что удалось прочитать · ${facts.length}</summary>${facts.join("")}</details>` : "")
+  const details = (facts.length ? `<details class="coverage-panel"><summary class="coverage-heading"><strong>Что удалось прочитать</strong><span class="coverage-count">${facts.length}</span></summary>
+    <div class="recognized-facts">${facts.join("")}</div></details>` : "")
     + documentCoverage(report, runId)
-    + (coverage?.reconstructed || report.warnings.length ? "<details class=\"review-details\"><summary>О проверке</summary>" +
-      (coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : "") +
-      (report.warnings.length ? "<ul>" + report.warnings.map(w => "<li>" + e(w) + "</li>").join("") + "</ul>" : "") + "</details>" : "");
-  return `<section class="empty-comparison"><h3>Пока нечего сравнивать</h3><p>${e(message)}</p>${action("upload", "Загрузить комплект", true)}</section>`
-    + (details ? `<details class="fold-control"><summary>Подробности сверки</summary>${details}</details>` : "");
+    + (coverage?.reconstructed || report.warnings.length ? `<details class="coverage-panel"><summary class="coverage-heading"><strong>О проверке</strong></summary>
+      ${coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : ""}
+      ${report.warnings.length ? `<ul class="coverage-notes" role="list">${report.warnings.map(coverageWarning).join("")}</ul>` : ""}</details>` : "");
+  const id = "empty-report-details-" + ++emptyReportSequence;
+  return `<section class="empty-comparison"><h3>Пока нечего сравнивать</h3><p>${e(message)}</p>
+    <div class="empty-actions">${action("upload", "Загрузить комплект")}
+      ${details ? `<button type="button" class="empty-toggle" data-empty-details="${id}" aria-controls="${id}" aria-expanded="false">Подробности сверки</button>` : ""}</div>
+    ${details ? `<div class="empty-breakdown" id="${id}" hidden>${details}</div>` : ""}</section>`;
 }
 
 export function comparisonNotice(report: Diagnostic) {

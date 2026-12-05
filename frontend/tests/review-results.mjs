@@ -634,3 +634,47 @@ test("Приветствие выделяет название комплект�
   })));
   assert.ok(labels.every((item, index) => item.decoration === "underline" && (!index || item.y > labels[index - 1].y)));
 });
+
+test("Меню отчёта и переход из принятого решения к выделенным словам", async t => {
+  const run = await createRun();
+  const path = "/runs/" + run.run_id + "/decisions";
+  const { cases } = await request(path);
+  const c = cases.find(item => item.case_id === "D17/41");
+  const original = c.proposal.replace("18 месяцев", "30 месяцев") + " <текст>";
+  const first = await request(path, decision("modified", null, original), 201);
+  const changed = await request(path, decision("modified", first.id, c.proposal), 201);
+  const question = await request(path, decision("referred", changed.id), 201);
+  const accepted = await request(path, decision("accepted", question.id), 201);
+  for (const width of [1440, 320]) {
+    const page = await open(t, run, width);
+    await control(page, "close").click();
+    assert.equal(await page.locator(".chat-foot #chat-download, .chat-foot #chat-questions").count(), 0);
+    const menuButton = page.getByRole("button", { name: "Действия с отчётом" });
+    await menuButton.press("Enter");
+    const menu = page.locator("#report-options");
+    const box = await menu.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= width);
+    await menu.getByRole("button", { name: "Журнал сверки" }).click();
+    const latest = page.locator('[data-history-event="' + accepted.id + '"]');
+    await latest.getByText("Формулировка принята без изменений.").waitFor();
+    assert.equal(await latest.locator("dd").count(), 0);
+    await latest.getByRole("button", { name: "Показать последнюю правку" }).click();
+    const row = page.locator('[data-history-event="' + changed.id + '"]');
+    await row.locator("details[open] ins").waitFor();
+    assert.equal(await row.locator("dd").first().textContent(), original);
+    assert.deepEqual(await row.locator("ins").allTextContents(), ["18"]);
+    assert.ok((await row.locator("del").allTextContents()).includes("30"));
+    assert.equal(await row.locator("summary").evaluate(el => el === document.activeElement), true);
+    await control(page, "close").click();
+    await menuButton.click();
+    await menu.getByRole("button", { name: "Вопросы эксперту" }).click();
+    await page.locator('[data-question-case="D17/41"]').waitFor();
+    await control(page, "close").click();
+    await menuButton.click();
+    await menu.locator("select").selectOption("html");
+    const [download] = await Promise.all([page.waitForEvent("download"), menu.getByRole("link", { name: "Скачать отчёт" }).click()]);
+    assert.match(download.suggestedFilename(), /\.html$/i);
+    await page.locator("#open-results").click();
+    await page.locator('#results[open] [data-review="findings"][aria-pressed=true]').waitFor();
+  }
+});
