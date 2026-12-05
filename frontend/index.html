@@ -39,7 +39,6 @@
         <span class="mast-divider"></span><span class="product-name" id="set-caption">Сборщик правок</span>
       </div>
       <div class="mast-tools">
-      <button id="change-mode" class="mode-trigger" type="button" aria-haspopup="dialog" aria-controls="analysis-mode" hidden>Режим сверки</button>
       <div id="report-actions" hidden>
         <button id="open-results" class="results-trigger" type="button" aria-haspopup="dialog" aria-controls="results"><span class="icon" data-icon="file"></span>Полный отчёт</button>
         <button id="report-more" type="button" popovertarget="report-options" aria-label="Действия с отчётом"></button>
@@ -68,26 +67,11 @@
     </div>
   </header>
 
-  <dialog id="analysis-mode" class="mode-panel" aria-labelledby="mode-title" aria-describedby="mode-hint">
-    <h2 id="mode-title">Как сверять документы?</h2>
-    <p id="mode-hint">Режим можно сменить в шапке перед следующей сверкой.</p>
-    <div class="mode-options">
-      <button id="choose-template" type="button" autofocus>
-        <strong>По шаблону</strong><span>Проверить требования по локальным правилам. Документы остаются на стенде.</span>
-      </button>
-      <button id="choose-deepseek" type="button" aria-describedby="mode-status" disabled>
-        <strong>С DeepSeek</strong><span>Передать модели отдельные фрагменты с неясными сроками. Числа и цитаты проверит сервис.</span>
-      </button>
-    </div>
-    <p id="mode-status" role="status"></p>
-  </dialog>
-
   <main id="home" class="home">
     <section class="hero" aria-labelledby="home-title">
       <header class="hero-head">
         <h1 class="intro" id="home-title">Сборщик<br>правок</h1>
         <img class="hero-logo" src="docs/brand/lumo-pillow.webp" alt="Lumo" width="216" height="72">
-        <button id="home-change-mode" class="mode-trigger" type="button" aria-haspopup="dialog" aria-controls="analysis-mode" hidden>Режим сверки</button>
         <button type="button" class="action hero-upload" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить свой комплект</button>
       </header>
       <div class="scene">
@@ -217,7 +201,7 @@
           <label>Дата анализа<input id="upload-date" type="date" required></label>
           <label class="upload-picker"><span class="picker-glyph icon" data-icon="upload" aria-hidden="true"></span>
             <span>Выбрать файлы</span><input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
-          <p id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ. Проверим их между собой и с документами общего корпуса.</p>
+          <p id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ. Проверим их между собой и с документами общего корпуса. При неясном сроке сервис может передать фрагмент документа в DeepSeek.</p>
           <p id="upload-file-status" role="status"></p>
           <ul id="upload-list" aria-label="Выбранные файлы"></ul>
           <button type="submit" class="action primary" id="upload-submit" disabled>Проверить набор</button>

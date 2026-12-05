@@ -1,6 +1,5 @@
 import { newOperationId } from "./operation-id";
 import { guidedSubject, leaveGuided, showGuided, syncGuidedWording } from "./guided-review";
-import { analysisMode, chooseAnalysisMode } from "./analysis-mode";
 import { z } from "zod";
 import * as api from "./agent";
 import { bindResults, openResults } from "./results";
@@ -82,8 +81,7 @@ const save = () => {
   }
 };
 function operation(key: string) {
-  if (analysisMode() === "deepseek") key = "deepseek:" + key;
-  const id = (session.operations[key] ||= newOperationId());
+  const id = (session.operations["deepseek:" + key] ||= newOperationId());
   save();
   return id;
 }
@@ -978,33 +976,31 @@ bindResults(savedInChat, (run, ev, caseId) => {
   reply.focus();
   void perform("Готовлю ответ…", signal => replyInRun(run, question, signal, finding));
 });
-chooseAnalysisMode(() => {
-  if (requestedRun) {
-    openChat(false);
-    void perform("Открываю сохранённую сверку…", async (signal) => {
-      if (!z.uuid().safeParse(requestedRun).success) throw Error("Ссылка на сверку некорректна.");
-      const run = await remember(requestedRun, signal);
-      signal.throwIfAborted();
-      sharedRun = run;
-      showRun(run);
-      if (route.get("review") === "1") {
-        showGuided(run);
-      } else if (route.get("chat") === "1") {
-        replyInRun(run, "");
-      } else {
-        report(run);
-        void openResults(run);
-      }
-      void refreshNotices();
-    });
-  } else if (!demoMode && route.get("chat") === "1") {
-    openChat(false);
-    openCurrentCorpus("");
-  } else if (demoMode && route.get("chat") === "1" && session.opened) {
-    openChat(false);
-    void perform("Открываю сохранённые результаты сверки…", restore);
-  } else {
-    session = empty();
-    if (route.get("preview") === "chat") start(demoMode ? "Какой срок проверки у «Кедра»?" : "Какие документы в корпусе?");
-  }
-});
+if (requestedRun) {
+  openChat(false);
+  void perform("Открываю сохранённую сверку…", async (signal) => {
+    if (!z.uuid().safeParse(requestedRun).success) throw Error("Ссылка на сверку некорректна.");
+    const run = await remember(requestedRun, signal);
+    signal.throwIfAborted();
+    sharedRun = run;
+    showRun(run);
+    if (route.get("review") === "1") {
+      showGuided(run);
+    } else if (route.get("chat") === "1") {
+      replyInRun(run, "");
+    } else {
+      report(run);
+      void openResults(run);
+    }
+    void refreshNotices();
+  });
+} else if (!demoMode && route.get("chat") === "1") {
+  openChat(false);
+  openCurrentCorpus("");
+} else if (demoMode && route.get("chat") === "1" && session.opened) {
+  openChat(false);
+  void perform("Открываю сохранённые результаты сверки…", restore);
+} else {
+  session = empty();
+  if (route.get("preview") === "chat") start(demoMode ? "Какой срок проверки у «Кедра»?" : "Какие документы в корпусе?");
+}

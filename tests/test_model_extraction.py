@@ -205,10 +205,9 @@ class ModelExtractionTests(unittest.TestCase):
             report = analyze(args)
             self.assertEqual(len(calls), 2)
             self.assertEqual(report["llm_extraction"]["calls"], len(calls))
-            local = analyze([str(self.docs), "2026-12-05", str(self.root / "local.json"), "--mode", "template"])
-            self.assertEqual(local["analysis_mode"], "template")
+            with self.assertRaisesRegex(ValueError, "только DeepSeek"):
+                analyze([str(self.docs), "2026-12-05", str(self.root / "local.json"), "--mode", "template"])
             self.assertEqual(len(calls), 2)
-            self.assertEqual(local["findings"][0]["verdict"], "needs_expert")
 
     def test_truncated_response_and_authentication_error(self):
         for code, result, why in [(200, {"choices":[{"finish_reason":"length","message":{"content":"{}"}}]}, "invalid_response"),

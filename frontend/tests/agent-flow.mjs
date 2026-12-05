@@ -26,7 +26,6 @@ async function workspace(t, width = 1440, path = "/") {
     assert.deepEqual(errors, []);
   });
   await page.goto(path);
-  await page.locator("#choose-template").click();
   return page;
 }
 const command = (page, name) => page.locator('#thread [data-action="' + name + '"]').last();

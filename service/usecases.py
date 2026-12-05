@@ -32,7 +32,7 @@ class Agent(Protocol):
     def version_for(self, mode: str) -> str: ...
 
     def analyze(self, files: tuple[Source, ...], day: date, previous: tuple[Source, ...],
-                old_day: date | None, *, mode="template", search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
+                old_day: date | None, *, mode="deepseek", search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
 
 
 class MaterialSearch(Protocol):
@@ -65,7 +65,7 @@ class Demo:
             raise Missing("Источник sites не подключён к этому стенду.")
         return self.corpus.search(query)
 
-    def current_corpus(self, mode="template"):
+    def current_corpus(self, mode="deepseek"):
         if self.corpus is None:
             raise Missing("Источник sites не подключён к этому стенду.")
         with self._corpus_lock:

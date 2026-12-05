@@ -39,9 +39,9 @@ class HTTP:
     def __init__(self, base):
         self.base = base
 
-    def request(self, method, path, body=None, expected=200, raw=False):
+    def request(self, method, path, body=None, expected=200, raw=False, headers=None):
         data = json.dumps(body).encode() if body is not None else None
-        req = Request(self.base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+        req = Request(self.base + path, data=data, method=method, headers={"Content-Type": "application/json", **(headers or {})})
         try:
             resp = urlopen(req, timeout=110)
         except HTTPError as error:
@@ -81,7 +81,10 @@ def stack():
             web = Path(placeholder)
             web.chmod(0o755)
             (web / "index.html").write_text("<html>Smoke</html>")
-        env = dict(os.environ, TROUT_PORT="0", TROUT_WEB_DIR=str(web))
+        # Smoke fixtures exercise the local rules inside the DeepSeek pipeline.
+        settings = Path(placeholder) / "smoke.env"
+        settings.write_text("DEEPSEEK_API_KEY=smoke-fixture\nDEEPSEEK_BASE_URL=http://127.0.0.1:9/v1\n")
+        env = dict(os.environ, TROUT_PORT="0", TROUT_WEB_DIR=str(web), LUMO_LLM_ENV_FILE=str(settings))
         def compose(*args, capture=False):
             return subprocess.run(["docker", "compose", "-p", name, *args], cwd=ROOT, env=env,
                                   check=True, text=True, capture_output=capture).stdout
@@ -139,6 +142,12 @@ def check_upload_limit(base):
 
 
 def http_contract(http, run_path):
+    assert http.get("/api/analysis-modes") == {"deepseek": True}
+    for path in ("/api/corpus/current", "/api/sets", f"/api/sets/{uuid4()}/revision-preview", f"/api/sets/{uuid4()}/revisions"):
+        method = "GET" if path == "/api/corpus/current" else "POST"
+        error = http.request(method, path, None if method == "GET" else {}, expected=422,
+                             headers={"X-Analysis-Mode": "template"})
+        assert "DeepSeek" in error["detail"]
     endpoint = http.base + "/api/sets"
     for content, media, status in ((b"{", "application/json", 400), (b"{}", "text/plain", 415),
                                    (b"{}", "application/vnd.test+json", 422)):

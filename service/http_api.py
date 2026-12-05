@@ -129,7 +129,7 @@ def source(value):
     return Source(name, data, value.get("source_url"), observed)
 
 
-def submission(data, set_id=None, preview=False, mode="template"):
+def submission(data, set_id=None, preview=False, mode="deepseek"):
     if preview and isinstance(data, dict):
         data.setdefault("operation_id", str(uuid4()))
     expected = {"operation_id", "analysis_date"}
@@ -163,15 +163,14 @@ def create_app(demo: Demo, web: Path, *, deepseek_available: bool = False):
 
     @app.get("/api/analysis-modes")
     def analysis_modes():
-        return JSONResponse({"template": True, "deepseek": deepseek_available}, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"deepseek": deepseek_available}, headers={"Cache-Control": "no-store"})
 
     def analysis_mode(request: Request):
-        mode = request.headers.get("X-Analysis-Mode", "template")
-        if mode not in ("template", "deepseek"):
-            raise Invalid("Неизвестный режим сверки.")
-        if mode == "deepseek" and not deepseek_available:
-            raise Unavailable("На стенде не настроен ключ DeepSeek. Доступен режим по шаблону.")
-        return mode
+        if request.headers.getlist("X-Analysis-Mode") not in ([], ["deepseek"]):
+            raise Invalid("Для новой сверки доступен только DeepSeek.")
+        if not deepseek_available:
+            raise Unavailable("На сервере не настроен ключ DeepSeek.")
+        return "deepseek"
 
     def allow(request: Request):
         methods = {method for route in app.routes if route.matches(request.scope)[0] != Match.NONE

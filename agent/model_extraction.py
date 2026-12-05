@@ -194,7 +194,11 @@ def deepseek_enabled():
 
 
 def extractor_version(mode=None):
-    if mode == "template" or not deepseek_enabled():
+    if mode is not None and mode != "deepseek":
+        raise ValueError("Для новой сверки доступен только DeepSeek.")
+    if not deepseek_enabled():
+        if mode == "deepseek":
+            raise ValueError("На сервере не настроен ключ DeepSeek.")
         return GrammarExtractor.version
     model = os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL
     tag = sha256(endpoint().encode()).hexdigest()[:12]
@@ -202,19 +206,14 @@ def extractor_version(mode=None):
 
 
 def configured_extractor(mode=None):
-    if mode not in (None, "template", "deepseek"):
-        raise ValueError("Неизвестный режим сверки.")
-    if mode == "template":
-        return GrammarExtractor()
+    version = extractor_version(mode)
     key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
-        if mode == "deepseek":
-            raise ValueError("На стенде не настроен ключ DeepSeek.")
         return GrammarExtractor()
     provider = DeepSeek(key, os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL, endpoint())
     if provider.url == ITMAI_COMPLETIONS:
-        return ModelExtractor(provider, extractor_version(), request_timeout=30, budget_seconds=60)
-    return ModelExtractor(provider, extractor_version())
+        return ModelExtractor(provider, version, request_timeout=30, budget_seconds=60)
+    return ModelExtractor(provider, version)
 
 
 def annotate_extraction(extractor, report, run):

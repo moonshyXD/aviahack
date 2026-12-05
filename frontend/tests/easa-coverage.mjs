@@ -27,7 +27,6 @@ test("Директивы в отчёте открывают физическую
   }
 
   await page.goto("/?run=" + id);
-  await page.locator("#choose-template").click();
   const panel = page.locator("#results[open]");
   await panel.getByRole("heading", { name: "Пока нечего сравнивать" }).waitFor();
   assert.equal(await panel.locator("#results-filters").isVisible(), false);

@@ -55,7 +55,7 @@ def load_run(path: Path) -> Run:
 
 def analyze(args: list[str]) -> dict:
     current, day, destination, *base = args
-    mode = "template"
+    mode = "deepseek"
     if base[:1] == ["--mode"]:
         mode, *base = base[1:]
     extractor = configured_extractor(mode)

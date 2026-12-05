@@ -116,7 +116,7 @@ class LocalAgent:
             if context:
                 finding["original_context"] = context
 
-    def analyze(self, files, day, previous, old_day, *, mode="template", search_key=None, index=None, uploads=(), prior_state=None):
+    def analyze(self, files, day, previous, old_day, *, mode="deepseek", search_key=None, index=None, uploads=(), prior_state=None):
         with TemporaryDirectory(prefix="trout-") as directory:
             current = self._folder(Path(directory) / "current", files)
             new_input = current if len(files) > 1 else current / files[0].name

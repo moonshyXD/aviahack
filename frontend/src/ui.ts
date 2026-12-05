@@ -287,7 +287,6 @@ export function thinking(label: string) {
   return row;
 }
 export function setBusy(value: boolean) {
-  select<HTMLButtonElement>("#change-mode").disabled = value;
   busy = value;
   select<HTMLButtonElement>("#reply-send").disabled = busy || !reply.value.trim();
   select("#conversation").toggleAttribute("data-loading", busy);
