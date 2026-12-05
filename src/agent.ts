@@ -1,3 +1,4 @@
+import { analysisMode } from "./analysis-mode";
 import { z } from "zod";
 import { analysisDate, type Sample } from "./fixtures";
 
@@ -164,7 +165,7 @@ async function request(
       method,
       signal,
       cache: "no-store",
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      headers: { "X-Analysis-Mode": analysisMode(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {

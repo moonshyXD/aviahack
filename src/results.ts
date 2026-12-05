@@ -149,6 +149,7 @@ function render() {
     const llm = run.report.llm_extraction;
     if (llm?.provider) status.textContent +=
       ` · DeepSeek: запросов — ${llm.calls}, пунктов с проверенными полями — ${llm.verified?.length ?? 0}`;
+    else if (llm) status.textContent += " · По шаблону";
   }
   if (run.journal.head_id !== run.run_id) status.textContent += " · Архивная редакция";
 }

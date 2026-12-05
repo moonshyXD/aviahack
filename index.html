@@ -39,6 +39,7 @@
         <span class="mast-divider"></span><span class="product-name">Сборщик правок</span>
       </div>
       <div class="mast-tools">
+      <button id="change-mode" class="mode-trigger" type="button" aria-haspopup="dialog" aria-controls="analysis-mode" hidden>Режим сверки</button>
       <button id="open-results" class="results-trigger" type="button" aria-haspopup="dialog" aria-controls="results" hidden>Результаты</button>
       <button type="button" class="new-chat" data-action="reset">Новый чат</button>
       <button id="bell" class="bell-btn" type="button" aria-label="Уведомления" title="Уведомления" aria-controls="notices" popovertarget="notices">
@@ -53,6 +54,20 @@
       </section>
     </div>
   </header>
+
+  <dialog id="analysis-mode" class="mode-panel" aria-labelledby="mode-title" aria-describedby="mode-hint">
+    <h2 id="mode-title">Как сверять документы?</h2>
+    <p id="mode-hint">Режим можно сменить в шапке перед следующей сверкой.</p>
+    <div class="mode-options">
+      <button id="choose-template" type="button" autofocus>
+        <strong>По шаблону</strong><span>Проверить требования по локальным правилам. Документы остаются на стенде.</span>
+      </button>
+      <button id="choose-deepseek" type="button" aria-describedby="mode-status" disabled>
+        <strong>С DeepSeek</strong><span>Передать модели отдельные фрагменты с неясными сроками. Числа и цитаты проверит сервис.</span>
+      </button>
+    </div>
+    <p id="mode-status" role="status"></p>
+  </dialog>
 
   <main id="home" class="home">
     <section class="hero" aria-labelledby="home-title">
