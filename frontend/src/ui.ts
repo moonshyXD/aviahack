@@ -258,8 +258,7 @@ export function termHelp(label: string, value: string, explanation: string) {
   return `<details class="term-help"><summary aria-label="${escapeHtml(title + ". Пояснение")}"><span>${escapeHtml(label)}${value ? " · <strong>" + escapeHtml(value) + "</strong>" : ""}</span><b aria-hidden="true">?</b></summary><p>${escapeHtml(explanation)}</p></details>`;
 }
 
-export function action(id: string, label: string, primary = false, runId?: string) {
-  const symbol = actionIcons[id];
+export function action(id: string, label: string, primary = false, runId?: string, symbol: string | null = actionIcons[id]) {
   const leading = symbol ? `<span class="icon">${icon(symbol)}</span>` : "";
   const run = runId ? ` data-run="${escapeHtml(runId)}"` : "";
   const navigation = ["files", "results", "full-report", "upload-revision"].includes(id);

@@ -41,8 +41,8 @@ export function syncGuidedWording(run: api.Snapshot, caseId: string) {
     select("blockquote", proposal).innerHTML = highlightedProposal(wording.text, finding.type);
   }
 }
-function reportLink(run: api.Snapshot) {
-  return action("full-report", "Весь отчёт", false, run.run_id);
+function reportLink(run: api.Snapshot, standalone: boolean) {
+  return action("full-report", "Весь отчёт", false, run.run_id, standalone ? undefined : null);
 }
 function openGuidedSources(run: api.Snapshot, finding: api.Finding) {
   const sources = finding.evidence;
@@ -88,7 +88,7 @@ export function showGuided(run: api.Snapshot) {
     const draft = pending?.action === "modified" && pending.wording
       ? `<div class="guided-wording"><label>Ваш черновик · ${e(pending.case_id)}<textarea readonly rows="3">${e(pending.wording)}</textarea></label>
         <button type="button" class="action" data-select-draft>Выделить текст для копирования</button></div>` : "";
-    const message = agentSays("<h2>Архивная редакция</h2><p>Здесь можно прочитать результаты и решения по этой редакции.</p>" + draft + reportLink(run));
+    const message = agentSays("<h2>Архивная редакция</h2><p>Здесь можно прочитать результаты и решения по этой редакции.</p>" + draft + reportLink(run, !draft));
     message.querySelector("[data-select-draft]")?.addEventListener("click", () => {
       const field = select<HTMLTextAreaElement>("textarea", message);
       field.focus();
@@ -106,7 +106,7 @@ export function showGuided(run: api.Snapshot) {
       : reason?.startsWith("Нет проверяемых инструкций или сопоставимых норм")
         ? "Добавьте инструкцию или документ с требованием к той же операции, чтобы их можно было сравнить."
         : reason || "Подробности проверки доступны в полном отчёте.";
-    agentSays(`<div class="reply-bubble"><h2>${title}</h2><p>${e(text)}</p></div>${reportLink(run)}`);
+    agentSays(`<div class="reply-bubble"><h2>${title}</h2><p>${e(text)}</p></div>${reportLink(run, true)}`);
     return;
   }
   const votes = current.actions.filter(a => a === "accepted" || a === "rejected").map(a =>
@@ -126,7 +126,7 @@ export function showGuided(run: api.Snapshot) {
     <button class="action" type="submit">Сохранить</button><button type="button" class="action" data-cancel>Отмена</button></form>
     <p class="guided-status" role="status"></p></div>
     <div class="guided-resources">
-      <button type="button" data-panel="sources" aria-haspopup="dialog">Источники</button>${reportLink(run)}</div></div></section>`);
+      <button type="button" data-panel="sources" aria-haspopup="dialog">Источники</button>${reportLink(run, false)}</div></div></section>`);
   node.querySelector<HTMLButtonElement>('[data-panel="sources"]')?.addEventListener("click", () => openGuidedSources(run, finding));
   active = { run, finding, node };
   const controls = select(".guided-controls", node);
