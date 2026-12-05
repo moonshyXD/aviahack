@@ -1,4 +1,5 @@
 """Editorial decisions refer to findings of one immutable analysis."""
+import re
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -14,14 +15,30 @@ class Decision:
     wording: str | None
 
 
+def proposed_wording(finding, original):
+    if finding["verdict"] != "conflict":
+        return ""
+    proposal = finding.get("proposal") or ""
+    months = finding.get("recommended_months")
+    if type(months) is int and proposal in {"", f"Привести пункт к условию: = {months} мес."}:
+        last = months % 10
+        unit = ("месяцев" if 11 <= months % 100 <= 14 else "месяц" if last == 1
+                else "месяца" if 2 <= last <= 4 else "месяцев")
+        interval = re.compile(r"(\bинтервал контроля:\s*)\d+\s+месяц(?:а|ев)?\b", re.I)
+        if len(interval.findall(original)) == 1:
+            return interval.sub(lambda m: f"{m[1]}{months} {unit}", original)
+        return f"Указать срок {months} {unit}."
+    condition = re.fullmatch(r"Привести пункт к условию: ([≤≥=]) (\d+(?:[.,]\d+)? [^ .]+)\.", proposal)
+    if condition:
+        operator = {"≤": "не более ", "≥": "не менее ", "=": ""}[condition[1]]
+        return f"Указать в пункте значение {operator}{condition[2]}."
+    return proposal
+
+
 def review_case(finding):
     sources = finding["evidence"]
     target = next((e for e in sources if e["role"] == "target_instruction"), sources[0] if sources else {})
-    proposal = finding.get("proposal") or ""
-    if finding["verdict"] != "conflict":
-        proposal = ""
-    elif not proposal and finding.get("recommended_months") is not None:
-        proposal = f"Указать интервал в месяцах: {finding['recommended_months']}."
+    proposal = proposed_wording(finding, target.get("quote", ""))
     review = finding.get("expert_review") or {}
     actions = []
     if finding["verdict"] == "conflict" and proposal:
