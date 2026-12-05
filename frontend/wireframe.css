@@ -828,6 +828,7 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
 .empty-comparison { padding-block: 12px; }
 .empty-comparison h3 { font-size: clamp(24px, 3vw, 32px); }
 .empty-comparison p { margin-block: 8px 14px; }
+.empty-comparison > p { margin-block: 16px 0; }
 
 .reader-back { display: none; }
 @media (max-width: 899.98px) {
@@ -1170,13 +1171,21 @@ body select:not([multiple]):not([size]) {
   .result-card .refer-decision svg { display:none; }
 }
 
-.empty-actions { display:flex; align-items:stretch; gap:8px; margin-block:20px; }
+.empty-actions {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:16px;
+  margin-block:32px 20px;
+}
 .empty-comparison .empty-actions > button {
-  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:0; min-height:46px; margin:0;
-  padding:10px 14px; border:0; border-radius:12px; background:white; color:#48335f; box-shadow:0 2px 5px rgb(79 49 112 / 14%);
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; max-width:100%; min-height:46px; margin:0;
+  padding:10px 14px; border:0; border-radius:12px; background:var(--button-lilac); color:#48335f;
   font:600 18px/1.3 "Source Sans 3",sans-serif; white-space:normal;
 }
-.empty-comparison .empty-actions > button:enabled:hover { background:white; color:var(--control-focus); text-decoration:underline; }
+.empty-comparison .empty-actions > [data-action="upload"]:enabled:hover { background:var(--button-lilac-hover); }
+.empty-comparison .empty-actions > .empty-toggle { padding-inline:0; background:transparent; }
+.empty-comparison .empty-actions > .empty-toggle:hover { color:var(--control-focus); text-decoration:underline; }
 .empty-toggle::after { content:""; flex:none; width:7px; height:7px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
 .empty-toggle[aria-expanded=true]::after { transform:translateY(2px) rotate(225deg); }
 .empty-breakdown { display:grid; gap:16px; }
@@ -1192,6 +1201,3 @@ body select:not([multiple]):not([size]) {
 .recognized-fact blockquote { margin:16px 0 0; padding:4px 16px; border-left:3px solid var(--button-lilac); white-space:pre-wrap; }
 .coverage-notes { list-style:none; margin:12px 0 0; padding:0; }
 .coverage-notes li { display:grid; gap:6px; }
-@media (max-width:480px) {
-  .empty-comparison .empty-actions > button { flex:1; padding-inline:8px; }
-}
