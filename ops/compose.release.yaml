@@ -26,7 +26,7 @@ services:
     image: ${LUMO_IMAGE:?}
     restart: unless-stopped
   encoder:
-    image: ${LUMO_IMAGE:?}
+    image: ${LUMO_ENCODER_IMAGE:-${LUMO_IMAGE:?}}
     command: ["uvicorn", "service.encoder:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]
     restart: unless-stopped
     environment:
