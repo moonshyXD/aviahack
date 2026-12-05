@@ -95,6 +95,10 @@ def main() -> int:
         route.add_argument("--analysis-date", metavar="YYYY-MM-DD")
         if name != "analyze":
             route.add_argument("case_id")
+    corpus = routes.add_parser("corpus-search", help="Найти и прочитать фрагменты опубликованного корпуса через MCP.")
+    corpus.add_argument("query")
+    corpus.add_argument("--limit", type=int, default=5)
+    routes.add_parser("corpus-analyze", help="Запустить анализатор на опубликованном снимке через MCP.")
     revisions = routes.add_parser("revisions", help="Сравнить выборочный пересчёт с полным.")
     revisions.add_argument("old", type=Path)
     revisions.add_argument("new", type=Path)
@@ -106,6 +110,23 @@ def main() -> int:
     try:
         docs = Path(__file__).resolve().parents[1] / "docs" / "agent"
         analyzer = Analyzer(read_knowledge(docs), GrammarExtractor(), ScopeSearch)
+        if args.command in {"corpus-search", "corpus-analyze"}:
+            from .mcp_corpus import CorpusClient, CorpusSnapshot
+            with CorpusClient() as client:
+                source = CorpusSnapshot(client)
+                if args.command == "corpus-search":
+                    hits = client.call("search_fragments", snapshot=source.snapshot, query=args.query, limit=args.limit)["hits"]
+                    output = {"snapshot": source.snapshot, "hits": [
+                        client.call("read_fragment", snapshot=source.snapshot, fragment=hit["id"]) for hit in hits]}
+                else:
+                    analyzer = Analyzer(read_knowledge(docs), GrammarExtractor(), source.candidates)
+                    output = transcript(analyzer.analyze(source), source)
+                    for finding in output["findings"]:
+                        for evidence in finding["evidence"]:
+                            evidence["source"] = source.locate(evidence["section_id"])
+                    output["snapshot"] = source.snapshot
+                print(json.dumps(output, ensure_ascii=False, indent=2))
+                return 0
         if args.command == "revisions":
             old = snapshot(args.old, args.old_date or args.analysis_date)
             new = snapshot(args.new, args.new_date or args.analysis_date)

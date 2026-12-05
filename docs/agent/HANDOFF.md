@@ -13,6 +13,8 @@ python3 -m agent revisions evals/public_documents/documents evals/public_documen
 
 Порт браузера задаёт `TROUT_PORT`. Таблица HTTP-операций и адрес по умолчанию приведены в [описании сервиса](../../service/README.md).
 
+Для доступа проектного агента к загруженным страницам EASA используйте команды `corpus-search` и `corpus-analyze`. [Настройка MCP](../CORPUS_MCP.md) · [Выбор поиска](../REAL_CORPUS_SEARCH.md)
+
 ## Где вносить изменения
 
 Составные требования разбираются в `agent/compound.py`. Пункт документа сохраняет свой номер, а отдельные операции можно сравнивать и пересчитывать независимо. [Результаты слепого и повторного прогона](COMPOUND_QA.md)

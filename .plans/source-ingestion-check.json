@@ -1,0 +1,437 @@
+{
+  "verified_at": "2026-12-04T20:16:40.408942+00:00",
+  "services": {
+    "postgres": {
+      "database": "registry",
+      "version": "17.11"
+    },
+    "elasticsearch": {
+      "status": "green",
+      "number_of_nodes": 1,
+      "timed_out": false
+    },
+    "airflow": {
+      "metadatabase": "healthy",
+      "scheduler": "healthy",
+      "triggerer": "healthy",
+      "dag_processor": "healthy"
+    },
+    "s3_bucket": "aviation-corpus"
+  },
+  "dag_runs": [
+    {
+      "run_id": "scheduled__2026-12-04T00:00:00+00:00",
+      "state": "success",
+      "start_date": "2026-12-04T19:30:04.916673+00:00",
+      "end_date": "2026-12-04T19:32:21.950547+00:00"
+    },
+    {
+      "run_id": "ingest_verify_first",
+      "state": "success",
+      "start_date": "2026-12-04T19:32:23.03985+00:00",
+      "end_date": "2026-12-04T19:34:33.033369+00:00"
+    },
+    {
+      "run_id": "ingest_verified_a",
+      "state": "success",
+      "start_date": "2026-12-04T19:38:42.470454+00:00",
+      "end_date": "2026-12-04T19:40:35.095132+00:00"
+    },
+    {
+      "run_id": "ingest_verified_b",
+      "state": "success",
+      "start_date": "2026-12-04T19:40:35.39381+00:00",
+      "end_date": "2026-12-04T19:43:35.927662+00:00"
+    },
+    {
+      "run_id": "ingest_recovery_a",
+      "state": "success",
+      "start_date": "2026-12-04T19:51:18.648911+00:00",
+      "end_date": "2026-12-04T19:52:55.637515+00:00"
+    },
+    {
+      "run_id": "ingest_recovery_b",
+      "state": "success",
+      "start_date": "2026-12-04T19:52:56.391171+00:00",
+      "end_date": "2026-12-04T19:55:00.312842+00:00"
+    },
+    {
+      "run_id": "corpus_final_1",
+      "state": "success",
+      "start_date": "2026-12-04T19:55:01.378106+00:00",
+      "end_date": "2026-12-04T19:57:06.100621+00:00"
+    },
+    {
+      "run_id": "corpus_final_2",
+      "state": "success",
+      "start_date": "2026-12-04T19:57:07.14511+00:00",
+      "end_date": "2026-12-04T19:59:33.030554+00:00"
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "state": "success",
+      "start_date": "2026-12-04T20:13:17.657905+00:00",
+      "end_date": "2026-12-04T20:14:27.204585+00:00"
+    }
+  ],
+  "final_task_states": [
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "additional_sources_saved",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "catalog_easa",
+      "state": "success",
+      "instances": 18
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "discover_catalog",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "import_manual",
+      "state": "skipped",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "known_easa",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "list_manual",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "recover_pending",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "required_documents_saved",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_1",
+      "task_id": "required_easa",
+      "state": "success",
+      "instances": 5
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "additional_sources_saved",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "catalog_easa",
+      "state": "success",
+      "instances": 18
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "discover_catalog",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "import_manual",
+      "state": "skipped",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "known_easa",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "list_manual",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "recover_pending",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "required_documents_saved",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "corpus_final_2",
+      "task_id": "required_easa",
+      "state": "success",
+      "instances": 5
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "additional_sources_saved",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "catalog_easa",
+      "state": "success",
+      "instances": 18
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "discover_catalog",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "import_manual",
+      "state": "skipped",
+      "instances": 1
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "known_easa",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "list_manual",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "recover_pending",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "required_documents_saved",
+      "state": "success",
+      "instances": 1
+    },
+    {
+      "run_id": "post_restart_20261204",
+      "task_id": "required_easa",
+      "state": "success",
+      "instances": 5
+    }
+  ],
+  "s3_inventory": {
+    "bucket": "aviation-corpus",
+    "object_count": 49,
+    "bytes": 9211665,
+    "types": {
+      "pdf": 24,
+      "html": 25
+    },
+    "records_by_source": {
+      "easa": 24,
+      "easa-catalog": 1
+    },
+    "all_registry_keys_resolve": true,
+    "all_object_sha256_verified": true,
+    "pending_count": 0,
+    "live_recovery_run": "ingest_recovery_b",
+    "live_captures_recovered": 1,
+    "replayed_number": "2021-0020",
+    "replayed_fingerprint": "d651bef58b11110f5dcc509a4bbdf414038e87f53fbb50437eb97f4eeff3d873"
+  },
+  "starter_documents": {
+    "2021-0020": {
+      "sha256": "8386db1229131d567a33f6a6da3f5eb022c3bd44b38c14c7f55588dca2cb1baf",
+      "bytes": 808214,
+      "s3_last_modified": "2026-12-04T19:30:22+00:00",
+      "title": "Time Limits / Maintenance Checks – Certification Maintenance Requirements and Airworthiness Limitations – Amendment"
+    },
+    "2021-0213": {
+      "sha256": "72bc51879fa3816c36ea029eca698e0b33e4ddd869a87018cbe7a68ead2c2935",
+      "bytes": 774194,
+      "s3_last_modified": "2026-12-04T19:30:22+00:00",
+      "title": "Time Limits / Maintenance Checks – Certification Maintenance Requirements and Airworthiness Limitations – Amendment"
+    },
+    "2022-0064": {
+      "sha256": "ed8ce2ac28af4628f1bcbe7cc97c11543c297ea3568cc6de4091c1b5710bb9fb",
+      "bytes": 810849,
+      "s3_last_modified": "2026-12-04T19:30:39+00:00",
+      "title": "Time Limits / Maintenance Checks – Certification Maintenance Requirements and Airworthiness Limitations – Amendment"
+    },
+    "2022-0201": {
+      "sha256": "e54ce6047403709fa9b8bb581ac24cfc0dd1752f91a1061233406dc0dc355363",
+      "bytes": 811594,
+      "s3_last_modified": "2026-12-04T19:30:34+00:00",
+      "title": "Time Limits / Maintenance Checks – Certification Maintenance Requirements and Airworthiness Limitations – Amendment"
+    },
+    "2024-0053": {
+      "sha256": "fda202cbdb33ca2f7955d597eccadcdb5c86d836424dcb8051287105f0551a7a",
+      "bytes": 205017,
+      "s3_last_modified": "2026-12-04T19:30:50+00:00",
+      "title": "Time Limits / Maintenance Checks – Certification Maintenance Requirements and Airworthiness Limitations – Amendment"
+    }
+  },
+  "starter_repeat": {
+    "same_s3_last_modified_size_title_sha256": true,
+    "publisher_bytes_equal_to_s3": true,
+    "snapshot_sha256": "6c057af902eda7c3e0026a1553735051ce1906641a02cda44e9e3955007b27cf"
+  },
+  "failure_checks": [
+    "Verified failed DAG for unavailable 2021-0213; other source PDFs and recovery succeeded.",
+    "Verified failed DAG for unavailable 2021-0084; other source PDFs and recovery succeeded."
+  ],
+  "negative_container_health": {
+    "mock_http_status": 200,
+    "docker_health": "unhealthy",
+    "check_exit_code": 1,
+    "message": "Unhealthy Airflow components: scheduler"
+  },
+  "source_and_storage_checks": [
+    "test_catalog_filters_authority_and_aircraft_and_keeps_page_origin (__main__.SourceChecks.test_catalog_filters_authority_and_aircraft_and_keeps_page_origin) ... ok",
+    "test_healthcheck_rejects_an_unhealthy_scheduler_with_http_200 (__main__.SourceChecks.test_healthcheck_rejects_an_unhealthy_scheduler_with_http_200) ... ok",
+    "test_original_key_depends_only_on_bytes_and_docx_is_preserved (__main__.SourceChecks.test_original_key_depends_only_on_bytes_and_docx_is_preserved) ... ok",
+    "test_selects_directive_instead_of_appendix_or_draft (__main__.SourceChecks.test_selects_directive_instead_of_appendix_or_draft) ... ok",
+    "test_local_import_empty_mixed_input_and_provenance (__main__.StorageChecks.test_local_import_empty_mixed_input_and_provenance) ... ok",
+    "test_partial_write_concurrent_retry_and_revisions (__main__.StorageChecks.test_partial_write_concurrent_retry_and_revisions) ... ok",
+    "test_publisher_changes_before_recovery (__main__.StorageChecks.test_publisher_changes_before_recovery) ... ok"
+  ],
+  "regression_tests_passed": 83,
+  "graph": {
+    "nodes": 1584,
+    "edges": 3313,
+    "repository_lookup": "ingestion/repository.py"
+  },
+  "inputs_sha256": {
+    "compose.ingest.yaml": "c61a33c0ae7761434257297975d361162f22062d69ee7ff55ca4d30cd659563f",
+    "ingestion/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "ingestion/airflow_health.py": "9ff3b3ed30de1dae97b10df06243e6f8c99a68925f58cd6ea3af75ba3983d52a",
+    "ingestion/domain.py": "5998a0f1a2cabfcc528eee42507c81744d739e4b9d13a48ed79c200dd9bf9492",
+    "ingestion/easa.py": "307e8f8d0178af9b642133a4c109098dbf2491bdd8e9710f0afa813ef45e721c",
+    "ingestion/easa_ids.py": "c6f0f9b781a27c308ab85b4d41005437420f687100e72f11697be4570ba0e513",
+    "ingestion/files.py": "bd2e8f1d2c131574cdc415ce07cfba1d8462b292fd644d1f3167dba91586a4ad",
+    "ingestion/manual.py": "33a99772e6656bbb13a76fa372cdb574f9a4cccdb078c7d9e02276223cd7ad24",
+    "ingestion/repository.py": "eb3d120c4b0136395b35fdcd9434a52f305b2e19458fad1175810b3640cab8c0",
+    "ingestion/runtime.py": "cb7b4330bdde116b61484cd2a835a5af873cf1f28ed062a433ef247f611a535f",
+    "ingestion/s3.py": "bfb55ae2df584bb081976ee42328fc1ab2a5e44ef4721317ef9091a8382d6abe",
+    "ingestion/stack.py": "fbdea352fd676780c19bfe382b2607fce170c3135ec55e4d76e97be279792832",
+    "ingestion/staging.py": "1aa7cbf6c017370d202065207614a8e9f07a88b1c35ac4f9406e0d25d2a40f98",
+    "ingestion/usecases.py": "f73be4cda8809184771527c9cf2a6a82f58b3a23859905bb66b92a57153ded30",
+    "ingestion/init.sql": "9b46cb83211d9a4b382a8857214d039aa944af6cdb0542dd0c48192989392727",
+    "ingestion/schema.sql": "e187e0908edafad5e14547d112b063f48e49aa83081b384d88ef8eb10490e15c",
+    "ingestion/Dockerfile": "7ee59a0cb6076ef5b29aa43b32b2ef4c899b859ef5e10b61d1213871059ae5ca",
+    "ingestion/Dockerfile.dockerignore": "16150e43ce98c333f93ad82a4991269a89bdd5596c427b4f5066ad266d6f871d",
+    "ingestion/bucket-policy.json": "d2b121aabb500dd6b47907b554e0ada200cb3ee9ba194805d0a3ddb5c598593e",
+    "dags/collect_source_documents.py": "46fad8c8f9474fc82579929a03827356da3befb771c97b7c84cfd0d747c0d9e6",
+    "tests/ingestion/check_required_failure.py": "695a30d5c27b6f2aeecb499bbab55cf323aa1886713288b6d2e823005b167534",
+    "tests/ingestion/check_sources.py": "7d3a870eefe6b705f130fad973b43f2d847c0b459b038a883d6e970fc257f80a",
+    "tests/ingestion/check_storage.py": "500c14755bc7675b68d2ba0ddabe581f300c5409e72fba6c8087e67b4a99b72a",
+    "tests/ingestion/verify_starter.py": "2170f5d83c4c4e596baa913efcbbaa724bcce9218651e1923608c8d92f105d68"
+  },
+  "post_restart": {
+    "previous_evidence_at": "2026-12-04T19:59:46.965984+00:00",
+    "previously_successful_runs": 8,
+    "previous_compose_sha256": "712ffacbd67ce172f4c18982d35572b17c5d534073a62cc3328f572220ab44cf",
+    "services": {
+      "db": {
+        "health": "healthy",
+        "restart_policy": "unless-stopped"
+      },
+      "search": {
+        "health": "healthy",
+        "restart_policy": "unless-stopped"
+      },
+      "s3": {
+        "health": "healthy",
+        "restart_policy": "unless-stopped"
+      },
+      "airflow": {
+        "health": "healthy",
+        "restart_policy": "unless-stopped"
+      }
+    },
+    "windows_http": {
+      "airflow_dag": 200,
+      "minio_console": 200
+    },
+    "s3_ready_http": 200,
+    "named_volumes": [
+      "sites_airflow-state",
+      "sites_corpus-files",
+      "sites_esdata",
+      "sites_pgdata"
+    ],
+    "run_id": "post_restart_20261204",
+    "registry_records": 25,
+    "s3_inventory": {
+      "bucket": "aviation-corpus",
+      "object_count": 49,
+      "bytes": 9211665,
+      "types": {
+        "pdf": 24,
+        "html": 25
+      },
+      "records_by_source": {
+        "easa": 24,
+        "easa-catalog": 1
+      },
+      "all_registry_keys_resolve": true,
+      "all_object_sha256_verified": true,
+      "pending_count": 0
+    },
+    "starter_sha256_size_s3_modified_title_equal": true,
+    "starter_publisher_bytes_equal": true,
+    "source_and_storage_checks_rerun": 7,
+    "isolated_dag_failure_scenarios_rerun": 2,
+    "negative_container_health": {
+      "mock_http_status": 200,
+      "docker_health": "unhealthy",
+      "check_exit_code": 1,
+      "message": "Unhealthy Airflow components: scheduler"
+    }
+  },
+  "independent_review": {
+    "verdict": "PASS",
+    "blocking_findings": 0,
+    "run_id": "run_e57093f90b50",
+    "task_id": "task_dc75d7bb12dc",
+    "dispatch_id": "ctx_d0d49ba38c6b",
+    "worker_done_message": "msg_728add7f064b",
+    "accepted_model": "gpt-6.2-sol",
+    "accepted_effort": "medium",
+    "checked_by_reviewer": [
+      "24 input SHA-256 digests",
+      "49 original S3 objects read and hashed",
+      "five starter PDFs and their provenance",
+      "health of the four running services",
+      "post_restart_20261204 succeeded",
+      "one saved capture restored in ingest_recovery_b"
+    ],
+    "assessed_from_code_and_lead_evidence": [
+      "publisher-to-S3 byte equality",
+      "PG outage followed by a publisher PDF and card change",
+      "interruption before first permanent write",
+      "concurrent retry and source failure isolation",
+      "manual local-file import without source requests",
+      "HTTP 200 and unhealthy scheduler produced Docker health unhealthy and exit code 1"
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+services:
+  db:
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CORPUS_PG_PORT:-15432}:5432"
+  search:
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CORPUS_SEARCH_PORT:-19200}:9200"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 10s
+      timeout: 7s
+      retries: 20
+  corpus-search-reader:
+    image: nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CORPUS_MCP_SEARCH_PORT:-19201}:8080"
+    volumes:
+      - ./corpus_mcp/readonly.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      search:
+        condition: service_healthy
+  db-init:
+    image: postgres:17-alpine
+    environment:
+      CORPUS_MCP_PASSWORD: ${CORPUS_MCP_PASSWORD:?}
+      PGHOST: db
+      PGDATABASE: registry
+      PGUSER: registry
+      PGPASSWORD: local-demo
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?}
+      CORPUS_DB_PASSWORD: ${CORPUS_DB_PASSWORD:?}
+    volumes:
+      - ./ingestion/init.sql:/init.sql:ro
+      - ./ingestion/schema.sql:/schema.sql:ro
+      - ./service/design/data_vault.sql:/data_vault.sql:ro
+      - ./ingestion/vault_delivery.sql:/vault_delivery.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/init.sql"]
+    depends_on:
+      db:
+        condition: service_healthy
+  s3:
+    restart: unless-stopped
+    image: &minio_image coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: corpus-admin
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    ports:
+      - "127.0.0.1:${CORPUS_S3_PORT:-19000}:9000"
+      - "127.0.0.1:${CORPUS_CONSOLE_PORT:-19001}:9001"
+    volumes:
+      - corpus-files:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+  s3-init:
+    image: *minio_image
+    entrypoint: ["/bin/sh", "-ec"]
+    environment:
+      MC_HOST_store: http://corpus-admin:${MINIO_ROOT_PASSWORD:?}@s3:9000
+      WRITER_PASSWORD: ${CORPUS_S3_PASSWORD:?}
+    volumes:
+      - ./ingestion/bucket-policy.json:/bucket-policy.json:ro
+    command:
+      - |
+        mc mb --ignore-existing store/aviation-corpus
+        mc admin user add store corpus-writer "$$WRITER_PASSWORD"
+        mc admin policy create store corpus-ingest /bucket-policy.json
+        mc admin policy attach store corpus-ingest --user corpus-writer
+    depends_on:
+      s3:
+        condition: service_healthy
+  airflow:
+    restart: unless-stopped
+    image: sites-corpus-airflow:3.4.0
+    build:
+      context: ./ingestion
+    command: ["standalone"]
+    environment:
+      PYTHONPATH: /opt/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__PARALLELISM: "2"
+      AIRFLOW__API__WORKERS: "1"
+      AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow_meta:${AIRFLOW_DB_PASSWORD:?}@db/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?}
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?}
+      AWS_ACCESS_KEY_ID: corpus-writer
+      AWS_SECRET_ACCESS_KEY: ${CORPUS_S3_PASSWORD:?}
+      AWS_EC2_METADATA_DISABLED: "true"
+      CORPUS_SEARCH_URL: http://search:9200
+      CORPUS_BUCKET: aviation-corpus
+      CORPUS_S3_ENDPOINT: http://s3:9000
+      CORPUS_DATABASE_URL: postgresql://corpus_ingest:${CORPUS_DB_PASSWORD:?}@db/registry
+      CORPUS_MANUAL_DIR: /opt/airflow/manual/rosaviatsiya
+    ports:
+      - "127.0.0.1:${CORPUS_AIRFLOW_PORT:-18080}:8080"
+    volumes:
+      - airflow-state:/opt/airflow
+      - ./dags:/opt/airflow/dags:ro
+      - ./ingestion:/opt/airflow/ingestion:ro
+      - ./data/rosaviatsiya:/opt/airflow/manual/rosaviatsiya:ro
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      s3-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "/opt/airflow/ingestion/airflow_health.py"]
+      interval: 15s
+      timeout: 8s
+      start_period: 80s
+      retries: 10
+volumes:
+  corpus-files:
+  airflow-state:

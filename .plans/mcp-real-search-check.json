@@ -1,0 +1,95 @@
+{
+  "benchmark_source_run": "vault11-first-local",
+  "benchmark_source": "aviation-corpus-fragments-9aa1391bd2fe48d5952feb228edd2bdc",
+  "run": "mcp13-search-selected",
+  "status": "success",
+  "published": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+  "utc": {
+    "all_s3_ready": "2026-12-04T22:51:44.343997Z",
+    "postgres_started": "2026-12-04T22:51:45.424931Z",
+    "postgres_finished": "2026-12-04T22:51:48.703705Z",
+    "es_started": "2026-12-04T22:51:49.443299Z",
+    "es_finished": "2026-12-04T22:51:49.982760Z"
+  },
+  "current_pages": 93,
+  "current_editions": 24,
+  "archived_pages_pg_hashes_verified": 93,
+  "default_equals_explicit_bm25": true,
+  "exact_citation": {
+    "address": "2024-0053 page 1",
+    "pdf_sha256": "fda202cbdb33ca2f7955d597eccadcdb5c86d836424dcb8051287105f0551a7a",
+    "text_sha256": "8fb5bfcce8f45a374680c31a383f0442fc475d73df1f1541a2adc826751c5a9c",
+    "s3_and_extracted_text_equal": true
+  },
+  "mcp_test": {
+    "two_generations": true,
+    "expired_snapshot_refused": true,
+    "cross_snapshot_read_refused": true,
+    "tools": 3,
+    "permissions": {
+      "role": "corpus_mcp",
+      "read": true,
+      "write": false,
+      "readonly": "on"
+    },
+    "controlled_real_page_change": {
+      "findings": 0,
+      "alerts": 0
+    }
+  },
+  "analyzer": {
+    "snapshot": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+    "sections": 93,
+    "findings": 0,
+    "same_findings_and_evidence": true,
+    "unknown": 93
+  },
+  "regression": {
+    "agent_passed": 51,
+    "pipeline_passed": 2
+  },
+  "selected": "bm25",
+  "dev_winner": "native.heading_raw.20.30",
+  "holdout_gate_passed": false,
+  "primary_configurations": 95,
+  "supplementary_configurations": 52,
+  "archive": "evals/search_relevance/real/results.tar.gz",
+  "archive_sha256": "b2705cd80181a94fa5b429c355d4f0cc5ccf841847fccb5532d6cf874c1397b1",
+  "inputs_and_results_sha256": {
+    "dev-selection.json": "5330d6eaa65c2b13a291560afe6599aff704f7ed21fc6e990d23f6da9b8ca16b",
+    "dev.jsonl": "6c7ecac29236a08060cbdfeb5fb307787bf667e3da16835211e4f4d5404fc45a",
+    "diagnostics.json": "50c483c85d8c449411eeed8a1f792c0f219b04a35665c5255f26e29f92167071",
+    "holdout.jsonl": "3c481177c0037fe2a69282dba345c78d2e37ad23632c1284e9e6c07fe1fe04bf",
+    "manifest.json": "baf0e7598ebfc3789dfa3c8fc49cace41915b22f1add7c37acfde7ba2b0248ab",
+    "summary.json": "8c1dda8bf8184c9e75f383fe19eef35d6ac14221c31f635fcae023d491643591",
+    "supplement-dev.jsonl": "5f5f96a5b6e80650697b3f5b08948c06454d46382a38a658ffa34765cd75e366",
+    "supplement-holdout.jsonl": "2f3401a4f0f0f27471cd8f504bfa4db272d4bad5cf4f0b8074cab72ce44084c0",
+    "supplement-summary.json": "cf042fbb7fc0148da14fe41a6d54806e36b74e432fc6b6193dc9078527cbfb29"
+  },
+  "labels_sha256": "740233366de13f297549ab4b60b3276fdb59a56d78a60d091e3293eb3edf50c5",
+  "historical_s3_citations": {
+    "pdfs": 24,
+    "pages": 93,
+    "s3_sha_and_extracted_text_matches_manifest": true
+  },
+  "labels_documents": {
+    "dev": 10,
+    "holdout": 9,
+    "intersection": 0
+  },
+  "controlled_natural_documents": {
+    "candidate_calls": 1,
+    "verdict": "conflict",
+    "citations": 2,
+    "pages": [
+      2,
+      4
+    ]
+  },
+  "independent_review": {
+    "verdict": "PASS",
+    "message": "msg_7f270ac3d558",
+    "measured_mcp_calls_checked": 8232,
+    "independently_repeated_write_tests": false
+  }
+}

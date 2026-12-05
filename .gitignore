@@ -1,3 +1,10 @@
 __pycache__/
 *.py[cod]
 .venv/
+.env.ingestion
+.ingest-secrets-*
+data/rosaviatsiya/*
+!data/rosaviatsiya/.gitkeep
+graphify-out/
+
+.env.corpus-reader

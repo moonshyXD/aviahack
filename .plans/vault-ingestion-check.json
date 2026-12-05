@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-12-04T22:13:45.632377+00:00",
+  "legacy_observations": 25,
+  "historical_objects_verified": 49,
+  "documents": 24,
+  "editions": 24,
+  "captures": 100,
+  "vault_fragments": 93,
+  "search_hits_verified": 93,
+  "alias": "aviation-corpus-fragments",
+  "witness": {
+    "doc_id": "2024-0053",
+    "edition_key": "issue:original",
+    "address": {
+      "page": 1
+    },
+    "artifact_sha": "fda202cbdb33ca2f7955d597eccadcdb5c86d836424dcb8051287105f0551a7a",
+    "s3_key": "originals/sha256/fda202cbdb33ca2f7955d597eccadcdb5c86d836424dcb8051287105f0551a7a.pdf"
+  },
+  "isolated_runs": [
+    {
+      "run_id": "scheduled__2026-12-04T00:00:00+00:00",
+      "state": "success",
+      "s3_complete": "2026-12-04T22:06:06.342998+00:00",
+      "pg_start": "2026-12-04T22:06:07.344979+00:00",
+      "pg_end": "2026-12-04T22:06:10.839382+00:00",
+      "es_start": "2026-12-04T22:06:11.588619+00:00",
+      "end_date": "2026-12-04T22:06:13.419532+00:00"
+    },
+    {
+      "run_id": "isolated-vault11-real",
+      "state": "success",
+      "s3_complete": "2026-12-04T22:07:41.927883+00:00",
+      "pg_start": "2026-12-04T22:07:42.635654+00:00",
+      "pg_end": "2026-12-04T22:07:45.998466+00:00",
+      "es_start": "2026-12-04T22:07:46.595551+00:00",
+      "end_date": "2026-12-04T22:07:48.822103+00:00"
+    },
+    {
+      "run_id": "isolated-vault11-final",
+      "state": "success",
+      "s3_complete": "2026-12-04T22:13:08.617392+00:00",
+      "pg_start": "2026-12-04T22:13:08.909784+00:00",
+      "pg_end": "2026-12-04T22:13:12.465183+00:00",
+      "es_start": "2026-12-04T22:13:12.528245+00:00",
+      "end_date": "2026-12-04T22:13:13.597747+00:00"
+    }
+  ],
+  "failure_checks": {
+    "required_and_additional_failures_in_dag": 2,
+    "partial_bulk_preserves_previous_alias": true,
+    "commit_before_task_ack_retry": true,
+    "transaction_rollback": true,
+    "source_change_A_B_A": true,
+    "old_pending_uuid_time": true,
+    "unrelated_failed_run_excluded": true,
+    "invalid_manual_file_blocks_postgres": true,
+    "postgres_failure_blocks_elasticsearch": true,
+    "legacy_and_pending_scan_preserved_without_searchable_text": true
+  },
+  "logs_directory": "/tmp/aviahack-ingest11.UzPd0J",
+  "local_run": {
+    "run_id": "vault11-first-local",
+    "state": "success",
+    "s3_complete": "2026-12-04T22:09:55.833523+00:00",
+    "pg_start": "2026-12-04T22:09:56.296199+00:00",
+    "pg_end": "2026-12-04T22:10:03.395205+00:00",
+    "es_start": "2026-12-04T22:10:03.506121+00:00",
+    "end_date": "2026-12-04T22:10:08.461231+00:00"
+  },
+  "local_audit": {
+    "checked_at": "2026-12-04T22:11:35.117976+00:00",
+    "legacy_observations": 25,
+    "historical_objects_verified": 49,
+    "documents": 24,
+    "editions": 24,
+    "captures": 50,
+    "vault_fragments": 93,
+    "search_hits_verified": 93,
+    "alias": "aviation-corpus-fragments",
+    "witness": {
+      "doc_id": "2024-0053",
+      "edition_key": "issue:original",
+      "address": {
+        "page": 1
+      },
+      "artifact_sha": "fda202cbdb33ca2f7955d597eccadcdb5c86d836424dcb8051287105f0551a7a",
+      "s3_key": "originals/sha256/fda202cbdb33ca2f7955d597eccadcdb5c86d836424dcb8051287105f0551a7a.pdf"
+    }
+  },
+  "isolated_checks": [
+    "tests/ingestion/check_required_failure.py",
+    "tests/ingestion/check_pipeline.py",
+    "tests/ingestion/check_sources.py",
+    "tests/ingestion/check_storage.py"
+  ]
+}
