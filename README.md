@@ -1,5 +1,16 @@
 # Lumo · Сборщик правок
 
+[![Python](https://img.shields.io/badge/Python-3776AB)](agent/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-007D70)](service/requirements.txt)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6)](frontend/package.json)
+[![Vite](https://img.shields.io/badge/Vite-6044A5)](frontend/vite.config.ts)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791)](service/schema.sql)
+[![Elasticsearch](https://img.shields.io/badge/Elasticsearch-23656D)](compose.yaml)
+[![Airflow](https://img.shields.io/badge/Airflow-176D75)](sites/dags/)
+[![MinIO](https://img.shields.io/badge/MinIO-A6193D)](sites/compose.ingest.yaml)
+[![MCP](https://img.shields.io/badge/MCP-464A52)](sites/corpus_mcp/)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-17659B)](compose.yaml)
+
 Lumo помогает редактору авиационной документации сверить инструкцию с действующими требованиями. Редактор загружает комплект, выбирает дату проверки и получает ведомость расхождений. Из каждого замечания можно перейти к цитатам и решить, какую правку внести.
 
 ![Стартовый экран Lumo](docs/screens/start.png)
