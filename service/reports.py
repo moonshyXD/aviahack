@@ -62,6 +62,8 @@ def paragraphs(saved):
     findings = report.get("findings", [])
     counts = Counter(f.get("verdict") for f in findings)
     yield "h2", "Результат"
+    if report.get("analysis_mode") == "template":
+        yield "p", "Режим сверки — по шаблону."
     if report.get("llm_extraction", {}).get("provider"):
         llm = report["llm_extraction"]
         yield "p", (f"Разбор DeepSeek ({llm['model']}). Запросов: {llm['calls']}. "

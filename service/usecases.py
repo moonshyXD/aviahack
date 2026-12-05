@@ -153,7 +153,7 @@ class Demo:
         names = {job.replace_name, job.files[0].name}
         docs = {f["doc_id"] for f in self.registry.files(job.base_run_id) if f["name"] == job.replace_name}
         docs.add(analysis.versions[job.files[0].name][0])
-        return dict(cards=preview_cards(base["report"], analysis.report, names, docs),
+        return dict(analysis_mode=job.analysis_mode, cards=preview_cards(base["report"], analysis.report, names, docs),
                     warnings=analysis.report.get("warnings", []), coverage=analysis.report.get("coverage"))
 
     def sync(self, run_id: UUID) -> dict:
