@@ -451,6 +451,17 @@ test("Пошаговая сверка в чате восстанавливает
   await page.getByRole("button", { name: "Результаты сверки", exact: true }).click();
   const current = page.locator(".guided-case:has(.guided-controls)");
   const first = await current.getAttribute("data-case");
+  const tools = current.locator('[data-choice="referred"], .guided-resources button');
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    const styles = await tools.evaluateAll(buttons => buttons.map(button => {
+      const css = getComputedStyle(button);
+      return [css.height, css.borderRadius, css.padding, css.font, css.backgroundColor, css.color];
+    }));
+    assert.equal(styles.length, 3);
+    assert.deepEqual(styles[0], styles[1]);
+    assert.deepEqual(styles[1], styles[2]);
+  }
   assert.equal(await current.locator('[data-choice="accepted"] svg, [data-choice="rejected"] svg, [data-choice="modified"] svg').count(), 3);
   const proposal = current.locator(".guided-proposal blockquote");
   await proposal.waitFor();
