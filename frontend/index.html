@@ -72,7 +72,6 @@
       <header class="hero-head">
         <h1 class="intro" id="home-title">Сборщик<br>правок</h1>
         <img class="hero-logo" src="docs/brand/lumo-pillow.webp" alt="Lumo" width="216" height="72">
-        <button type="button" class="action hero-upload" data-action="upload" aria-haspopup="dialog" aria-controls="upload"><span class="icon" data-icon="upload" aria-hidden="true"></span>Загрузить свой комплект</button>
       </header>
       <div class="scene">
         <div class="scene-backdrop" aria-hidden="true">
@@ -199,13 +198,22 @@
           <label>Название комплекта<input id="upload-name" type="text" maxlength="160" value="Мой комплект" required></label>
           <label id="replace-field" hidden>Изменение комплекта<select id="replace-file"></select></label>
           <label>Дата анализа<input id="upload-date" type="date" required></label>
-          <label class="upload-picker"><span class="picker-glyph icon" data-icon="upload" aria-hidden="true"></span>
-            <span>Выбрать файлы</span><input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
-          <p id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ. Проверим их между собой и с документами общего корпуса. При неясном сроке сервис может передать фрагмент документа в DeepSeek.</p>
-          <p id="upload-file-status" role="status"></p>
-          <ul id="upload-list" aria-label="Выбранные файлы"></ul>
-          <button type="submit" class="action primary" id="upload-submit" disabled>Проверить набор</button>
-          <button type="submit" class="action" id="upload-local-submit" disabled>Проверить только загруженные файлы</button>
+          <div class="upload-files">
+            <label class="upload-picker">
+              <span class="picker-glyph icon" data-icon="upload" aria-hidden="true"></span>
+              <span class="upload-picker-copy">
+                <span id="upload-picker-label">Выбрать файлы</span>
+                <span id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ.</span>
+              </span>
+              <input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-labelledby="upload-picker-label" aria-describedby="upload-limits upload-file-status">
+            </label>
+            <p id="upload-file-status" role="status"></p>
+            <ul id="upload-list" aria-label="Выбранные файлы"></ul>
+          </div>
+          <div class="upload-actions">
+            <label id="upload-scope"><input id="upload-local-only" type="checkbox"><span>Проверить только загруженные файлы</span></label>
+            <button type="submit" class="action primary" id="upload-submit" disabled>Проверить набор</button>
+          </div>
         </fieldset>
         <p id="upload-status" role="status"></p>
       </form>

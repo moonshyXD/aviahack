@@ -702,7 +702,7 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
 #upload-fields, .pdf-fields { min-width: 0; padding: 0; border: 0; }
 #upload-fields { display: grid; gap: 12px; margin: 20px 0 0; }
 #upload-form label, .pdf-fields legend { font-weight: 650; font-size: 15px; }
-#upload-form input {
+#upload-form input:not([type="checkbox"]) {
   display: block;
   width: 100%;
   min-width: 0;
@@ -718,7 +718,7 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
 #upload-file-status:empty { display: none; }
 #upload-limits, #upload-file-status, #upload-status { color: var(--secondary); font-size: 14px; }
 #upload-status:not(:empty) { margin-top: 10px; }
-#upload-list { display: grid; gap: 8px; list-style: none; padding: 0; }
+#upload-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
 #upload-list:empty { display: none; }
 #upload-list li { min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
 .upload-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -993,16 +993,33 @@ button.action[data-action="upload"] .action-arrow { display: none; }
 #upload .dialog-top h2 { font-size: clamp(26px, 4vw, 35px); }
 #upload-fields { gap: 18px; }
 #upload-form label { font-size: 17px; }
-#upload-form input:not([type="file"]) { min-height: 48px; padding: 10px 13px; border-radius: 12px; }
-#upload-form .upload-picker { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 80px; padding: 12px; background: #e6f3ff; border: 1px solid #add5fb; border-radius: 14px; cursor: pointer; }
-.upload-picker .picker-glyph { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--blue); color: white; }
-.picker-glyph svg { width: 22px; height: 22px; }
+#upload-form input:not([type="file"], [type="checkbox"]) { min-height: 48px; padding: 10px 13px; border-radius: 12px; }
+.upload-files { display: grid; gap: 8px; min-width: 0; }
+#upload-form .upload-picker { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+#upload-form .upload-picker:has(input:enabled):hover { background: #edf5ff; border-color: #add5fb; }
+.upload-picker .picker-glyph { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #e6f3ff; color: var(--blue); }
+.picker-glyph svg { width: 20px; height: 20px; }
+.upload-picker-copy { display: grid; gap: 2px; min-width: 0; font-size: 16px; line-height: 1.25; }
 #upload-form .upload-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.upload-picker:focus-within { outline: 3px solid var(--control-focus); outline-offset: 3px; }
-#upload-limits { margin: -7px 0 0; line-height: 1.5; }
-#upload-submit { min-height: 50px; border: 0; border-radius: 14px; font-size: 18px; }
+#upload-form .upload-picker input:disabled { cursor: default; }
+.upload-picker:has(input:focus-visible), #upload-scope input:focus-visible { outline: 3px solid var(--control-focus); outline-offset: 3px; }
+#upload-limits { font-size: 13px; font-weight: 400; line-height: 1.35; }
+.upload-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.upload-actions #upload-scope { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; cursor: pointer; font: 600 14px/1.3 "Source Sans 3", sans-serif; }
+#upload-scope input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--blue); }
+#upload-submit { flex: none; margin-inline-start: auto; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; font-size: 15px; }
 #upload-submit:enabled { color: var(--ink); background: var(--mint); }
 #upload-submit:enabled:hover { background: #69fa8d; }
+@media (max-width: 460px) {
+  #upload .upload-content { padding-inline: 18px; }
+  .upload-actions, .upload-actions #upload-scope { gap: 6px; }
+  .upload-actions #upload-scope { font-size: 13.5px; }
+  #upload-submit { padding-inline: 9px; }
+}
+@media (max-width: 389px) {
+  .upload-actions { flex-wrap: wrap; gap: 4px; }
+  .upload-actions #upload-scope { flex-basis: 100%; }
+}
 .results-panel:not(.single-case)[open] { display: flex; flex-direction: column; overflow: hidden; }
 .results-panel:not(.single-case) .results-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 .results-panel .results-footer { margin-top: auto; padding-bottom: max(14px, env(safe-area-inset-bottom)); }

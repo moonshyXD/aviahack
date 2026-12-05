@@ -12,7 +12,7 @@ const list = select("#upload-list");
 const fileStatus = select("#upload-file-status");
 const status = select("#upload-status");
 const submit = select<HTMLButtonElement>("#upload-submit");
-const localSubmit = select<HTMLButtonElement>("#upload-local-submit");
+const localOnly = select<HTMLInputElement>("#upload-local-only");
 const files = new Map<HTMLElement, File>();
 const operations = new Map<boolean, string>();
 let active: AbortController | undefined;
@@ -27,6 +27,7 @@ export function openUpload(revision?: Snapshot) {
     list.replaceChildren();
     fileStatus.textContent = "";
     files.clear();
+    localOnly.checked = false;
     previewed = false;
     status.textContent = "";
   }
@@ -34,7 +35,7 @@ export function openUpload(revision?: Snapshot) {
   select("#upload-title").textContent = base ? "Новая редакция" : "Загрузить комплект";
   select("#replace-field").hidden = !base;
   name.parentElement!.hidden = Boolean(base);
-  localSubmit.hidden = Boolean(base);
+  select("#upload-scope").hidden = Boolean(base);
   picker.multiple = !base;
   if (base) {
     date.value = base.analysis_date;
@@ -57,12 +58,14 @@ export function attachFiles() {
 function draftChanged(keepLocalOperation = false) {
   operations.delete(true);
   if (!keepLocalOperation) operations.delete(false);
+  resetSubmission();
+}
+
+function resetSubmission() {
   status.textContent = "";
   previewed = false;
   submit.textContent = base ? "Показать последствия" : "Проверить набор";
-  localSubmit.textContent = "Проверить только загруженные файлы";
   submit.disabled = files.size === 0;
-  localSubmit.disabled = submit.disabled;
 }
 
 function validateBatch(batch: File[]) {
@@ -127,7 +130,9 @@ picker.addEventListener("change", () => {
 });
 
 form.addEventListener("input", (event) => {
-  if (event.target !== picker) {
+  if (event.target === localOnly) {
+    resetSubmission();
+  } else if (event.target !== picker) {
     draftChanged();
   }
 });
@@ -170,12 +175,10 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   const controller = new AbortController();
-  const button = event.submitter === localSubmit ? localSubmit : submit;
-  const includeCorpus = button === submit;
+  const includeCorpus = Boolean(base) || !localOnly.checked;
   active = controller;
   fields.disabled = true;
-  status.textContent = includeCorpus ? "Сверяем документы между собой и с опубликованным корпусом…"
-    : "Сверяем загруженные файлы…";
+  status.textContent = includeCorpus ? "Сверяем документы…" : "Сверяем загруженные файлы…";
   try {
     const operationId = operations.get(includeCorpus) ?? newOperationId();
     operations.set(includeCorpus, operationId);
@@ -205,7 +208,7 @@ form.addEventListener("submit", async (event) => {
     } else {
       status.textContent = "Запрос прерван. Можно повторить сверку.";
     }
-    button.textContent = includeCorpus ? "Повторить сверку" : "Повторить сверку загруженных файлов";
+    submit.textContent = "Повторить сверку";
   } finally {
     active = undefined;
     fields.disabled = false;

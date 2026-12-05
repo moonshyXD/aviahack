@@ -405,7 +405,7 @@ test("Загрузка пользовательского комплекта, п
     await route.abort("connectionreset");
   });
 
-  await page.locator('#home [data-action="upload"]').click();
+  await page.locator('#entry-form [data-action="files"]').click();
   await page.locator("#upload-files").setInputFiles(paths);
   await page.locator("#upload-name").fill("Проверка Витрины");
   await page.locator("#upload-date").fill("2026-07-01");
@@ -469,7 +469,7 @@ test("Загрузка пользовательского комплекта, п
 
 test("Форма соблюдает границы 32 файлов и 16 МиБ и позволяет исправить комплект", async (t) => {
   const page = await workspace(t);
-  await page.locator('#home [data-action="upload"]').click();
+  await page.locator('#entry-form [data-action="files"]').click();
   const picker = page.locator("#upload-files");
   const rows = page.locator("#upload-list li");
   const text = (name, buffer = Buffer.from("x")) => ({ name, buffer, mimeType: "text/plain" });

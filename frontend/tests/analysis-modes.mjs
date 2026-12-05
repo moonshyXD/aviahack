@@ -11,10 +11,23 @@ test("Старый выбор шаблона не блокирует загру�
   const page = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 } });
   t.after(() => page.close());
   await page.addInitScript(() => sessionStorage.setItem("lumo-analysis-mode", "template"));
+  await page.route("**/api/sets", route => route.fulfill({ status: 503, json: { detail: "Тестовый ответ" } }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Загрузить свой комплект" }).click();
+  await page.getByRole("button", { name: "Приложить", exact: true }).click();
   assert.equal(await page.locator("#analysis-mode, #change-mode, #home-change-mode, #choose-template").count(), 0);
-  assert.match(await page.locator("#upload-limits").innerText(), /DeepSeek/);
+  assert.equal(await page.locator("#upload-limits").innerText(), "До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ.");
+  const scope = page.getByRole("checkbox", { name: "Проверить только загруженные файлы" });
+  assert.equal(await scope.isChecked(), false);
+  await scope.check();
+  await page.locator("#upload-files").setInputFiles({
+    name: "upload.txt", mimeType: "text/plain", buffer: Buffer.from("Регламент R55"),
+  });
+  const [request] = await Promise.all([
+    page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/api/sets"),
+    page.getByRole("button", { name: "Проверить набор", exact: true }).click(),
+  ]);
+  assert.equal(request.postDataJSON().include_corpus ?? false, false);
+  assert.equal(request.headers()["x-analysis-mode"], "deepseek");
 });
 
 test("Чат открывается при входе по ссылке с HTTP-логином", async t => {
@@ -45,7 +58,7 @@ test("Сверка DeepSeek, предпросмотр и публикация р
   const runId = () => new URL(page.url()).searchParams.get("run");
   async function report() { return (await (await page.request.get("/api/runs/" + runId())).json()).report; }
   await page.goto("/");
-  await page.getByRole("button", { name: "Загрузить свой комплект" }).click();
+  await page.getByRole("button", { name: "Приложить", exact: true }).click();
   await page.locator("#upload-files").setInputFiles([rule, target(4)]);
   await page.locator("#upload-date").fill("2026-12-05");
   await page.locator("#upload-submit").click();
@@ -85,7 +98,7 @@ test("Маскот и повтор запроса при недоступном 
   });
   await page.goto("/");
   const orbit = page.locator(".upload-orbit");
-  await page.getByRole("button", { name: "Загрузить свой комплект" }).click();
+  await page.getByRole("button", { name: "Приложить", exact: true }).click();
   assert.equal(await orbit.isVisible(), false);
   await page.locator("#upload-files").setInputFiles({
     name: "upload.txt", mimeType: "text/plain", buffer: Buffer.from("Регламент R55"),
