@@ -126,8 +126,10 @@ export async function openDocument(
     const matches = run.report.findings.filter((row) => !citation || row.case_id === citation.caseId);
     const forPoint = (id: string) => {
       for (const finding of matches) {
-        const evidence = clicked?.section_id === id && finding.evidence.includes(clicked) && cited.includes(clicked)
-          ? clicked : finding.evidence.find((ev) => ev.section_id === id && cited.includes(ev));
+        const evidence =
+          clicked?.section_id === id && finding.evidence.includes(clicked) && cited.includes(clicked)
+            ? clicked
+            : finding.evidence.find((ev) => ev.section_id === id && cited.includes(ev));
         if (evidence) return { finding, evidence };
       }
     };

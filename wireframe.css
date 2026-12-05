@@ -554,7 +554,13 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
 #report-link {font-size:14px;color:#304e76;text-underline-offset:3px;}
 @media (max-width:520px) {
   .mast-tools {gap:5px;} .results-trigger {padding:6px 9px;}
-  .results-panel {width:calc(100% - 12px);max-height:94dvh;border-radius:14px;}
+  .results-panel {width:calc(100% - 12px);max-width:calc(100% - 12px);max-height:94dvh;border-radius:14px;}
+  .results-header {padding-block:12px;}
+  .results-footer {gap:6px;padding-block:8px;}
+  .report-download {width:100%;display:grid;grid-template-columns:1fr auto auto;gap:5px;}
+  .report-download label {font-size:13px;}
+  .report-download select {min-width:0;padding-inline:5px;}
+  .report-download button {padding-inline:8px;}
   .results-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
   .finding-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
   .results-panel .result-sources {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));}

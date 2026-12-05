@@ -86,17 +86,24 @@ function findingRow(run: api.Snapshot, f: api.Finding) {
   const source = target(f) || f.evidence[0];
   const address = findingAddress(f);
   const tone = Object.hasOwn(severities, f.severity) ? f.severity : "info";
-  const evidence = f.evidence.map((ev, index) =>
-    `<button type="button" class="cite" data-review="source" data-case="${e(f.case_id)}" data-index="${index}">
+  const evidence = f.evidence
+    .map(
+      (ev, index) =>
+        `<button type="button" class="cite" data-review="source" data-case="${e(f.case_id)}" data-index="${index}">
       ${citationLabel(ev)}</button>`,
-  ).join("");
+    )
+    .join("");
   const draft = c && editing === f.case_id && run.journal.head_id === run.run_id && journalReady;
   return `<article class="result-card" data-result-case="${e(f.case_id)}">
     <div class="result-codes"><span>${e(types[f.type] || f.type)}</span>
       <span class="severity ${tone}">Критичность · ${e(severities[f.severity] || f.severity)}</span></div>
     <h3>${e(address)}</h3><span class="finding-verdict">${e(verdicts[f.verdict] || f.verdict)}</span>
-    ${source ? `<div class="quote-block"><span>В документе</span>
-      <blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>` : ""}
+    ${
+      source
+        ? `<div class="quote-block"><span>В документе</span>
+      <blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>`
+        : ""
+    }
     ${c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предложение агента</span><p>${e(c.proposal)}</p></div>` : ""}
     <p class="case-reason">${e(explainFinding(f))}</p>
     ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}
