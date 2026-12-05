@@ -1,3 +1,4 @@
+import { newOperationId } from "./operation-id";
 import { previewFile, publishFile, submitSet, type Snapshot, type UploadFile } from "./agent";
 import { escapeHtml, select } from "./ui";
 
@@ -163,7 +164,7 @@ form.addEventListener("submit", async (event) => {
   fields.disabled = true;
   status.textContent = "Сверяем документы между собой и с опубликованным корпусом…";
   try {
-    operationId ??= crypto.randomUUID();
+    operationId ??= newOperationId();
     const encoded = await Promise.all(Array.from(files, ([row, file]) => encodeFile(row, file)));
     controller.signal.throwIfAborted();
     if (base && !previewed) {

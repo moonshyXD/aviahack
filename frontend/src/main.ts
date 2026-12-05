@@ -1,3 +1,4 @@
+import { newOperationId } from "./operation-id";
 import { analysisMode, chooseAnalysisMode } from "./analysis-mode";
 import { z } from "zod";
 import * as api from "./agent";
@@ -79,7 +80,7 @@ const save = () => {
 };
 function operation(key: string) {
   if (analysisMode() === "deepseek") key = "deepseek:" + key;
-  const id = (session.operations[key] ||= crypto.randomUUID());
+  const id = (session.operations[key] ||= newOperationId());
   save();
   return id;
 }

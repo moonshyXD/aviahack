@@ -1,3 +1,4 @@
+import { newOperationId } from "./operation-id";
 import * as api from "./agent";
 
 export const decisionLabels: Record<api.DecisionAction, string> = {
@@ -13,7 +14,7 @@ export function prepareDecision(
   wording: string | null = null,
 ): api.DecisionRequest {
   return {
-    operation_id: crypto.randomUUID(),
+    operation_id: newOperationId(),
     case_id: caseId,
     action,
     previous_id: api.lastDecision(run, caseId)?.id || null,
