@@ -20,7 +20,7 @@ function savedMode(): Mode | null {
 
 export function chooseAnalysisMode(start: () => void) {
   const panel = select<HTMLDialogElement>("#analysis-mode");
-  const trigger = select<HTMLButtonElement>("#change-mode");
+  const triggers = [select<HTMLButtonElement>("#change-mode"), select<HTMLButtonElement>("#home-change-mode")];
   const local = select<HTMLButtonElement>("#choose-template");
   const remote = select<HTMLButtonElement>("#choose-deepseek");
   const status = select("#mode-status");
@@ -34,9 +34,11 @@ export function chooseAnalysisMode(start: () => void) {
       sessionStorage.setItem(storageKey, mode);
     } catch { /* The choice still applies while the page is open. */ }
     const label = mode === "template" ? "По шаблону" : "DeepSeek";
-    trigger.textContent = label;
-    trigger.setAttribute("aria-label", "Сменить режим сверки. Сейчас " + label);
-    trigger.hidden = false;
+    for (const trigger of triggers) {
+      trigger.textContent = label;
+      trigger.setAttribute("aria-label", "Сменить режим сверки. Сейчас " + label);
+      trigger.hidden = false;
+    }
     if (panel.open) panel.close();
     if (first) start();
   }
@@ -61,7 +63,7 @@ export function chooseAnalysisMode(start: () => void) {
 
   local.onclick = () => choose("template");
   remote.onclick = () => choose("deepseek");
-  trigger.onclick = () => void open();
+  for (const trigger of triggers) trigger.onclick = () => void open();
   panel.addEventListener("cancel", event => {
     if (!selected) event.preventDefault();
   });

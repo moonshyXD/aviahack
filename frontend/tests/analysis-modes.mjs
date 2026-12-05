@@ -21,10 +21,10 @@ test("Первая вкладка запрашивает выбор, отсут�
   assert.equal(await page.locator("#analysis-mode").isVisible(), true);
   await page.locator("#choose-template").click();
   await page.reload();
-  await page.locator("#change-mode").waitFor();
+  await page.locator("#home-change-mode").waitFor();
   assert.equal(await page.locator("#analysis-mode").isVisible(), false);
-  assert.equal(await page.locator("#change-mode").textContent(), "По шаблону");
-  await page.locator("#change-mode").click();
+  assert.equal(await page.locator("#home-change-mode").textContent(), "По шаблону");
+  await page.locator("#home-change-mode").click();
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#analysis-mode").isVisible(), false);
 });
@@ -49,7 +49,7 @@ test("Один комплект через оба режима, затем пр�
   for (const mode of ["template", "deepseek"]) {
     if (mode === "deepseek") {
       await page.goto("/");
-      await page.locator("#change-mode").click();
+      await page.locator("#home-change-mode").click();
     }
     await page.locator("#choose-" + mode).click();
     await page.getByRole("button", { name: "Загрузить свой комплект" }).click();
