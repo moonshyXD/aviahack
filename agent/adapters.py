@@ -16,6 +16,7 @@ from .english import extract_english
 from .natural import SECTION_LINK, explicit_references, extract_natural, object_name, variant_name
 from .ports import Entry, Knowledge, Section
 from .review import ReviewPolicy
+from .rosaviatsiya import extract_rosaviatsiya
 
 
 def digest(value: object) -> str:
@@ -172,11 +173,16 @@ PATTERNS = [(kind, re.compile(pattern, re.I)) for kind, pattern in GRAMMAR.items
 
 
 class GrammarExtractor:
-    version = "local-bilingual-requirements-v16"
+    version = "local-bilingual-requirements-v18"
 
     def extract(self, section: Section, knowledge: Knowledge) -> Claim:
         text = section.text.strip()
         if isinstance(section, DocumentSection):
+            if section.role == "pdf_uncertain":
+                return Claim("unknown", quote=section.text)
+            russian = extract_rosaviatsiya(section)
+            if russian is not None:
+                return russian
             bilingual = extract_english(section)
             if bilingual is not None:
                 return bilingual

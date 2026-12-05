@@ -5,7 +5,6 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from collections import OrderedDict
-from io import BytesIO
 from threading import Lock
 
 from agent.document_input import document_record, read_text
@@ -25,28 +24,25 @@ class LocalAgent:
 
     def excerpt(self, source, page=None):
         """Return a bounded reading from the verified original for the chat."""
-        from pypdf import PdfReader
-        from pypdf.errors import PyPdfError
+        from agent.pdf_reader import read_pages
         is_pdf = source.name.lower().endswith(".pdf")
         if page is not None and (not is_pdf or page < 1):
             raise Invalid("Номер страницы должен быть положительным и применим только к PDF.")
+        metadata = {}
         try:
-            if is_pdf:
-                page = page or 1
-                pages = PdfReader(BytesIO(source.data)).pages
-                if page > len(pages):
-                    raise Invalid("Такой страницы в исходном PDF нет.")
-                text = pages[page - 1].extract_text() or ""
-            else:
-                with TemporaryDirectory() as folder:
-                    path = Path(folder) / source.name
-                    path.write_bytes(source.data)
+            with TemporaryDirectory() as folder:
+                path = Path(folder) / source.name
+                path.write_bytes(source.data)
+                if is_pdf:
+                    page = page or 1
+                    reading, = read_pages(path, page)
+                    text = reading.text
+                    metadata = dict(method=reading.method, issue=reading.issue)
+                else:
                     text, _ = read_text(path)
-        except Invalid:
-            raise
-        except (ValueError, KeyError, PyPdfError) as error:
-            raise Invalid("Не удалось прочитать текст оригинала.") from error
-        return dict(text=text[:16000], truncated=len(text) > 16000, page=page, sha256=source.digest)
+        except (ValueError, KeyError) as error:
+            raise Invalid(str(error)) from error
+        return dict(text=text[:16000], truncated=len(text) > 16000, page=page, sha256=source.digest, **metadata)
 
     @staticmethod
     def _key(files, day, version):
@@ -76,11 +72,16 @@ class LocalAgent:
 
     def _materials(self, current, files):
         warnings = []
-        materials, versions = [], {}
+        materials, versions, records, read_warnings = [], {}, {}, []
         for file in files:
             try:
-                record, _ = document_record(current / file.name)
-            except (ValueError, OSError):
+                record, notes = document_record(current / file.name)
+                records[file.name] = record
+                read_warnings.extend(notes)
+            except (ValueError, OSError) as error:
+                if len(files) == 1 and file.name.lower().endswith(".pdf"):
+                    raise Invalid(str(error)) from error
+                read_warnings.append(f"Пропущен файл {file.name}. {error}")
                 versions[file.name] = (None, None)
                 warnings.append(
                     f"{file.name}: исходный файл сохранён, его пункты недоступны для поиска.")
@@ -89,11 +90,10 @@ class LocalAgent:
             for section in record["sections"]:
                 materials.append({key: section[key] for key in
                                   ("doc_id", "version", "section_id", "source_file", "text")})
-        return materials, versions, warnings
+        return materials, versions, warnings, records, read_warnings
 
-    def _original_context(self, current, report):
+    def _original_context(self, records, report):
         """For unresolved findings retain neighbouring original sections as review evidence."""
-        records = {}
         for finding in report["findings"]:
             if finding["verdict"] != "needs_expert":
                 continue
@@ -101,8 +101,6 @@ class LocalAgent:
             seen = set()
             for item in finding["evidence"]:
                 name = item["source_file"]
-                if name not in records:
-                    records[name], _ = document_record(current / name)
                 sections = records[name]["sections"]
                 for pos, row in enumerate(sections):
                     if row["section_id"] != item["section_id"]:
@@ -123,8 +121,13 @@ class LocalAgent:
             current = self._folder(Path(directory) / "current", files)
             new_input = current if len(files) > 1 else current / files[0].name
             destination = Path(directory) / "new-analysis.json"
-            materials, versions, warnings = self._materials(current, files)
+            materials, versions, warnings, records, read_warnings = self._materials(current, files)
             args = [new_input, day, destination, "--mode", mode]
+            if any(file.name.lower().endswith(".pdf") for file in files):
+                prepared = Path(directory) / "parsed.json"
+                prepared.write_text(json.dumps({"records": [records[k] for k in sorted(records)], "warnings": read_warnings},
+                                               ensure_ascii=False), encoding="utf-8")
+                args.extend(["--records", prepared])
             version = self.version_for(mode)
             if search_key is not None:
                 from .hybrid import prepare
@@ -156,6 +159,6 @@ class LocalAgent:
                         self._cache.popitem(last=False)
 
             if search_key is not None:
-                self._original_context(current, report)
+                self._original_context(records, report)
             report["warnings"].extend(warnings)
             return Analysis(report, materials, versions, destination.read_bytes() if search_key is not None else None)

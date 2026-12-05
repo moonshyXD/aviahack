@@ -9,6 +9,7 @@ const evidence = z.object({
   section_id: z.string(),
   quote: z.string(),
   role: z.string(),
+  scope_quote: z.string().optional(),
   source_file: z.string().optional(),
 });
 const review = z.object({
@@ -295,7 +296,8 @@ export function sourcePath(runId: string, name: string) {
   return "/runs/" + part(runId) + "/files/" + part(name);
 }
 export function originalExcerpt(runId: string, name: string, page: number | undefined, signal: AbortSignal) {
-  return json(z.object({ text: z.string(), page: z.number().nullable(), truncated: z.boolean(), sha256: z.string() }),
+  return json(z.object({ text: z.string(), page: z.number().nullable(), truncated: z.boolean(), sha256: z.string(),
+    method: z.enum(["text", "ocr", "partial"]).optional(), issue: z.string().optional() }),
     sourcePath(runId, name) + "/text" + (page === undefined ? "" : "?page=" + page), signal);
 }
 export async function sourceText(runId: string, name: string, signal: AbortSignal) {

@@ -17,10 +17,15 @@ export function findingAddress(f: Finding) {
   if (instruction) return docTitle(instruction.doc_id) + " · пункт " + instruction.section_id;
   return f.evidence.map((item) => item.doc_id + " · п. " + item.section_id).join(" / ") || f.case_id;
 }
+export function originalPage(ev: Evidence) {
+  return /^Page ([1-9]\d*) of [1-9]\d*$/.exec(ev.scope_quote || "")?.[1];
+}
 export function citationLocation(ev: Evidence) {
   const page = /^(document-scope|applicability)-page-(\d+)$/.exec(ev.section_id);
   if (page) return (page[1] === "applicability" ? "Применимость" : "Область действия") + " · стр. " + page[2];
-  return ev.role === "effective_date" ? "Дата вступления в силу" : ev.section_id === "@edition" ? "Сведения о редакции" : "Пункт " + ev.section_id;
+  const location = ev.section_id === "heading" ? "Сведения о документе" : ev.role === "effective_date" ? "Дата вступления в силу" : ev.section_id === "@edition" ? "Сведения о редакции" : "Пункт " + ev.section_id;
+  const physical = originalPage(ev);
+  return physical ? location + " · стр. " + physical : location;
 }
 export function citationLabel(ev: Evidence) {
   const location = citationLocation(ev);
@@ -189,6 +194,23 @@ function coverageWarning(message: string) {
   return `<li><strong>${e(title)}</strong><span>Редакция прекратила действие <time datetime="${year}-${month}-${day}">${day}.${month}.${year}</time></span></li>`;
 }
 
+export function emptyComparisonMessage(report: Diagnostic) {
+  const skipped = report.warnings.filter(warning => warning.startsWith("Пропущен файл "));
+  if (skipped.length) return { title: "Сверка неполная", text: skipped.join(" "), incomplete: true };
+
+  const issue = report.coverage?.unprocessed[0];
+  if (issue) {
+    const source = issue.source_file || issue.doc_id;
+    const location = [source, issue.page ? `стр. ${issue.page}` : issue.section_id && `п. ${issue.section_id}`]
+      .filter(Boolean).join(", ");
+    return { title: "Пока нечего сравнивать", text: [location, issue.reason].filter(Boolean).join(". "), incomplete: true };
+  }
+  const reason = report.coverage?.empty_reason;
+  const text = !reason || reason.startsWith("Нет проверяемых инструкций или сопоставимых норм")
+    ? "Добавьте инструкцию или второй документ с требованием к той же операции." : reason;
+  return { title: "Пока нечего сравнивать", text, incomplete: false };
+}
+
 export function emptyReport(report: Diagnostic, runId: string, view: "chat" | "report") {
   const coverage = report.coverage;
   const facts = (coverage?.recognized || []).map((fact) => {
@@ -198,9 +220,7 @@ export function emptyReport(report: Diagnostic, runId: string, view: "chat" | "r
       ${fact.condition ? `<p class="fact-condition"><strong>Условие</strong><span>${e(fact.condition)}</span></p>` : ""}
       <details class="fold-control fact-quote"><summary>Цитата из оригинала</summary><blockquote>${e(fact.quote)}</blockquote></details></article>`;
   });
-  const reason = coverage?.empty_reason;
-  const message = !reason || reason.startsWith("Нет проверяемых инструкций или сопоставимых норм")
-    ? "Добавьте инструкцию или второй документ с требованием к той же операции." : reason;
+  const message = emptyComparisonMessage(report);
   const details = (facts.length ? `<details class="coverage-panel"><summary class="coverage-heading"><strong>Что удалось прочитать</strong><span class="coverage-count">${facts.length}</span></summary>
     <div class="recognized-facts">${facts.join("")}</div></details>` : "")
     + documentCoverage(report, runId)
@@ -208,9 +228,9 @@ export function emptyReport(report: Diagnostic, runId: string, view: "chat" | "r
       ${coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : ""}
       ${report.warnings.length ? `<ul class="coverage-notes" role="list">${report.warnings.map(coverageWarning).join("")}</ul>` : ""}</details>` : "");
   const id = "empty-report-details-" + ++emptyReportSequence;
-  const upload = view === "chat" ? action("upload", "Загрузить комплект") : "";
+  const upload = view === "chat" && !message.incomplete ? action("upload", "Загрузить комплект") : "";
   const toggle = details ? `<button type="button" class="empty-toggle" data-empty-details="${id}" aria-controls="${id}" aria-expanded="false">Подробности сверки</button>` : "";
-  return `<section class="empty-comparison"><h3>Пока нечего сравнивать</h3><p>${e(message)}</p>
+  return `<section class="empty-comparison"><h3>${e(message.title)}</h3><p>${e(message.text)}</p>
     ${upload || toggle ? `<div class="empty-actions">${upload}${toggle}</div>` : ""}
     ${details ? `<div class="empty-breakdown" id="${id}" hidden>${details}</div>` : ""}</section>`;
 }

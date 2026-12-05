@@ -210,6 +210,10 @@ def check_instruction(
     general = []
     different_parameters = []
     unreadable = []
+    for section_id in claim.context_sections:
+        locator = Address(address.doc_id, section_id)
+        if claim.aircraft_scope and locator in run.claims:
+            unreadable.append(reader.evidence(locator, run.claims[locator].quote, "applicability_context"))
     appendix_ids = set()
     appendix_sections = set()
     for doc in claim.references:
@@ -332,7 +336,11 @@ def check_revision(address: Address, run: Run, reader: Reader,
     reason = f"Для ссылки на {reference} нужна подтверждённая редакция на дату анализа."
     if section is not None:
         sources.append(source_fact(section, run, reader).evidence)
-    if claim.reference_section and not section:
+    unreadable = next((run.entries[key] for key in (section, heading if expected else None)
+                       if key is not None and run.entries[key].read_issue), None)
+    if unreadable:
+        reason = f"Для подтверждения ссылки нужно сверить оригинал {reference}. {unreadable.read_issue}"
+    elif claim.reference_section and not section:
         reason = f"В выбранной редакции {reference} не найден указанный пункт {claim.reference_section}."
     elif not expected and section is not None:
         verdict, rule, severity, confidence = "compatible", "current_reference", "info", "high"

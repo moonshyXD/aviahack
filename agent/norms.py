@@ -7,7 +7,7 @@ from .review import ReviewPolicy
 
 def norm_scope(claim: Claim) -> tuple | None:
     if (claim.kind != "general" or not claim.object_id or not claim.parameter
-            or claim.references or claim.context_sections or claim.ambiguous_variant
+            or claim.aircraft_scope or claim.references or claim.context_sections or claim.ambiguous_variant
             or claim.overrides_reference or not (claim.amount or claim.months is not None)):
         return None
     if not (claim.unit or claim.months is not None or claim.parameter == "deadline"):

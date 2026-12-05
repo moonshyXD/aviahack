@@ -634,6 +634,7 @@ test("Приветствие выделяет название комплект�
   const page = await open(t, run, 390);
   await page.goto(origin + "/?chat=1&run=" + run.run_id);
   await page.locator("#reply").fill("Привет");
+  await page.locator("#reply-send:enabled").waitFor();
   await page.locator("#reply").press("Enter");
   const summary = page.locator(".pack-summary").filter({ hasText: "Здравствуйте!" }).last();
   await summary.waitFor();

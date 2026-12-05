@@ -43,6 +43,10 @@ def snapshot(path: Path, analysis_date: str | None = None) -> LocalSnapshot:
             continue
         records.append(record)
         warnings.extend(file_warnings)
+    return snapshot_records(records, warnings, effective_date)
+
+
+def snapshot_records(records, warnings, effective_date):
     archive = {}
     rows, selection_warnings = select_editions(records, effective_date, archive=archive)
     return LocalSnapshot({"analysis_date": effective_date, "sections": rows}, natural=True,

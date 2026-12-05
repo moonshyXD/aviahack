@@ -4,7 +4,7 @@ import { z } from "zod";
 import * as api from "./agent";
 import { decisionLabels, prepareDecision, reviewWording, saveDecision } from "./editorial";
 import { findingTerms } from "./finding-terms";
-import { explainFinding, expertScoreHelp, findingAddress, docTitle, citationLocation } from "./presentation";
+import { emptyComparisonMessage, explainFinding, expertScoreHelp, findingAddress, docTitle, citationLocation } from "./presentation";
 import { action, agentSays, escapeHtml as e, icon, openDialog, select } from "./ui";
 
 const choices: Record<api.DecisionAction, string> = {
@@ -100,12 +100,10 @@ export function showGuided(run: api.Snapshot) {
     || cases.find(c => !api.lastDecision(run, c.case_id));
   const finding = run.report.findings.find(f => f.case_id === current?.case_id);
   if (!current || !finding) {
-    const title = cases.length ? "Все решения сохранены" : "Нет пунктов для решения";
-    const reason = run.report.coverage?.empty_reason;
+    const empty = emptyComparisonMessage(run.report);
+    const title = cases.length ? "Все решения сохранены" : run.report.findings.length ? "Сверка завершена" : empty.title;
     const text = cases.length ? "В журнале можно посмотреть, кто и что решил по каждому пункту."
-      : reason?.startsWith("Нет проверяемых инструкций или сопоставимых норм")
-        ? "Добавьте инструкцию или документ с требованием к той же операции, чтобы их можно было сравнить."
-        : reason || "Подробности проверки доступны в полном отчёте.";
+      : run.report.findings.length ? "Результаты сверки доступны в полном отчёте." : empty.text;
     agentSays(`<div class="reply-bubble"><h2>${title}</h2><p>${e(text)}</p></div>${reportLink(run, true)}`);
     return;
   }

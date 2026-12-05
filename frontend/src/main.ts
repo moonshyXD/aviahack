@@ -702,7 +702,7 @@ async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal,
       const result = await api.originalExcerpt(run.run_id, selected.name, number ? Number(number) : undefined, active);
       active.throwIfAborted();
       const address = selected.name + (result.page ? " · стр. " + result.page : "");
-      agentSays("<p>" + e(address) + "</p><blockquote>" + e(result.text || "В оригинале нет извлекаемого текста.") +
+      agentSays("<p>" + e(address) + "</p>" + pageReadingNote(result) + "<blockquote>" + e(result.text || "В оригинале нет извлекаемого текста.") +
         "</blockquote>" + (result.truncated ? "<p>Показаны первые 16 000 символов.</p>" : "") +
         '<a href="/api' + e(api.sourcePath(run.run_id, selected.name)) + '" download>Скачать оригинал</a>');
     };
@@ -843,6 +843,12 @@ const actions: Record<string, () => void> = {
   retry: () => retry?.(),
   alerts: () => void refreshNotices(),
 };
+function pageReadingNote(result: { method?: string; issue?: string }) {
+  const label = result.method === "ocr" ? "Текст распознан с изображения." : "";
+  const note = [label, result.issue].filter(Boolean).join(" ");
+  return note ? `<p>${e(note)}</p>` : "";
+}
+
 async function showCoveragePage(button: HTMLButtonElement, run: string, file: string, page: number) {
   const pane = button.nextElementSibling;
   if (!pane) return;
@@ -850,7 +856,7 @@ async function showCoveragePage(button: HTMLButtonElement, run: string, file: st
   pane.textContent = "Открываю страницу…";
   try {
     const result = await api.originalExcerpt(run, file, page, AbortSignal.timeout(20000));
-    pane.innerHTML = `<blockquote>${e(result.text)}</blockquote>${result.truncated ? "<p>Показана часть страницы.</p>" : ""}
+    pane.innerHTML = `${pageReadingNote(result)}<blockquote>${e(result.text)}</blockquote>${result.truncated ? "<p>Показана часть страницы.</p>" : ""}
       <a href="/api${e(api.sourcePath(run, file))}" download>Скачать оригинал</a>`;
   } catch (error) {
     pane.textContent = error instanceof Error ? error.message : "Не удалось открыть страницу.";

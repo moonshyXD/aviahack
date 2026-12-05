@@ -1,5 +1,6 @@
 """Read local text-bearing documents and retain their section and file addresses."""
 
+from collections import Counter
 import codecs
 import re
 from dataclasses import dataclass
@@ -9,6 +10,8 @@ from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
 from .easa import easa_record
+from .rosaviatsiya import PROGRAMME
+from .rosaviatsiya_pdf import rosaviatsiya_record
 from .ports import Section
 from .calendar_dates import DATE_TOKEN, parse_date, single_date
 
@@ -77,19 +80,13 @@ def read_docx(path: Path) -> str:
 
 
 def read_pdf_pages(path: Path) -> tuple[list[str], list[str]]:
-    try:
-        from pypdf import PdfReader
-        from pypdf.errors import PyPdfError
-    except ImportError as error:
-        raise ValueError("Для PDF установите pypdf из requirements.txt.") from error
-    try:
-        with path.open("rb") as stream:
-            pages = [page.extract_text() or "" for page in PdfReader(stream).pages]
-    except (PyPdfError, ValueError, KeyError) as error:
-        raise ValueError(f"{path.name}: не удалось прочитать текст PDF.") from error
-    missing = [f"{path.name}: на странице {i} нет извлекаемого текста."
-               for i, page in enumerate(pages, 1) if not page.strip()]
-    return pages, missing
+    from .pdf_reader import read_pages
+    readings = read_pages(path)
+    return [p.text for p in readings], page_warnings(path, readings)
+
+
+def page_warnings(path, readings):
+    return [f"{path.name}, стр. {i}: {p.issue}" for i, p in enumerate(readings, 1) if p.issue]
 
 
 def read_pdf(path: Path) -> tuple[str, list[str]]:
@@ -230,13 +227,14 @@ def table_cells(line: str, separator: str) -> list[str]:
     return [cell.strip() for cell in line.strip().strip("|").split(separator)]
 
 
-def split_sections(text: str) -> tuple[str, list[dict], list[str]]:
+def split_sections(text: str, physical_lines=()) -> tuple[str, list[dict], list[str]]:
     header, rows, table_headers = [], [], []
     labels = []
     separator = ""
     current = None
     started = False
     for i, line in enumerate(text.splitlines(keepends=True), 1):
+        location = {"physical_page": physical_lines[i-1]} if physical_lines else {}
         possible = next((sep for sep in ("|", "\t", ";") if sep in line), "")
         if not possible and re.search(r" {2,}", line.strip()):
             possible = "spaces"
@@ -266,39 +264,68 @@ def split_sections(text: str) -> tuple[str, list[dict], list[str]]:
                 ident = next((value for label, value in columns if re.search(r"пункт|^№|^номер", label, re.I)), "")
                 ident = re.sub(r"^(?:п\.|пункт)\s*", "", ident, flags=re.I).rstrip(".)")
                 rows.append(dict(section_id=ident or (marker[1] if marker else f"абзац-{i}"),
-                                 text=line.strip(), columns=columns))
+                                 text=line.strip(), columns=columns, **location))
                 current = None
                 continue
         if line.strip():
             labels, separator = [], ""
         marker = NUMBER.match(line)
         if marker:
-            current = dict(section_id=marker[1], text=line[marker.end():])
+            current = dict(section_id=marker[1], text=line[marker.end():], **location)
             rows.append(current)
             started = True
         elif current is not None:
             current["text"] += line
+            if location and line.strip() and current["physical_page"] != location["physical_page"]:
+                current["end_page"] = location["physical_page"]
         elif not started:
             header.append(line)
         elif line.strip():
-            rows.append(dict(section_id=f"абзац-{i}", text=line.strip()))
+            rows.append(dict(section_id=f"абзац-{i}", text=line.strip(), **location))
     return "".join(header), rows, table_headers
 
 
 def document_record(path: Path) -> tuple[dict, list[str]]:
-    pages = None
-    if path.suffix.lower() == ".pdf":
-        pages, warnings = read_pdf_pages(path)
-        text = "\n".join(pages)
-    else:
+    if path.suffix.lower() != ".pdf":
         text, warnings = read_text(path)
+        if not text.strip():
+            raise ValueError(f"{path.name}: отсутствует извлекаемый текст.")
+        directive = easa_record(text, path.name)
+        if directive is not None:
+            return directive, warnings
+        return generic_record(path, text, warnings)
+
+    from .pdf_reader import read_pages
+    readings = read_pages(path)
+    pages = [result.text for result in readings]
+    warnings = page_warnings(path, readings)
+    text = "\n".join(pages)
     if not text.strip():
-        raise ValueError(f"{path.name}: отсутствует извлекаемый текст.")
-    directive = easa_record(text, path.name, physical_pages=pages)
-    if directive is not None:
-        return directive, warnings
-    header, body_rows, table_headers = split_sections(text)
-    meta, remaining = header_metadata(header, path)
+        raise ValueError(" ".join(warnings) or f"{path.name}: отсутствует извлекаемый текст.")
+    record = rosaviatsiya_record(pages, path.name) or easa_record(text, path.name, physical_pages=pages)
+    if record is None:
+        # Count exactly the lines of the joined string, including a separator
+        # after pages whose extracted text already ends in a newline.
+        physical_lines = [i for i, page in enumerate(pages, 1)
+                          for _ in (page + ("\n" if i < len(pages) else "")).splitlines(keepends=True)]
+        record, warnings = generic_record(path, text, warnings, physical_lines)
+    for row in record["sections"]:
+        start = row.get("physical_page")
+        involved = readings[start-1:row.get("end_page", start)] if start else readings
+        trouble = next((p.issue for p in involved if p.issue), "")
+        # Header and scope may qualify the entire document.
+        if trouble or readings[0].issue:
+            row.update(role="pdf_uncertain", read_issue=trouble or readings[0].issue)
+    return record, warnings
+
+
+def generic_record(path, text, warnings, physical_lines=()):
+    header, body_rows, table_headers = split_sections(text, physical_lines)
+    programme = PROGRAMME.search(header) and re.search(r"^основание для сверки:[^\n]*росавиации\b", header, re.I | re.M)
+    meta, remaining = header_metadata("" if programme else header, path)
+    if programme:
+        meta.update(role="ra_programme", heading=header.strip())
+        remaining = []
     # A validity period in one clause cannot establish the date of unrelated clauses.
     if meta["version"] and len(body_rows) == 1:
         validity = re.match(r"(С|По)\s+(" + DATE_TOKEN + r")(?:\s+года)?\s+включительно\b", body_rows[0]["text"].strip(), re.I)
@@ -318,11 +345,17 @@ def document_record(path: Path) -> tuple[dict, list[str]]:
         context["uncertain_header"] = bool(remaining) or repeated
     context.update(identity, source_file=path.name)
     rows = []
+    if programme:
+        rows.append(dict(context, section_id="heading", role="ra_context", text=header.strip()))
     if meta["edition_text"]:
         rows.append(dict(context, section_id="@edition", text=header.strip() if meta["effective_quote"] else meta["edition_text"],
                          role="edition", version_quote=meta["edition_text"], effective_quote=meta["effective_quote"]))
+    if physical_lines:
+        for row in rows:
+            row["physical_page"] = 1
     for number, line in remaining:
-        rows.append(dict(context, section_id=f"абзац-{number}", text=line.strip()))
+        location = {"physical_page": physical_lines[number-1]} if physical_lines else {}
+        rows.append(dict(context, section_id=f"абзац-{number}", text=line.strip(), **location))
     for item in body_rows:
         body = item["text"].strip()
         if body:
@@ -331,7 +364,20 @@ def document_record(path: Path) -> tuple[dict, list[str]]:
             warnings.append(f"{path.name}, пункт {item['section_id']}: отсутствует текст.")
     if not rows:
         warnings.append(f"{path.name}: в документе отсутствует текст пунктов.")
-    if len({row["section_id"] for row in rows}) != len(rows):
+    if physical_lines:
+        counts = Counter(row["section_id"] for row in rows)
+        used = set(counts)
+        for row in rows:
+            page = row["physical_page"]
+            last = row.get("end_page", page)
+            row["scope_quote"] = f"Page {page}" if page == last else f"Pages {page}–{last}"
+            if counts[row["section_id"]] > 1:
+                serial = 1
+                while f"page-{page}-b{serial}" in used:
+                    serial += 1
+                row["section_id"] = f"page-{page}-b{serial}"
+                used.add(row["section_id"])
+    elif len({row["section_id"] for row in rows}) != len(rows):
         raise ValueError(f"{path.name}: номер пункта повторяется в одной редакции.")
     return dict(identity, effective_from=meta["effective_from"], effective_until=meta["effective_until"],
                 amendment_base=meta["amendment_base"], removed=meta["removed"], retained=meta["retained"],

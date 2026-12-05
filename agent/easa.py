@@ -180,6 +180,7 @@ def easa_record(text, name, physical_pages=None):
 
     rows = []
     pieces = {}
+    repeated = set()
     pages = []
     current = None
     boilerplate = []
@@ -211,9 +212,11 @@ def easa_record(text, name, physical_pages=None):
                 continue
             if number is not None:
                 if number in pieces:
-                    raise ValueError(f"{name}: номер пункта {number} повторяется.")
+                    if physical_pages is None:
+                        raise ValueError(f"{name}: номер пункта {number} повторяется.")
+                    repeated.add(number)
                 current = number
-                pieces[number] = []
+                pieces.setdefault(number, [])
             key = number or f"page-{page_id}"
             row = dict(section_id=key, text=content, scope_quote=label[1], role="easa_text")
             if physical_pages is not None:
@@ -246,10 +249,22 @@ def easa_record(text, name, physical_pages=None):
         problem = "Не подтверждена последовательность печатных страниц директивы."
     if problem:
         rows = [dict(section_id="unverified-document", text=text.strip(), role="easa_partial", read_issue=problem)]
-    elif appendix:
+    elif appendix or repeated:
+        used = {row["section_id"] for row in rows}
         for row in rows:
+            if row["section_id"] in repeated:
+                prefix = f"page-{row['physical_page']}-p{row['section_id']}"
+                locator = prefix
+                serial = 1
+                while locator in used:
+                    serial += 1
+                    locator = f"{prefix}-b{serial}"
+                row["section_id"] = locator
+                used.add(locator)
             if row["role"] == "easa_text":
                 row["role"] = "easa_partial"
+                if repeated:
+                    row["read_issue"] = "В директиве повторяется печатный номер пункта. Уточните ссылку по странице."
     else:
         mark_action_deadlines(pieces, rows, applicability)
         def clause_text(parts):

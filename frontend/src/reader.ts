@@ -1,5 +1,5 @@
 import { sourcePath, sourceText, type Evidence, type SourceFile, type Snapshot } from "./agent";
-import { docTitle, explainFinding } from "./presentation";
+import { docTitle, explainFinding, originalPage } from "./presentation";
 import { highlightedQuote } from "./highlight";
 import { action, escapeHtml as e, icon, reply, select, setView, termHelp } from "./ui";
 
@@ -164,11 +164,13 @@ export async function openDocument(
       .map((p) => {
         const isCited = p.id === point;
         const match = isCited && forPoint(p.id);
+        const page = match && originalPage(match.evidence);
+        const openPage = page ? `<button type="button" class="coverage-page" data-coverage-page="${e(page)}" data-source-run="${e(run.run_id)}" data-file="${e(f.name)}">Открыть страницу ${e(page)}</button><div aria-live="polite"></div>` : "";
         const marked = match ? highlightedQuote(p.text, match.evidence, match.finding) : e(p.text);
         const interval = p.text.match(/\d+(?:[.,]\d+)?\s+месяц(?:а|ев)?/i)?.[0];
         return `<section class="reading-point${isCited ? " is-cited" : ""}" tabindex="-1" data-point="${e(p.id)}"><span class="point-code">Пункт ${e(p.id)}</span>
         ${interval ? "<p>В документе — <mark>" + e(interval) + "</mark></p>" : ""}
-        <details class="point-quote fold-control"${isCited || !interval ? " open" : ""}><summary>Точная цитата<span class="sr-only"> из пункта ${e(p.id)}</span></summary><blockquote>${marked}</blockquote></details></section>`;
+        <details class="point-quote fold-control"${isCited || !interval ? " open" : ""}><summary>Точная цитата<span class="sr-only"> из пункта ${e(p.id)}</span></summary><blockquote>${marked}</blockquote></details>${openPage}</section>`;
       })
       .join("");
     const related = point && forPoint(point)?.finding;

@@ -5,7 +5,7 @@ from pathlib import Path
 
 DOC_PATTERN = r"(?:[DIRPAGNS][0-9]{0,4}|doc_[0-9]{1,4}_(?:СТО|И|ФАП|РЭ)|EASA AD (?:19|20)[0-9]{2}-[0-9]{4})"
 DOC = re.compile(DOC_PATTERN, re.I | re.ASCII)
-SECTION = re.compile(r"(?:[0-9]{1,3}(?:\.[0-9]{1,3}){0,3}|page-[0-9]{1,3}|@edition|edition|heading)", re.ASCII)
+SECTION = re.compile(r"(?:[0-9]{1,3}(?:\.[0-9]{1,3}){0,3}|page-[0-9]{1,3}(?:-p[0-9]{1,2}(?:\.[0-9]{1,2})?)?(?:-b[0-9]{1,3})?|@edition|edition|heading)", re.ASCII)
 OBJECTS = frozenset(("вал вала болт датчик журнал кедр лира полка маяк лист опись рама лента нить ротор ротора "
                      "печь шасси").split()) | {"узел шасси", "узла шасси", "atr 72", "atr 42", "sensor", "x", "узел x"}
 _OBJECT = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(o) for o in sorted(OBJECTS, key=len, reverse=True)) + r")(?!\w)", re.I)
