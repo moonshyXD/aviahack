@@ -1185,9 +1185,7 @@ body select:not([multiple]):not([size]) {
   padding:10px 14px; border:0; border-radius:12px; background:var(--button-lilac); color:#48335f;
   font:600 18px/1.3 "Source Sans 3",sans-serif; white-space:normal;
 }
-.empty-comparison .empty-actions > [data-action="upload"]:enabled:hover { background:var(--button-lilac-hover); }
-.empty-comparison .empty-actions > .empty-toggle { padding-inline:0; background:transparent; }
-.empty-comparison .empty-actions > .empty-toggle:hover { color:var(--control-focus); text-decoration:underline; }
+.empty-comparison .empty-actions > button:enabled:hover { background:var(--button-lilac-hover); }
 .empty-toggle::after { content:""; flex:none; width:7px; height:7px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
 .empty-toggle[aria-expanded=true]::after { transform:translateY(2px) rotate(225deg); }
 .empty-breakdown { display:grid; gap:16px; }

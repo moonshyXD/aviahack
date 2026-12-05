@@ -191,12 +191,12 @@ function render() {
     status.textContent = "";
   } else if (tab === "questions") {
     const questions = run.journal.items.filter(item => item.action === "referred").reverse();
-    list.innerHTML = questions.length ? questions.map(item => questionRow(run, item)).join("") : '<p class="results-empty">Здесь появятся вопросы по этой сверке, когда вы выберете «Передать эксперту».</p>';
+    list.innerHTML = questions.length ? questions.map(item => questionRow(run, item)).join("") : '<section class="empty-comparison"><h3>Вопросов эксперту пока нет</h3><p>Чтобы сохранить вопрос, выберите «Передать эксперту» у нужного пункта.</p></section>';
     status.textContent = "";
   } else if (tab === "history") {
     list.innerHTML = run.journal.items.length
       ? historyRows(run.journal.items)
-      : '<p class="results-empty">Решений пока нет. Здесь появятся действия редактора по этой сверке.</p>';
+      : '<section class="empty-comparison"><h3>Решений пока нет</h3><p>Здесь появится ваше первое решение по пункту сверки.</p></section>';
     status.textContent = "";
   } else {
     const rows = run.report.findings.filter(
