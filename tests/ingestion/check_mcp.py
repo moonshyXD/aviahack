@@ -45,7 +45,7 @@ def main():
         publish([first])
         with CorpusClient() as client:
             advertised = client.portal.call(client.session.list_tools).tools
-            assert {t.name for t in advertised} == {"open_snapshot", "read_fragment", "search_fragments"}
+            assert {t.name for t in advertised} == {"open_snapshot", "read_fragment", "search_fragments", "read_original"}
             assert all(t.annotations.readOnlyHint for t in advertised)
             old = CorpusSnapshot(client)
             knowledge = read_knowledge(Path(__file__).resolve().parents[2] / "docs/agent")
@@ -53,6 +53,7 @@ def main():
             a = old.snapshot
             assert first["text"] == client.call("read_fragment", snapshot=a, fragment=first["id"])["text"]
             rejected(client, "read_fragment", snapshot=a, fragment=second["id"])
+            rejected(client, "read_original", snapshot=a, fragment=second["id"])
             publish([second])
             new = CorpusSnapshot(client)
             b = new.snapshot

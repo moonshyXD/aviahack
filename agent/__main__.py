@@ -98,6 +98,7 @@ def main() -> int:
     corpus = routes.add_parser("corpus-search", help="Найти и прочитать фрагменты опубликованного корпуса через MCP.")
     corpus.add_argument("query")
     corpus.add_argument("--limit", type=int, default=5)
+    corpus.add_argument("--original", action="store_true", help="Прочитать найденные места из оригиналов S3.")
     routes.add_parser("corpus-analyze", help="Запустить анализатор на опубликованном снимке через MCP.")
     revisions = routes.add_parser("revisions", help="Сравнить выборочный пересчёт с полным.")
     revisions.add_argument("old", type=Path)
@@ -117,13 +118,23 @@ def main() -> int:
                 if args.command == "corpus-search":
                     hits = client.call("search_fragments", snapshot=source.snapshot, query=args.query, limit=args.limit)["hits"]
                     output = {"snapshot": source.snapshot, "hits": [
+                        source.original(hit["id"]) if args.original else
                         client.call("read_fragment", snapshot=source.snapshot, fragment=hit["id"]) for hit in hits]}
                 else:
                     analyzer = Analyzer(read_knowledge(docs), GrammarExtractor(), source.candidates)
                     output = transcript(analyzer.analyze(source), source)
+                    originals = {}
                     for finding in output["findings"]:
                         for evidence in finding["evidence"]:
-                            evidence["source"] = source.locate(evidence["section_id"])
+                            fragment = evidence["section_id"]
+                            evidence["source"] = source.locate(fragment)
+                            if finding["verdict"] == "needs_expert":
+                                try:
+                                    if fragment not in originals:
+                                        originals[fragment] = source.original(fragment)
+                                    evidence["original"] = originals[fragment]
+                                except ValueError as error:
+                                    output["warnings"].append(f"Не удалось прочитать оригинал {fragment}: {error}")
                     output["snapshot"] = source.snapshot
                 print(json.dumps(output, ensure_ascii=False, indent=2))
                 return 0

@@ -16,7 +16,8 @@ from .ports import Entry
 @asynccontextmanager
 async def remote_session():
     allowed = ("CORPUS_MCP_PASSWORD", "CORPUS_MCP_SEARCH_URL", "CORPUS_MCP_ALIAS", "CORPUS_PG_PORT",
-               "CORPUS_MCP_PG_HOST", "CORPUS_MCP_PG_DATABASE", "CORPUS_MODELS_DIR", "CORPUS_MODEL_THREADS")
+               "CORPUS_MCP_PG_HOST", "CORPUS_MCP_PG_DATABASE", "CORPUS_MODELS_DIR", "CORPUS_MODEL_THREADS",
+               "SITES_S3_URL", "SITES_BUCKET", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
     env = {key: os.environ[key] for key in allowed if key in os.environ}
     params = StdioServerParameters(command=sys.executable, args=["-m", "corpus_mcp"], env=env)
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
@@ -80,6 +81,9 @@ class CorpusSnapshot:
     def locate(self, fragment):
         row = self.rows[fragment]
         return {key: row[key] for key in ("doc_id", "edition_key", "address", "artifact_sha", "s3_bucket", "s3_key")}
+
+    def original(self, fragment, locator=None):
+        return self.client.call("read_original", snapshot=self.snapshot, fragment=fragment, locator=locator)
 
     def candidates(self, claims):
         scope = ScopeSearch(claims)

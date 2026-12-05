@@ -33,6 +33,16 @@ def read_fragment(snapshot: str, fragment: str) -> dict[str, Any]:
 
 
 @server.tool(annotations=readonly)
+def read_original(snapshot: str, fragment: str, locator: str | None = None) -> dict[str, Any]:
+    """Read the S3 original at its published locator, or another page/line/paragraph in the same file."""
+    from .originals import read_original as read_s3
+    row = platform()[0].members(snapshot).get(fragment)
+    if row is None:
+        raise ValueError("Fragment does not belong to this snapshot")
+    return dict(snapshot=snapshot, **read_s3(row, locator))
+
+
+@server.tool(annotations=readonly)
 def search_fragments(snapshot: str, query: str, limit: int = 10, variant: str | None = None,
                      document: str | None = None) -> dict[str, Any]:
     """Find source pages within one snapshot. An exact address can be written as '2024-0053 page 1'."""
