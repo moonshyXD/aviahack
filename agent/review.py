@@ -21,6 +21,9 @@ class ExpertReview:
     reason_code: str
     question: str | None
     policy_version: str
+    base_score: float | None = None
+    uncertainty_minimum: float | None = None
+    scale_max: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ class ReviewPolicy:
     threshold: float
     uncertainty_floor: float
     base_scores: Mapping[str, float]
+    scale_max: float = 1.0
 
     def __post_init__(self):
         if not isinstance(self.version, str) or not self.version.strip():
@@ -36,8 +40,10 @@ class ReviewPolicy:
         if not isinstance(self.base_scores, Mapping) or self.base_scores.keys() != QUESTIONS.keys():
             raise ValueError("Требуются веса для всех шести типов расхождений.")
         values = (self.threshold, self.uncertainty_floor, *self.base_scores.values())
-        if any(type(v) not in (int, float) or not 0 <= v <= 1 for v in values):
-            raise ValueError("Значения шкалы участия эксперта должны лежать в диапазоне от 0 до 1.")
+        if type(self.scale_max) not in (int, float) or not 0 < self.scale_max <= 1:
+            raise ValueError("Недопустимый максимум шкалы.")
+        if any(type(v) not in (int, float) or not 0 <= v <= self.scale_max for v in values):
+            raise ValueError("Значения шкалы участия эксперта должны лежать между нулём и максимумом шкалы.")
         if not 0 < self.threshold <= self.uncertainty_floor:
             raise ValueError("Порог должен быть положительным и не превышать минимум для неопределённости.")
         object.__setattr__(self, "base_scores", MappingProxyType(dict(self.base_scores)))
@@ -45,15 +51,17 @@ class ReviewPolicy:
     def assess(self, category: str, verdict: str, cause: str = "", question: str = "") -> ExpertReview:
         base = self.base_scores[category]
         if cause == "wording_interpretation":
-            score, code = max(base, self.threshold), cause
+            minimum, code = self.threshold, cause
         elif cause:
-            score, code = max(base, self.uncertainty_floor), cause
+            minimum, code = self.uncertainty_floor, cause
         elif verdict == "compatible":
-            score, code = 0.0, "verified_match"
+            base, minimum, code = 0.0, 0.0, "verified_match"
         elif verdict == "conflict":
-            score, code = base, "conflict_" + category
+            minimum, code = 0.0, "conflict_" + category
         else:
-            score, code = max(base, self.uncertainty_floor), "insufficient_evidence"
+            minimum, code = self.uncertainty_floor, "insufficient_evidence"
+        score = max(base, minimum)
         required = score >= self.threshold
         return ExpertReview(score, self.threshold, required, code,
-                            (question or QUESTIONS[category]) if required else None, self.version)
+                            (question or QUESTIONS[category]) if required else None, self.version,
+                            base_score=base, uncertainty_minimum=minimum, scale_max=self.scale_max)

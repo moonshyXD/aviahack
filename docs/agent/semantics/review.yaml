@@ -1,6 +1,7 @@
 {
-  "version": "expert-review-v1",
-  "threshold": 0.60,
+  "version": "expert-review-v3",
+  "scale_max": 0.75,
+  "threshold": 0.4575,
   "uncertainty_floor": 0.70,
   "base_scores": {
     "units": 0.15,

@@ -34,15 +34,15 @@ def form_checks():
                   ("rank_conflict", "conflict", "uncertain_authority", max(.70, weight))]
         for name, verdict, cause, expected in probes:
             rows.append((category, name, POLICY.assess(category, verdict, cause), expected))
-        for value in (0., nextafter(.60, 0), .60, nextafter(.60, 1), 1.):
+        for value in (0., nextafter(POLICY.threshold, 0), POLICY.threshold, nextafter(POLICY.threshold, 1), POLICY.scale_max):
             p = replace(POLICY, base_scores={**WEIGHTS, category: value})
             rows.append((category, f"base={value!r}", p.assess(category, "conflict"), value))
     results = []
     for category, name, review, expected in rows:
-        wanted = expected >= .60
-        ok = (review.score == expected and review.required == wanted and review.threshold == .60
+        wanted = expected >= POLICY.threshold
+        ok = (review.score == expected and review.required == wanted and review.threshold == POLICY.threshold
               and bool(review.question) == wanted and bool(review.reason_code)
-              and review.policy_version == "expert-review-v1")
+              and review.policy_version == POLICY.version)
         results.append(dict(category=category, name=name, ok=ok, expected=expected,
                             actual=review.score, required=review.required))
     return results
@@ -87,11 +87,11 @@ def observations(case, report):
         "verdict": f["verdict"] == case.verdict,
         "type": case.category is None or f["type"] == case.category,
         "score_from_facts": score == case.score,
-        "route_from_facts": required == (case.score >= .60),
-        "route_from_score": required == (score >= .60),
-        "shape": (0 <= score <= 1 and review["threshold"] == .60
+        "route_from_facts": required == (case.score >= POLICY.threshold),
+        "route_from_score": required == (score >= POLICY.threshold),
+        "shape": (0 <= score <= 1 and review["threshold"] == POLICY.threshold
                   and bool(review["question"]) == required and bool(review["reason_code"])
-                  and review["policy_version"] == "expert-review-v1"),
+                  and review["policy_version"] == POLICY.version),
         "roles": set(case.roles) <= roles,
         "quotes": bool(f["evidence"]) and all(e["quote"] and e["quote_verified"] for e in f["evidence"]),
     }

@@ -43,8 +43,8 @@ export function sourceButtons(runId: string, evidence: Evidence[]) {
     "</div>"
   );
 }
-export const scoreText = (score: number) =>
-  score.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const scoreText = (score: number, maximum = 1) =>
+  (score * 100 / maximum).toLocaleString("ru-RU", { maximumFractionDigits: maximum === 1 ? 8 : 0 });
 export function originalContext(f: Finding, runId: string) {
   const rows = f.original_context || [];
   if (!rows.length) return "";
@@ -64,13 +64,18 @@ function reviewReason(f: Finding) {
 export function expertScoreHelp(f: Finding, label = "Скор участия эксперта") {
   const review = f.expert_review;
   if (!review) return termHelp(label, "Нет оценки", "В этой сверке балл и порог не сохранены. Пункт можно проверить по цитатам.");
-  const rule = review.reason_code === "verified_match" ? "При подтверждённом совпадении правило даёт ноль."
-    : review.reason_code.startsWith("conflict_") ? "Правило берёт базовый балл для этого типа расхождения."
-    : review.reason_code === "wording_interpretation" ? "Если формулировка неоднозначна, балл поднимается как минимум до порога проверки."
-    : "При неопределённости правило берёт большее из двух значений — балл для типа расхождения или минимум для спорного случая.";
-  return termHelp(label, scoreText(review.score) + " из 1",
-    "Чем выше балл, тем нужнее проверка специалиста. " + rule + " " + reviewReason(f)
-    + " При " + scoreText(review.threshold) + " и выше агент рекомендует проверку экспертом.");
+  let calculation = "В отчёте сохранён итоговый балл.";
+  if (review.reason_code === "verified_match") {
+    calculation = "Совпадение подтверждено, поэтому балл равен нулю.";
+  } else if (review.base_score != null && review.uncertainty_minimum != null) {
+    calculation = `За тип расхождения — ${scoreText(review.base_score, review.scale_max)}, минимум при неопределённости — ${scoreText(review.uncertainty_minimum, review.scale_max)}. Берём большее значение.`;
+  }
+  if (review.scale_max != null && review.scale_max !== 1) {
+    calculation += ` Исходный балл ${review.score.toLocaleString("ru-RU", { maximumFractionDigits: 8 })} из ${review.scale_max.toLocaleString("ru-RU")} переводим на шкалу 0–100.`;
+  }
+  return termHelp(label, scoreText(review.score, review.scale_max) + " из 100",
+    calculation + " " + reviewReason(f) + " Граница очереди эксперта по правилам этой сверки — "
+    + scoreText(review.threshold, review.scale_max) + " из 100 включительно. Балл показывает, насколько нужна проверка специалиста.");
 }
 export function advice(f: Finding) {
   const r = f.expert_review;

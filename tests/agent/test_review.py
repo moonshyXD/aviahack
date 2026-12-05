@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from dataclasses import replace
+from math import nextafter
 from pathlib import Path
 
 from agent.__main__ import snapshot
@@ -22,17 +23,25 @@ class ReviewTests(unittest.TestCase):
                                    ("terminology", .65), ("modality", .75)):
             with self.subTest(category=category):
                 r = POLICY.assess(category, "conflict")
-                self.assertEqual((r.score, r.required, bool(r.question)), (expected, expected >= .60, expected >= .60))
+                self.assertEqual((r.score, r.required, bool(r.question)), (expected, expected >= POLICY.threshold, expected >= POLICY.threshold))
                 matched = POLICY.assess(category, "compatible")
                 self.assertEqual((matched.score, matched.required, matched.question), (0, False, None))
                 r = POLICY.assess(category, "needs_expert")
                 self.assertGreaterEqual(r.score, .70)
                 self.assertTrue(r.required)
-        boundary = replace(POLICY, base_scores={**POLICY.base_scores, "dates": .60})
+        boundary = replace(POLICY, base_scores={**POLICY.base_scores, "dates": POLICY.threshold})
         self.assertTrue(boundary.assess("dates", "conflict").required)
         self.assertFalse(replace(boundary, threshold=.61).assess("dates", "conflict").required)
         with self.assertRaises(ValueError):
-            replace(POLICY, uncertainty_floor=.59)
+            replace(POLICY, uncertainty_floor=POLICY.threshold / 2)
+
+    def test_v3_threshold_uses_unrounded_score(self):
+        self.assertEqual((POLICY.version, POLICY.threshold, POLICY.scale_max), ("expert-review-v3", .4575, .75))
+        for value, required in ((nextafter(.4575, 0), False), (.4575, True), (nextafter(.4575, 1), True)):
+            policy = replace(POLICY, base_scores={**POLICY.base_scores, "numeric": value})
+            review = policy.assess("numeric", "conflict")
+            self.assertEqual((review.score, review.required), (value, required))
+            self.assertEqual((review.base_score, review.uncertainty_minimum), (value, 0))
 
     def test_words_and_permissions_make_it_to_expert(self):
         for param, actual, expected, score in (("term:осмотр", "обмер", "внешний осмотр", .65),

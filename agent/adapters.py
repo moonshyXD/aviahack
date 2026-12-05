@@ -60,7 +60,7 @@ def read_knowledge(directory: Path) -> Knowledge:
         except re.error as error:
             raise ValueError(f"Некорректное правило параметра {name}.") from error
     review_data = json.loads((directory / "semantics/review.yaml").read_text(encoding="utf-8"))
-    if not isinstance(review_data, dict) or set(review_data) != {"version", "threshold", "uncertainty_floor", "base_scores"}:
+    if not isinstance(review_data, dict) or (set(review_data) - {"scale_max"}) != {"version", "threshold", "uncertainty_floor", "base_scores"}:
         raise ValueError("Некорректный каталог правил участия эксперта.")
     review_policy = ReviewPolicy(**review_data)
     key = digest([business, glossary, index, contract, revisions, catalog, review_data])

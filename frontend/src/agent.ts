@@ -13,6 +13,9 @@ const evidence = z.object({
 });
 const review = z.object({
   score: z.number().min(0).max(1),
+  scale_max: z.number().positive().max(1).optional(),
+  base_score: z.number().min(0).max(1).nullish(),
+  uncertainty_minimum: z.number().min(0).max(1).nullish(),
   threshold: z.number().min(0).max(1),
   required: z.boolean(),
   reason_code: z.string(),

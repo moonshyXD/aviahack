@@ -387,7 +387,7 @@ test("Спорный адрес подсвечивает пункт целико
   const conflict = review.locator(".result-card").filter({ hasText: "Нужен эксперт" }).first();
   const help = conflict.locator(".term-help").filter({ hasText: "Скор участия эксперта" });
   await help.locator("summary").click();
-  assert.match(await help.innerText(), /из 1[\s\S]*0,60 и выше агент рекомендует проверку экспертом/);
+  assert.match(await help.innerText(), /из 100[\s\S]*Граница очереди эксперта[\s\S]*61 из 100 включительно/);
   assert.deepEqual(await conflict.locator(".finding-actions button").allTextContents(), [
     "Передать эксперту",
   ]);
@@ -478,7 +478,7 @@ test("Пошаговая сверка в чате восстанавливает
   await current.locator(".guided-score summary").press("Enter");
   const snapshot = await request("/runs/" + run.run_id);
   const score = snapshot.report.findings.find(f => f.case_id === first).expert_review;
-  assert.ok((await current.locator(".term-help[open] p").innerText()).includes(score.threshold.toFixed(2).replace(".", ",")));
+  assert.ok((await current.locator(".term-help[open] p").innerText()).includes(Math.round(score.threshold * 100 / score.scale_max).toString()));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   const observed = [];
   const recorded = Promise.withResolvers();

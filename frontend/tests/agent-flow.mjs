@@ -51,7 +51,7 @@ for (const width of [1440, 390]) {
     const accept = command(page, "accept");
     await accept.waitFor();
     await page.locator(".review-details > summary").last().click();
-    assert.match(await page.locator("#thread").innerText(), /0,45/);
+    assert.match(await page.locator("#thread").innerText(), /60 из 100/);
     const actionSize = (button) => button.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
     assert.deepEqual(await actionSize(accept), await actionSize(command(page, "refer")));
     const [left, right] = await page.evaluate(() => [
@@ -117,7 +117,7 @@ for (const width of [1440, 390]) {
     await command(page, "refer").waitFor();
     assert.match(await page.locator("#thread").innerText(), /P16/);
     await page.locator(".review-details > summary").last().click();
-    assert.match(await page.locator("#thread").innerText(), /0,70/);
+    assert.match(await page.locator("#thread").innerText(), /93 из 100/);
     await command(page, "refer").click();
     await page.getByRole("heading", { name: "Вопрос эксперту сохранён" }).waitFor();
     await page.reload();
@@ -259,8 +259,8 @@ test("Уведомление Кедра меняет контекст вопро
   await page.locator("#reply").fill("Почему D17/41?");
   await page.locator("#reply-send").click();
   const answer = page.locator("#thread .agent-message").last();
-  const score = card.expert_review.score.toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-  await answer.getByText(score + " из 1", { exact: true }).waitFor();
+  const score = Math.round(card.expert_review.score * 100 / card.expert_review.scale_max).toString();
+  await answer.getByText(score + " из 100", { exact: true }).waitFor();
   assert.ok(await answer.locator('.cite[data-run="' + revised + '"][data-section="41"]').count());
   assert.equal(await command(page, "refer").count(), 0);
   await page.reload();
@@ -375,7 +375,7 @@ test("Первое приветствие, выбор учебных файло�
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await page.locator("#reply").fill("На каком основании?");
   await page.locator("#reply").press("Enter");
-  await page.locator("#thread article").last().getByText("0,45 из 1", { exact: true }).waitFor();
+  await page.locator("#thread article").last().getByText("60 из 100", { exact: true }).waitFor();
 });
 
 test("Загрузка пользовательского комплекта, повтор и происхождение PDF", async (t) => {

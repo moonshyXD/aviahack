@@ -69,7 +69,7 @@ def assess(finding, score):
     review = finding["expert_review"]
     assert finding["verdict"] == "compatible", finding
     assert (review["score"], review["threshold"], review["required"], review["policy_version"]) == (
-        score, .6, score >= .6, "expert-review-v1"), review
+        score, .4575, score >= .4575, "expert-review-v3"), review
     if score:
         assert review["reason_code"] == "uncertain_authority", review
         assert all(word in review["question"] for word in ("R83", "S83", "приоритет")), review
@@ -174,7 +174,7 @@ def main():
         assert "индекс участия эксперта не рассчитывался" in legacy_text
         same_tab_link(page)
         anchor = filter_counts(page, DEMO, "I55/1", (1, 1, 1, 0))
-        assert all(s in anchor for s in ("индекс 0,00", "индекс 0,70", "R55, S55", "До изменения", "После изменения"))
+        assert all(s in anchor for s in ("индекс 0 из 100", "индекс 70 из 100", "R55, S55", "До изменения", "После изменения"))
         print("hidden_selection_still_visible", page.locator("#cards button").count() == 0
               and page.locator("#detail .tag.compatible").last.is_visible())
         filter_counts(page, run, TARGET, (2, 2, 0, 0))
@@ -195,7 +195,7 @@ def main():
             assert card["reason"] == ("decision_changed" if event_count else "dependency_rechecked")
             visible = propose_in_ui(page, filename, content, replace)
             for score in (old_score, new_score):
-                assert "индекс " + f"{score:.2f}".replace(".", ",") in visible, visible
+                assert f"индекс {round(score * 100 / .75)} из 100" in visible, visible
             if new_score:
                 assert card["after"]["expert_review"]["question"] in visible, visible
             assert sql_state(set_id) == before
@@ -217,9 +217,9 @@ def main():
                 assert all(item[key] == card[key] for key in ("before", "after", "reason"))
             after = sql_state(set_id)
             assert after == [next_run, before[1]+1, before[2]+event_count, before[3]+3], after
-            detail = filter_counts(page, next_run, TARGET, (2, 2, int(new_score >= .6), 0))
+            detail = filter_counts(page, next_run, TARGET, (2, 2, int(new_score >= .4575), 0))
             if event_count:
-                assert all(s in detail for s in ("индекс 0,00", "индекс 0,70", "R83, S83", "До изменения", "После изменения"))
+                assert all(s in detail for s in ("индекс 0 из 100", "индекс 93 из 100", "R83, S83", "До изменения", "После изменения"))
             print(stage, next_run, "SQL", after[1:], "preview", sorted(cards), "events", len(alerts), flush=True)
             if stage == "dispute":
                 open_own_alert(page, set_id, next_run, instruction)

@@ -408,7 +408,7 @@ def expert_review(http):
     assert (c["before"]["verdict"], c["after"]["verdict"]) == ("compatible", "compatible")
     assert c["before"]["expert_review"]["score"] == 0
     review = c["after"]["expert_review"]
-    assert review["score"] == .70 and review["threshold"] == .60 and review["required"]
+    assert review["score"] == .70 and review["threshold"] == .4575 and review["scale_max"] == .75 and review["required"]
     assert review["reason_code"] == "uncertain_authority" and "S55" in review["question"] and "R55" in review["question"]
     new = http.request("POST", path + "/revisions", dict(body, operation_id=str(uuid4())), 201)
     event, = [a for a in http.get("/api/alerts")["items"] if a["run_id"] == new["run_id"]]

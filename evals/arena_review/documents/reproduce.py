@@ -43,12 +43,13 @@ def check_formula(f):
         expected = 0.0
     elif reason == f"conflict_{f['type']}" and f["verdict"] == "conflict":
         expected = BASE[f["type"]]
-    elif reason in {"different_parameter", "insufficient_evidence", "unknown_scope", "unknown_priority"}:
+    elif reason in {"different_parameter", "insufficient_evidence", "unknown_scope", "unknown_priority", "uncertain_scope"}:
         expected = max(.70, BASE[f["type"]])
     else:
         return False
-    return (score == expected and review["threshold"] == .60
-            and review["required"] is (score >= .60))
+    threshold = {"expert-review-v1": .60, "expert-review-v2": .5775, "expert-review-v3": .4575}.get(review["policy_version"])
+    return (score == expected and review["threshold"] == threshold
+            and review["required"] is (score >= threshold))
 
 
 def summarize(labels, findings, threshold):
@@ -81,7 +82,7 @@ def main():
     print(json.dumps(dict(expected=len(labels), cards=sum(map(len, findings.values())),
                           covered=len(labels) - len(missing), missing=missing, extra_ids=extra,
                           duplicate_cards=duplicates, formula_failures=bad_formula,
-                          metrics=[summarize(labels, findings, t) for t in (.50, .60)]),
+                          metrics=[summarize(labels, findings, t) for t in ((.50, .60) if saved else (.4575,))]),
                      ensure_ascii=False, indent=2))
 
 

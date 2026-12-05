@@ -44,7 +44,7 @@ function locationOf(f) {
   const e = f?.evidence?.find(item => item.role === "target_instruction") || f?.evidence?.[0];
   return e ? (e.source_file || e.doc_id) + " · п. " + e.section_id : f?.case_id || "Пункт снят";
 }
-const formatScore = new Intl.NumberFormat("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const formatScore = (value, maximum = 1) => (value * 100 / maximum).toLocaleString("ru-RU", {maximumFractionDigits: maximum === 1 ? 8 : 0});
 const reviewReasons = {
   uncertain_authority: "Для выбора между источниками нужно подтвердить приоритет.",
   uncertain_scope: "Условия применения исключения требуют уточнения.",
@@ -55,7 +55,7 @@ const reviewReasons = {
 };
 function reviewText(review) {
   const action = review.required ? "Нужно решение эксперта" : "Эксперт не требуется";
-  return action + " · индекс " + formatScore.format(review.score);
+  return action + " · индекс " + formatScore(review.score, review.scale_max) + " из 100";
 }
 function findingBlock(f, title) {
   const block = node("section");
@@ -66,8 +66,16 @@ function findingBlock(f, title) {
       "Уверенность: " + nameOf(f.confidence)].join(" · "), "muted"));
   const review = f.expert_review;
   if (review) {
-    block.append(node("p", reviewText(review) + " · порог " + formatScore.format(review.threshold),
+    block.append(node("p", reviewText(review) + " · граница очереди " + formatScore(review.threshold, review.scale_max) + " включительно",
       review.required ? "notice" : "muted"));
+    if (review.base_score != null && review.uncertainty_minimum != null) {
+      const details = node("details");
+      details.append(node("summary", "Как рассчитан балл"), node("p", review.reason_code === "verified_match"
+        ? "Совпадение подтверждено, поэтому балл равен нулю."
+        : "За тип расхождения — " + formatScore(review.base_score, review.scale_max) + ", минимум при неопределённости — "
+          + formatScore(review.uncertainty_minimum, review.scale_max) + ". Берём большее значение."));
+      block.append(details);
+    }
     if (review.required && reviewReasons[review.reason_code]) block.append(node("p", reviewReasons[review.reason_code]));
     if (review.question) block.append(node("p", review.question));
   } else {
