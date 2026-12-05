@@ -168,7 +168,7 @@ export async function openDocument(
         const interval = p.text.match(/\d+(?:[.,]\d+)?\s+месяц(?:а|ев)?/i)?.[0];
         return `<section class="reading-point${isCited ? " is-cited" : ""}" tabindex="-1" data-point="${e(p.id)}"><span class="point-code">Пункт ${e(p.id)}</span>
         ${interval ? "<p>В документе — <mark>" + e(interval) + "</mark></p>" : ""}
-        <details class="point-quote"${isCited || !interval ? " open" : ""}><summary>Точная цитата<span class="sr-only"> из пункта ${e(p.id)}</span></summary><blockquote>${marked}</blockquote></details></section>`;
+        <details class="point-quote fold-control"${isCited || !interval ? " open" : ""}><summary>Точная цитата<span class="sr-only"> из пункта ${e(p.id)}</span></summary><blockquote>${marked}</blockquote></details></section>`;
       })
       .join("");
     const related = point && forPoint(point)?.finding;

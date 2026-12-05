@@ -115,7 +115,17 @@ test("Фильтры, цитаты, три решения и полный экс
   await row.locator(".finding-details > summary").click();
   await row.getByRole("button", { name: /Приложение P84/ }).click();
   await page.locator('.is-cited[data-point="73"] mark.confirmed').waitFor();
-  assert.equal(await page.locator('.is-cited[data-point="73"]').evaluate(el => getComputedStyle(el).backgroundImage), "none");
+  const cited = page.locator('.is-cited[data-point="73"]');
+  assert.equal(await cited.evaluate(el => getComputedStyle(el).backgroundImage), "none");
+  const toggle = cited.locator(".point-quote > summary");
+  const chevron = () => toggle.evaluate(el => getComputedStyle(el, "::after").transform);
+  const expandedChevron = await chevron();
+  await toggle.click();
+  assert.equal(await cited.locator("blockquote").isVisible(), false);
+  await page.waitForFunction(() => !document.querySelector('.is-cited .point-quote').open);
+  await toggle.press("Enter");
+  await cited.locator("blockquote").waitFor();
+  assert.equal(await chevron(), expandedChevron);
   assert.equal(
     await page.locator(".is-cited blockquote").innerText(),
     original.report.findings[0].evidence.find((ev) => ev.doc_id === "P84").quote,

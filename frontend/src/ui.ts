@@ -263,8 +263,10 @@ export function action(id: string, label: string, primary = false, runId?: strin
   const symbol = actionIcons[id];
   const leading = symbol ? `<span class="icon">${icon(symbol)}</span>` : "";
   const run = runId ? ` data-run="${escapeHtml(runId)}"` : "";
-  return `<button type="button" class="action${primary ? " primary" : ""}" data-action="${escapeHtml(id)}"${run}>
-    ${leading}<span>${escapeHtml(label)}</span><span class="action-arrow icon">${icon("arrow")}</span></button>`;
+  const navigation = ["files", "results", "full-report"].includes(id);
+  const arrow = navigation ? "" : `<span class="action-arrow icon">${icon("arrow")}</span>`;
+  return `<button type="button" class="action${navigation ? " chat-nav-action" : ""}${primary ? " primary" : ""}" data-action="${escapeHtml(id)}"${run}>
+    ${leading}<span>${escapeHtml(label)}</span>${arrow}</button>`;
 }
 export function agentSays(content: string) {
   const item = document.createElement("article");

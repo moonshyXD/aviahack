@@ -541,7 +541,7 @@ test("Обычный чат использует текущую публикац
   await documents.locator("[data-doc]").last().press("Enter");
   const selectedFile = documents.locator('[aria-current="true"]');
   if (await selectedFile.isVisible()) {
-    assert.equal(await selectedFile.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(235, 220, 251)");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.library-file[aria-current="true"]')).backgroundColor === "rgb(235, 220, 251)");
   }
   await page.locator(".reader-sheet h3").waitFor();
   assert.equal(await page.getByRole("button", { name: "Документы", exact: true }).getAttribute("aria-pressed"), "true");
