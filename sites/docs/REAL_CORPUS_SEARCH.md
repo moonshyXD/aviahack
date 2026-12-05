@@ -51,3 +51,7 @@ py=.venv/corpus-mcp/bin/python
 "$py" evals/search_relevance/real/diagnostics.py --out /tmp/easa-search/replay
 "$py" evals/search_relevance/real/run.py --out /tmp/easa-search/replay --diagnostic-grid
 ```
+
+## Сравнение моделей для итогового гибрида
+
+Следующий прогон сравнил E5-small, E5-base и обе поисковые ветки BGE-M3 на том же снимке с дополнительной серией запросов. Лидером по полноте стал BM25 + BGE-M3 dense с RRF. Он собрал все страницы для 19 из 20 проверочных запросов. Нативный гибрид BM25 + E5-small с пулом 50 дал 17 из 20 при меньшем p95. [Метрики, выводы и воспроизведение](EASA_EMBEDDING_EXPERIMENT.md)

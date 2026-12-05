@@ -1,0 +1,13 @@
+split	family	query	required
+new	fire	Где объясняется, почему понадобился дополнительный осмотр системы пожаротушения после устранения неисправности в заднем багажном отсеке?	2025-0080:2
+new	fire	Which reference list gives all five issue dates for ATR AOM 2024/13, including the 10 April 2025 issue?	2025-0080:3
+new	fire	Найдите первоначальный пункт с выбором более раннего из сроков в 750 часов и полгода и страницу, где новая директива прямо объявляет прежнюю заменённой.	2025-0024:2,2025-0080:1
+new	fire	На какой странице допускается зачёт однократной проверки, выполненной по выпуску 4 AOM 2024/13 до вступления новой директивы в силу?	2025-0080:3
+new	seat	Где написано, что при неразборчивом клейме или годе выпуска направляющую сиденья считают потенциально подпадающей под требования?	2025-0205:7
+new	seat	Which appendix lists the seat track part number S53678001-250?	2025-0205:6
+new	seat	Найдите условие освобождения от DVI для пассажирских кресел и таблицу сочетаний моделей кресел с модификациями на 9g или 16g.	2025-0205:4,2025-0205:8
+new	seat	Where does the corrective-action table distinguish a finding at a seat fitting from a finding away from the fitting?	2025-0205:3
+new	seat	На какой странице для парного кресла указано, что корректирующую работу можно отложить, если оба места закрыты для пассажиров?	2025-0205:4
+new	seat	Which cover page gives the effective dates of revisions 1, 2 and 3 of the seat track inspection directive?	2025-0205:1
+new	exact-new	2025-0205R3 page 7	2025-0205:7
+new	exact-new	2025-0205R2 page 7	""
