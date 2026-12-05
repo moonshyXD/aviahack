@@ -1,6 +1,7 @@
 """Run HTTP acceptance checks in a newly created, private Compose project."""
 
 import base64
+from hashlib import sha256
 from html.parser import HTMLParser
 from io import BytesIO
 from xml.etree import ElementTree
@@ -81,7 +82,8 @@ def stack():
             web = Path(placeholder)
             web.chmod(0o755)
             (web / "index.html").write_text("<html>Smoke</html>")
-        env = dict(os.environ, TROUT_PORT="0", TROUT_WEB_DIR=str(web))
+        env = dict(os.environ, TROUT_PORT="0", TROUT_WEB_DIR=str(web), LUMO_LLM_ENV_FILE=os.devnull)
+        env.setdefault("COMPOSE_FILE", "compose.yaml")
         def compose(*args, capture=False):
             return subprocess.run(["docker", "compose", "-p", name, *args], cwd=ROOT, env=env,
                                   check=True, text=True, capture_output=capture).stdout
@@ -292,6 +294,44 @@ def real_demo(http, compose):
     partial_files = http.get("/api/runs/" + partial["run_id"] + "/files")["items"]
     assert any(f["name"] == "ошибка.docx" and f["version"] is None for f in partial_files)
     print("PASS: реестр, CLI, preview, реальный поиск, сбой и восстановление ES, повтор, карточка и прочтение.")
+    user_dataset_scope(http, counts)
+
+
+def user_dataset_scope(http, counts):
+    examples = ROOT / "agent/examples/two-regulations"
+    intervals = {"R71.txt": "12 месяцев", "R72.txt": "24 месяца"}
+    originals = {name: (examples / name).read_bytes() for name in intervals}
+    files = [dict(name=name, content_base64=base64.b64encode(data).decode()) for name, data in originals.items()]
+    digests = {name: sha256(data).hexdigest() for name, data in originals.items()}
+    for scope in ({"include_corpus": False}, {}):
+        request = dict(operation_id=str(uuid4()), name="Два регламента", analysis_date="2026-10-19",
+                       files=files, **scope)
+        created = http.request("POST", "/api/sets", request, 201)
+        run_path = "/api/runs/" + created["run_id"]
+        saved = http.get(run_path)
+        assert saved["run_id"] == created["run_id"]
+        report = saved["report"]
+        assert "comparison" not in report, (scope, report.get("comparison"))
+        assert saved["analysis_date"] == report["context"]["analysis_date"] == request["analysis_date"]
+        finding, = report["findings"]
+        assert finding["verdict"] == "conflict", finding
+        evidence = finding["evidence"]
+        assert len(evidence) == 2 and {e["source_file"] for e in evidence} == originals.keys(), evidence
+        for item in evidence:
+            name = item["source_file"]
+            assert intervals[name] in item["quote"] and item["quote"] in originals[name].decode("utf-8"), item
+
+        registered = http.get(run_path + "/files")["items"]
+        assert len(registered) == 2 and {f["name"]: f["sha256"] for f in registered} == digests, registered
+        for name, data in originals.items():
+            assert http.request("GET", run_path + "/files/" + quote(name), raw=True) == data
+
+        published_counts = counts()
+        replay = http.request("POST", "/api/sets", request, 200)
+        assert replay["run_id"] == created["run_id"], replay
+        http.request("POST", "/api/sets", dict(request, analysis_date="2026-10-20"), 409)
+        assert counts() == published_counts
+    print("PASS: R71 и R72, конфликт 12 и 24 месяцев, сохранённые оригиналы, SHA-256, повтор и 409.")
 
 
 def preview_scope(http):

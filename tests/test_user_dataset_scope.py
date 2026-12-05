@@ -1,0 +1,54 @@
+from contextlib import nullcontext
+from datetime import date
+from pathlib import Path
+import unittest
+from unittest.mock import Mock, create_autospec
+from uuid import uuid4
+
+from service.agent_cli import LocalAgent
+from service.domain import Source, Submission
+from service.usecases import Corpus, Demo, Registry, SearchIndex
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class UserDatasetScopeTests(unittest.TestCase):
+    def test_create_analyzes_only_uploaded_regulations(self):
+        fixtures = ROOT / "agent/examples/two-regulations"
+        originals = {name: (fixtures / name).read_bytes() for name in ("R71.txt", "R72.txt")}
+        day = date(2026, 10, 19)
+        uploads = tuple(Source(name, data) for name, data in originals.items())
+        for scope in ({"include_corpus": False}, {}):
+            with self.subTest(scope=scope):
+                submission = Submission(uuid4(), day, uploads, name="Два регламента", **scope)
+                corpus = create_autospec(Corpus, instance=True, spec_set=True)
+                registry = create_autospec(Registry, instance=True, spec_set=True)
+                registry.operation.return_value = None
+                run_id = uuid4()
+                registry.publish.return_value = {"run_id": run_id, "created": True}
+                registry.run.return_value = {"report": {}}
+                registry.index_job.return_value = nullcontext(([], Mock(return_value={"run_id": run_id})))
+                demo = Demo(registry, LocalAgent(ROOT), create_autospec(SearchIndex, instance=True), corpus)
+
+                _, created = demo.submit(submission)
+
+                corpus.publication.assert_not_called()
+                corpus.originals.assert_not_called()
+                corpus.read_original.assert_not_called()
+                self.assertTrue(created)
+                registry.publish.assert_called_once()
+                _, _, files, analysis = registry.publish.call_args.args
+                self.assertCountEqual(files, uploads)
+                report = analysis.report
+                self.assertEqual(report["context"]["analysis_date"], day.isoformat())
+                self.assertCountEqual([doc["source_file"] for doc in report["documents"]], originals)
+                finding, = report["findings"]
+                self.assertEqual(finding["verdict"], "conflict")
+                self.assertCountEqual([(e["doc_id"], e["source_file"], e["section_id"]) for e in finding["evidence"]],
+                                      [("R71", "R71.txt", "1"), ("R72", "R72.txt", "1")])
+                intervals = {"R71.txt": "12 месяцев", "R72.txt": "24 месяца"}
+                for evidence in finding["evidence"]:
+                    name = evidence["source_file"]
+                    self.assertIn(intervals[name], evidence["quote"])
+                    self.assertIn(evidence["quote"], originals[name].decode("utf-8"))
