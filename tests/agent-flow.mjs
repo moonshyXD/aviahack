@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 // Use a separate demo service: these flows publish synthetic sets and revisions.
@@ -10,10 +12,11 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function workspace(t, width = 1440) {
+async function workspace(t, width = 1440, path = "/") {
   const page = await browser.newPage({
     baseURL: origin,
     viewport: { width, height: 900 },
+    timezoneId: "Europe/Moscow",
     reducedMotion: width < 960 ? "reduce" : "no-preference",
   });
   const errors = [];
@@ -22,7 +25,7 @@ async function workspace(t, width = 1440) {
     await page.context().close();
     assert.deepEqual(errors, []);
   });
-  await page.goto("/");
+  await page.goto(path);
   return page;
 }
 const command = (page, name) => page.locator('#thread [data-action="' + name + '"]').last();
@@ -43,7 +46,7 @@ async function read(page, path) {
 }
 for (const width of [1440, 390]) {
   test("Кедр, редакция P84, уведомление и Иней при ширине " + width, async (t) => {
-    const page = await workspace(t, width);
+    const page = await workspace(t, width, "/?demo=1");
     await ask(page);
     const accept = command(page, "accept");
     await accept.waitFor();
@@ -121,7 +124,7 @@ for (const width of [1440, 390]) {
 }
 
 test("Вывод меняется вместе с исходным документом; старые отчёты без оценки", async (t) => {
-  const page = await workspace(t);
+  const page = await workspace(t, 1440, "/?demo=1");
   await page.route("**/api/sets", async (route) => {
     const body = route.request().postDataJSON();
     const sample = body.files.find((f) => f.name === "P84.txt");
@@ -160,7 +163,7 @@ test("Вывод меняется вместе с исходным докуме�
 });
 
 test("Повтор создания и публикации после потери успешного ответа", async (t) => {
-  const page = await workspace(t);
+  const page = await workspace(t, 1440, "/?demo=1");
   const received = new Map();
   await page.route(/\/api\/sets(?:\/[a-f0-9-]+\/revisions)?$/, async (route) => {
     const key = route.request().url();
@@ -186,7 +189,7 @@ test("Повтор создания и публикации после поте�
 });
 
 test("Отмена после ошибки публикации исключает повторную запись", async (t) => {
-  const page = await workspace(t);
+  const page = await workspace(t, 1440, "/?demo=1");
   let attempts = 0;
   await page.route(/\/revisions$/, async (route) => {
     attempts++;
@@ -207,7 +210,7 @@ test("Отмена после ошибки публикации исключае
 });
 
 test("Уведомление Кедра меняет контекст вопроса после перехода к Инею", async (t) => {
-  const page = await workspace(t);
+  const page = await workspace(t, 1440, "/?demo=1");
   await ask(page);
   await preview(page);
   await command(page, "publish").click();
@@ -233,7 +236,7 @@ test("Уведомление Кедра меняет контекст вопро
 });
 
 test("409 после чужой публикации требует предпросмотра на актуальной базе", async (t) => {
-  const page = await workspace(t);
+  const page = await workspace(t, 1440, "/?demo=1");
   await ask(page);
   const previewRequest = page.waitForRequest((r) => r.url().endsWith("/revision-preview"));
   await preview(page);
@@ -253,7 +256,7 @@ test("409 после чужой публикации требует предпр
 });
 
 test("Сброс во время запроса сохраняет новый пустой диалог", async (t) => {
-  const page = await workspace(t);
+  const page = await workspace(t, 1440, "/?demo=1");
   let release;
   const gate = new Promise((resolve) => {
     release = resolve;
@@ -266,8 +269,7 @@ test("Сброс во время запроса сохраняет новый п
   await ask(page);
   await intercepted;
   await page.locator(".typing-dots").waitFor();
-  await page.locator(".brand-home").click();
-  await page.locator('#detail [data-action="reset"]').click();
+  await page.getByRole("button", { name: "Новый чат", exact: true }).click();
   release();
   await page.waitForLoadState("networkidle");
   assert.equal(await page.locator("#home").isVisible(), true);
@@ -275,8 +277,51 @@ test("Сброс во время запроса сохраняет новый п
   assert.equal((await session(page)).opened, false);
 });
 
+test("Главная открывает маскота, а новый чат сохраняет журнал и очищает поле", async (t) => {
+  const page = await workspace(t, 320, "/?demo=1");
+  const fresh = page.getByRole("button", { name: "Новый чат", exact: true });
+  const root = await page.request.get("/", { maxRedirects: 0 });
+  assert.equal(root.status(), 200);
+  assert.equal(root.headers().location, undefined);
+  assert.equal(await page.locator("#home").isVisible(), true);
+  assert.equal(await page.locator("#home .hero-nav, #home .hero-task").count(), 0);
+
+  await ask(page);
+  await command(page, "accept").click();
+  await command(page, "preview").waitFor();
+  const { base } = await session(page);
+  const journal = "/api/runs/" + base + "/decisions";
+  const saved = (await read(page, journal)).items;
+  assert.equal(saved[0].action, "accepted");
+  await page.reload();
+  await command(page, "preview").waitFor();
+  await page.goto("/");
+  assert.equal(await page.locator("#home").isVisible(), true);
+
+  await page.goto("/?run=" + base);
+  await page.locator('#results[open] [data-review="close"]').click();
+  const positions = await page.locator("#open-results, .new-chat, #bell").evaluateAll(els =>
+    els.map(el => { const { left, right } = el.getBoundingClientRect(); return { left, right }; }),
+  );
+  assert.equal(positions.length, 3);
+  assert.ok(positions[0].right <= positions[1].left && positions[1].right <= positions[2].left);
+  assert.ok(positions[2].right <= 320);
+  await fresh.press("Enter");
+  assert.equal(new URL(page.url()).search, "");
+  assert.equal(await page.locator("#entry").inputValue(), "");
+  assert.ok(await page.locator("#entry").evaluate(el => el === document.activeElement));
+  await page.reload();
+  assert.equal(await page.locator("#home").isVisible(), true);
+  assert.deepEqual((await read(page, journal)).items, saved);
+  await page.locator("#entry").fill("Привет");
+  await page.locator("#entry").press("Enter");
+  await command(page, "results").waitFor();
+  assert.equal(await command(page, "analyze").count(), 0);
+  assert.notEqual(new URL(page.url()).searchParams.get("run"), base);
+});
+
 test("Первое приветствие, выбор учебных файлов и ручной запрос эксперту", async (t) => {
-  const page = await workspace(t, 320);
+  const page = await workspace(t, 320, "/?demo=1");
   await page.locator("#entry").fill("Привет");
   await page.locator("#first-send").click();
   await command(page, "analyze").waitFor();
@@ -293,4 +338,192 @@ test("Первое приветствие, выбор учебных файло�
   await page.locator("#reply").fill("На каком основании?");
   await page.locator("#reply").press("Enter");
   await page.locator("#thread article").last().getByText("0,45 из 1", { exact: true }).waitFor();
+});
+
+test("Загрузка пользовательского комплекта, повтор и происхождение PDF", async (t) => {
+  const page = await workspace(t, 390);
+  const corpusRequests = [];
+  page.on("request", r => { if (new URL(r.url()).pathname === "/api/corpus/current") corpusRequests.push(r.url()); });
+  const names = ["I231.docx", "R230-v1.txt", "R230-v2.pdf"];
+  const paths = names.map((name) => fileURLToPath(new URL("./fixtures/qa15/" + name, import.meta.url)));
+  const sourceUrl = "https://example.org/R230-v2.pdf";
+  const posted = [];
+  let firstResponse;
+  let created;
+  await page.route("**/api/sets", async (route) => {
+    const body = route.request().postDataJSON();
+    posted.push(body);
+    if (posted.length > 1) {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch({ timeout: 120_000 });
+    firstResponse = response;
+    if (response.status() !== 201) {
+      await route.fulfill({ response });
+      return;
+    }
+    created = await response.json();
+    await route.abort("connectionreset");
+  });
+
+  await page.locator('#home [data-action="upload"]').click();
+  await page.locator("#upload-files").setInputFiles(paths);
+  await page.locator("#upload-name").fill("Проверка Витрины");
+  await page.locator("#upload-date").fill("2026-07-01");
+  await page.getByLabel("URL источника").fill(sourceUrl);
+  await page.getByLabel("Время получения (местное)").fill("2026-06-30T00:15:05");
+  await page.getByRole("button", { name: "Проверить набор" }).click();
+  const retryUpload = page.getByRole("button", { name: "Повторить сверку" });
+  await retryUpload.waitFor({ timeout: 120_000 });
+  assert.equal(firstResponse.status(), 201, await firstResponse.text());
+  await retryUpload.click();
+  await page.locator("#results[open] .result-card").first().waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("run"), created.run_id);
+  assert.deepEqual(posted[0], posted[1]);
+  assert.equal(posted.length, 2);
+  assert.equal(posted[0].analysis_date, "2026-07-01");
+  assert.equal(posted[0].name, "Проверка Витрины");
+  assert.deepEqual(posted[0].files.map((file) => file.name), names);
+  for (const [i, file] of posted[0].files.entries()) {
+    assert.equal(file.content_base64, (await readFile(paths[i])).toString("base64"));
+    if (i < 2) {
+      assert.deepEqual(Object.keys(file).sort(), ["content_base64", "name"]);
+    }
+  }
+  assert.equal(posted[0].files[2].source_url, sourceUrl);
+  assert.equal(posted[0].files[2].observed_at, "2026-06-29T21:15:05.000Z");
+
+  const decisions = page.waitForResponse((response) =>
+    response.url().endsWith("/decisions") && response.request().method() === "POST" && response.ok());
+  await page.locator('#results [data-review="rejected"]').first().click();
+  await decisions;
+  await page.locator('[data-review="history"]').click();
+  await page.locator("#results-list .journal-row").first().waitFor();
+  await page.locator('#results [data-action="upload"]').click();
+  await page.locator("#upload[open]").waitFor();
+  await page.locator("#upload").press("Escape");
+  await page.locator('[data-review="findings"]').click();
+  await page.locator('[data-review="source"]').first().click();
+  await page.locator(".source-download").waitFor();
+  await page.locator('[data-view="library"]').click();
+  await page.locator('.library-file[data-doc="R230-v2.pdf"]').click();
+  await page.locator(".pdf-origin a").waitFor();
+  assert.equal(await page.locator(".pdf-origin a").getAttribute("href"), sourceUrl);
+  assert.match(await page.locator(".pdf-origin").innerText(), /2026-06-29T21:15:05(?:\.000)?Z/);
+  const download = await page.request.get(await page.locator(".source-download").getAttribute("href"));
+  assert.deepEqual(await download.body(), await readFile(paths[2]));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.locator('[data-view="conversation"]').click();
+  await page.locator("#reply").fill("Какие документы в комплекте?");
+  await page.locator("#reply").press("Enter");
+  const answer = page.locator("#thread article").last();
+  for (const name of names) await answer.getByRole("button", { name, exact: true }).waitFor();
+  assert.match(await answer.innerText(), /Проверка Витрины/);
+  assert.deepEqual(corpusRequests, []);
+});
+
+test("Форма соблюдает границы 32 файлов и 16 МиБ и позволяет исправить комплект", async (t) => {
+  const page = await workspace(t);
+  await page.locator('#home [data-action="upload"]').click();
+  const picker = page.locator("#upload-files");
+  const rows = page.locator("#upload-list li");
+  const text = (name, buffer = Buffer.from("x")) => ({ name, buffer, mimeType: "text/plain" });
+  const small = Array.from({ length: 31 }, (_, i) => text("file-" + i + ".txt"));
+  const bytesLeft = 16 * 1024 ** 2 - small.length;
+  await picker.setInputFiles(small);
+  await picker.setInputFiles([text("over.txt", Buffer.alloc(bytesLeft + 1))]);
+  assert.match(await page.locator("#upload-file-status").innerText(), /превышает 16 МиБ/);
+  assert.equal(await rows.count(), 31);
+  await picker.setInputFiles([text("last.txt", Buffer.alloc(bytesLeft))]);
+  assert.equal(await rows.count(), 32);
+  await picker.setInputFiles([text("extra.txt")]);
+  assert.match(await page.locator("#upload-file-status").innerText(), /до 32 файлов/);
+  assert.equal(await rows.count(), 32);
+
+  const submissions = [];
+  await page.route("**/api/sets", async (route) => {
+    const { operation_id, files } = route.request().postDataJSON();
+    submissions.push({
+      id: operation_id, count: files.length,
+      size: files.reduce((total, file) => total + Buffer.byteLength(file.content_base64, "base64"), 0),
+    });
+    await route.fulfill({ status: 422, json: { detail: "Проверьте содержимое файла." } });
+  });
+  await page.locator("#upload-submit").click();
+  await page.getByText("Проверьте содержимое файла.").waitFor();
+  await page.getByRole("button", { name: "Удалить last.txt", exact: true }).click();
+  await picker.setInputFiles([text("fixed.txt")]);
+  await page.locator("#upload-submit").click();
+  await page.getByText("Проверьте содержимое файла.").waitFor();
+  assert.deepEqual(submissions.map(({ count, size }) => [count, size]), [[32, 16 * 1024 ** 2], [32, 32]]);
+  assert.notEqual(submissions[0].id, submissions[1].id);
+});
+
+test("Обычный чат использует текущую публикацию, включая старую учебную сессию", async (t) => {
+  const page = await workspace(t);
+  const ref = await read(page, "/api/corpus/current");
+  const saved = await read(page, "/api/runs/" + ref.run_id);
+  const { items: files } = await read(page, "/api/runs/" + ref.run_id + "/files");
+  const posts = [];
+  let reads = 0;
+  page.on("request", r => {
+    if (new URL(r.url()).pathname === "/api/corpus/current") reads++;
+    if (r.method() === "POST") posts.push(r.url());
+  });
+  await page.locator('#entry-form [data-action="files"]').click();
+  await page.locator("#upload[open]").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(reads, 0);
+  await page.locator("#entry").fill("Привет");
+  await page.locator("#entry").press("Enter");
+  await command(page, "results").waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("run"), ref.run_id);
+  assert.match(await page.locator("#thread").innerText(), new RegExp("Файлов: " + files.length));
+  assert.ok((await page.locator("#set-caption").innerText()).includes(saved.set_name));
+  await page.locator("#reply").fill("Какие документы в корпусе?");
+  await page.locator("#reply").press("Enter");
+  await page.locator("#thread").getByRole("button", { name: files[0].name, exact: true }).click();
+  await page.locator("#reader-content .source-download").waitFor();
+  assert.match(await page.locator(".source-download").getAttribute("href"), new RegExp(ref.run_id));
+  await page.reload();
+  await command(page, "results").waitFor();
+  assert.equal(await page.locator("#results").isVisible(), false);
+  assert.equal(reads, 1);
+  if (!saved.report.findings.length && saved.report.coverage?.empty_reason) {
+    await page.locator("#reply").fill("Какой срок проверки по этим документам?");
+    await page.locator("#reply").press("Enter");
+    const answer = page.locator("#thread .agent-message").last();
+    await answer.getByText(saved.report.coverage.empty_reason, { exact: true }).waitFor();
+    assert.ok((await answer.innerText()).includes(saved.set_name));
+  }
+  await page.evaluate(() => sessionStorage.setItem("lumo-editor-session-v1",
+    JSON.stringify({ opened: true, base: crypto.randomUUID(), operations: {} })));
+  await page.goto("/?chat=1");
+  await command(page, "results").waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("run"), ref.run_id);
+  assert.doesNotMatch(await page.locator("#chat").innerText(), /Кедр|Иней|учебный комплект/i);
+  assert.equal(reads, 2);
+  assert.deepEqual(posts, []);
+});
+
+test("Ошибка корпуса даёт повтор и загрузку файлов без подстановки учебного комплекта", async (t) => {
+  const page = await workspace(t, 390);
+  const posts = [];
+  page.on("request", r => { if (r.method() === "POST") posts.push(r.url()); });
+  await page.route("**/api/corpus/current", r => r.fulfill({
+    status: 503, json: { detail: "Источник текущего корпуса недоступен." },
+  }), { times: 1 });
+  await page.locator("#entry").fill("Какие документы в корпусе?");
+  await page.locator("#entry").press("Enter");
+  await command(page, "retry").waitFor();
+  assert.match(await page.locator("#thread").innerText(), /Источник текущего корпуса недоступен/);
+  await command(page, "upload").click();
+  await page.locator("#upload[open]").waitFor();
+  await page.keyboard.press("Escape");
+  await command(page, "retry").click();
+  await command(page, "results").waitFor();
+  assert.ok(await page.locator("#thread button[data-doc]").count() > 0);
+  assert.doesNotMatch(await page.locator("#chat").innerText(), /Кедр|Иней|учебный комплект/i);
+  assert.deepEqual(posts, []);
 });

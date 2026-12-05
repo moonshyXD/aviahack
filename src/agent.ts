@@ -18,6 +18,8 @@ const review = z.object({
   question: z.string().nullish(),
 });
 const finding = z.object({
+  original_context: z.array(z.object({ source_file: z.string(), doc_id: z.string(), version: z.string(),
+    section_id: z.string(), text: z.string() })).optional(),
   case_id: z.string(),
   verdict: z.string(),
   reason: z.string(),
@@ -36,11 +38,17 @@ const change = z.object({
 });
 const coverage = z
   .object({
+    recognized: z.array(z.object({
+      doc_id: z.string(), section_id: z.string(), version: z.string(), source_file: z.string(),
+      scope_quote: z.string(), quote: z.string(), description: z.string(), condition: z.string(),
+    })).optional(),
+    reconstructed: z.boolean().optional(),
     empty_reason: z.string().nullish(),
     unprocessed: z
       .array(
         z.object({
           source_file: z.string().optional(),
+          doc_id: z.string().optional(),
           section_id: z.string().optional(),
           reason: z.string(),
         }),
@@ -48,7 +56,14 @@ const coverage = z
       .default([]),
   })
   .nullish();
-const diagnostics = z.object({ warnings: z.array(z.string()).default([]), coverage });
+const comparison = z.object({
+  publication: z.string().nullable(), status: z.string(), uploads: z.array(z.string()),
+  corpus_files: z.array(z.object({ key: z.string(), name: z.string(), sha256: z.string() })),
+});
+const diagnostics = z.object({ comparison: comparison.optional(), warnings: z.array(z.string()).default([]),
+  llm_extraction: z.object({provider: z.string().nullable(), model: z.string().optional(), calls: z.number(),
+    verified: z.array(z.unknown()).optional()}).optional(),
+  retrieval: z.object({ warnings: z.array(z.string()) }).optional(), coverage });
 const runReference = z.object({ run_id: id, set_id: id });
 const run = runReference.extend({
   parent_run_id: id.nullable(),
@@ -58,7 +73,17 @@ const run = runReference.extend({
   index_status: z.string(),
   index_error: z.string().nullish(),
 });
-const file = z.object({ name: z.string(), doc_id: z.string().nullable(), version: z.string().nullable() });
+const file = z.object({
+  name: z.string(),
+  doc_id: z.string().nullable(),
+  version: z.string().nullable(),
+  provenance_kind: z.string().nullish(),
+  collection: z.string().optional(),
+  original_name: z.string().optional(),
+  title: z.string().nullish(),
+  source_url: z.string().nullish(),
+  observed_at: z.string().nullish(),
+});
 const notice = z.object({
   id,
   run_id: id,
@@ -176,15 +201,28 @@ function encode(file: Sample) {
   };
 }
 const part = encodeURIComponent;
+export function loadCurrentCorpus(signal: AbortSignal) {
+  return json(z.object({ run_id: id }), "/corpus/current", signal);
+}
 export function loadSets(signal: AbortSignal) {
   return json(z.object({ items: z.array(runReference.extend({ name: z.string() })) }), "/sets", signal);
 }
 export function createSet(name: string, files: Sample[], operationId: string, signal: AbortSignal) {
+  return submitSet(name, analysisDate, files.map(encode), operationId, signal, false);
+}
+export interface UploadFile {
+  name: string;
+  content_base64: string;
+  source_url?: string;
+  observed_at?: string;
+}
+export function submitSet(name: string, date: string, files: UploadFile[], operationId: string, signal: AbortSignal, includeCorpus = true) {
   return json(runReference, "/sets", signal, {
     operation_id: operationId,
     name,
-    analysis_date: analysisDate,
-    files: files.map(encode),
+    analysis_date: date,
+    ...(includeCorpus ? { include_corpus: true } : {}),
+    files,
   });
 }
 export async function loadRun(runId: string, signal: AbortSignal): Promise<Snapshot> {
@@ -196,6 +234,15 @@ export async function loadRun(runId: string, signal: AbortSignal): Promise<Snaps
     loadJournal(runId, signal),
   ]);
   if (snapshot.run_id !== runId) throw new RequestError(502, "Сервис вернул другую сверку.");
+  if (!snapshot.report.findings.length && !snapshot.report.coverage?.recognized) {
+    try {
+      const reading = await json(z.object({ coverage, reconstructed: z.boolean() }), base + "/coverage", signal);
+      if (reading.coverage) snapshot.report.coverage = { ...reading.coverage, reconstructed: reading.reconstructed };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      snapshot.report.warnings.push("Не удалось получить распознанные требования сохранённого прогона.");
+    }
+  }
   return { ...snapshot, files: files.items, cards: cards.items, journal };
 }
 export async function loadJournal(runId: string, signal: AbortSignal) {
@@ -236,8 +283,20 @@ export function publishRevision(base: Snapshot, update: Sample, operationId: str
     operation_id: operationId,
   });
 }
+export function previewFile(base: Snapshot, date: string, file: UploadFile, replaceName: string | null, signal: AbortSignal) {
+  return json(preview, "/sets/" + part(base.set_id) + "/revision-preview", signal,
+    { base_run_id: base.run_id, analysis_date: date, file, replace_name: replaceName });
+}
+export function publishFile(base: Snapshot, date: string, file: UploadFile, replaceName: string | null, operation: string, signal: AbortSignal) {
+  return json(runReference, "/sets/" + part(base.set_id) + "/revisions", signal,
+    { base_run_id: base.run_id, analysis_date: date, file, replace_name: replaceName, operation_id: operation });
+}
 export function sourcePath(runId: string, name: string) {
   return "/runs/" + part(runId) + "/files/" + part(name);
+}
+export function originalExcerpt(runId: string, name: string, page: number | undefined, signal: AbortSignal) {
+  return json(z.object({ text: z.string(), page: z.number().nullable(), truncated: z.boolean(), sha256: z.string() }),
+    sourcePath(runId, name) + "/text" + (page === undefined ? "" : "?page=" + page), signal);
 }
 export async function sourceText(runId: string, name: string, signal: AbortSignal) {
   return (await request(sourcePath(runId, name), signal)).text();

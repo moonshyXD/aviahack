@@ -18,7 +18,8 @@ export function findingAddress(f: Finding) {
   return f.evidence.map((item) => item.doc_id + " · п. " + item.section_id).join(" / ") || f.case_id;
 }
 export function citationLabel(ev: Evidence) {
-  return `<span class="icon" aria-hidden="true">${icon("file")}</span><span class="cite-label"><strong>${e(docTitle(ev.doc_id))}</strong><span>Пункт ${e(ev.section_id)} · Редакция ${e(ev.version)}</span></span>`;
+  const location = ev.role === "effective_date" ? "Дата вступления в силу" : ev.section_id === "@edition" ? "Сведения о редакции" : "Пункт " + ev.section_id;
+  return `<span class="icon" aria-hidden="true">${icon("file")}</span><span class="cite-label"><strong>${e(docTitle(ev.doc_id))}</strong><span>${e(location)} · Редакция ${e(ev.version)}</span></span>`;
 }
 export function sourceButtons(runId: string, evidence: Evidence[]) {
   return (
@@ -34,6 +35,13 @@ export function sourceButtons(runId: string, evidence: Evidence[]) {
 }
 const scoreText = (score: number) =>
   score.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function originalContext(f: Finding, runId: string) {
+  const rows = f.original_context || [];
+  if (!rows.length) return "";
+  return "<details><summary>Соседние пункты оригинала для проверки</summary>" + rows.map(row =>
+    `<button class="cite" data-run="${e(runId)}" data-doc="${e(row.source_file)}" data-section="${e(row.section_id)}">${e(row.source_file)} · п. ${e(row.section_id)}</button><blockquote>${e(row.text)}</blockquote>`
+  ).join("") + "</details>";
+}
 export function advice(f: Finding) {
   const r = f.expert_review;
   if (!r)
@@ -62,6 +70,7 @@ export function verdictText(f: Finding) {
   return f.verdict === "conflict" ? "Требуется правка" : "Проверить пункт";
 }
 export function explainFinding(f: Finding) {
+  if (f.type === "revision") return f.reason;
   const basis = f.evidence.find((ev) => ev.role === "exception");
   if (basis && (f.verdict === "conflict" || f.verdict === "compatible")) {
     const source = `Пункт ${basis.section_id} приложения ${basis.doc_id} (ред. ${basis.version})`;
@@ -102,8 +111,41 @@ export function findingCard(f: Finding, runId: string) {
     f.verdict === "conflict" && old && f.recommended_months != null
       ? `<dl class="redline-values"><div><dt>Сейчас в инструкции</dt><dd>${e(old)}</dd></div><div class="new-value"><dt>Как должно быть</dt><dd>${e(months(f.recommended_months))}</dd></div></dl>`
       : '<div class="verdict">' + e(verdictText(f)) + "</div>";
-  return `<section class="evidence-card redline-card" tabindex="-1" data-case="${e(f.case_id)}"><small>${e(heading)}</small>${value}<p>${e(explainFinding(f))}</p>${sourceButtons(runId, f.evidence)}</section>`;
+  return `<section class="evidence-card redline-card" tabindex="-1" data-case="${e(f.case_id)}"><small>${e(heading)}</small>${value}<p>${e(explainFinding(f))}</p>${sourceButtons(runId, f.evidence)}${originalContext(f, runId)}</section>`;
 }
+export function emptyReport(report: Diagnostic) {
+  const coverage = report.coverage;
+  const facts = (coverage?.recognized || []).map((fact) => {
+    const page = fact.scope_quote.replace(/^Page (\d+) of (\d+)$/, "Страница $1 из $2");
+    const location = [fact.source_file || fact.doc_id, "п. " + fact.section_id, page].filter(Boolean).join(" · ");
+    return `<section class="evidence-card"><strong>${e(fact.description)}</strong><p>${e(location)}</p>
+      ${fact.condition ? "<p>Условие: " + e(fact.condition) + "</p>" : ""}
+      <details><summary>Цитата из оригинала</summary><blockquote>${e(fact.quote)}</blockquote></details></section>`;
+  });
+  const missed = coverage?.unprocessed || [];
+  const pageFragment = (r: typeof missed[number]) =>
+    r.doc_id?.startsWith("EASA AD ") && /^page-\d+$/.test(r.section_id || "");
+  const clauses = missed.filter((r) => !pageFragment(r));
+  const pages = missed.filter(pageFragment);
+  const items = (values: string[]) => "<ul>" + values.map((value) => "<li>" + e(value) + "</li>").join("") + "</ul>";
+  const gaps = clauses.map((r) => [r.source_file, "п. " + (r.section_id || "?"), r.reason].filter(Boolean).join(" · "));
+  const notes = pages.map((r) => [r.source_file, r.section_id?.replace("page-", "страница ")].filter(Boolean).join(" · "));
+  return comparisonSummary(report) + '<h3>Карточек сравнения: 0</h3><p>' + e(coverage?.empty_reason || "В этом прогоне нет сопоставимых требований.") + '</p>'
+    + (facts.length ? '<h3>Что прочитано</h3>' + facts.join("") : "")
+    + (coverage?.reconstructed ? "<p>Разбор восстановлен из сохранённых оригиналов на дату этой сверки.</p>" : "")
+    + (gaps.length ? "<details open><summary>Неразобранные пункты (" + gaps.length + ")</summary>" + items(gaps) + "</details>" : "")
+    + (notes.length ? "<details><summary>Полностраничные фрагменты без отдельного вывода (" + notes.length + ")</summary>" + items(notes) + "</details>" : "")
+    + (report.warnings.length ? "<details><summary>Ограничения сверки</summary>" + items(report.warnings) + "</details>" : "");
+}
+
+function comparisonSummary(report: Diagnostic) {
+  const c = report.comparison;
+  if (!c) return "";
+  const summary = c.status !== "ready" ? "Корпус не проверен." : report.retrieval?.warnings.length
+    ? "Корпус подключён. Поиск выполнен частично." : "Сверка с корпусом выполнена.";
+  return "<p>" + summary + " В загрузке: " + c.uploads.length + ", в публикации корпуса: " + c.corpus_files.length + ".</p>";
+}
+
 export function diagnostics(report: Diagnostic) {
   const notes = [
     ...report.warnings,
@@ -112,11 +154,11 @@ export function diagnostics(report: Diagnostic) {
     ),
   ];
   if (report.coverage?.empty_reason) notes.push(report.coverage.empty_reason);
-  return notes.length
+  return comparisonSummary(report) + (notes.length
     ? '<div class="evidence-card"><strong>Ограничения сверки</strong><ul>' +
         notes.map((n) => "<li>" + e(n) + "</li>").join("") +
         "</ul></div>"
-    : "";
+    : "");
 }
 export function changeSummary(c: Change) {
   const before = c.before ? verdictText(c.before) : "Пункта не было";

@@ -26,18 +26,28 @@ export function resetReader() {
   select("#reader-content").textContent = "Здесь появится текст выбранного документа.";
 }
 export function runLabel(run: Snapshot) {
-  const title =
-    run.set_name ||
-    (run.files.some((f) => f.doc_id === "D53")
-      ? "Иней"
-      : run.files.some((f) => f.doc_id === "D17")
-        ? "Кедр"
-        : "Сверка документов");
-  const appendix = run.files.find((f) => f.doc_id === "P84");
+  const title = run.set_name || "Сверка документов";
+  const appendix = title === "Кедр" && run.files.find((f) => f.doc_id === "P84");
   return title + (appendix ? " · P84, ред. " + appendix.version : "");
 }
 function fileLabel(f: SourceFile) {
+  if (f.collection) return (f.collection === "upload" ? "Загрузка · " : "Корпус · ") + (f.original_name || f.name);
   return f.doc_id ? docTitle(f.doc_id) : f.name;
+}
+function pdfOrigin(file: SourceFile) {
+  if (!/\.pdf$/i.test(file.name)) {
+    return "";
+  }
+  const url = file.source_url;
+  const source = url && /^https?:\/\//i.test(url)
+    ? `<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(url)}</a>`
+    : e(url || "не указан");
+  const origin = file.provenance_kind === "corpus" ? "Совпадение с оригиналом из корпуса"
+    : file.provenance_kind === "user" ? "Данные указал пользователь" : "";
+  return `<dl class="pdf-origin">${origin ? "<dt>Происхождение</dt><dd>" + origin + "</dd>" : ""}
+    ${file.title ? "<dt>Название источника</dt><dd>" + e(file.title) + "</dd>" : ""}
+    <dt>URL источника</dt><dd>${source}</dd>
+    <dt>Время получения</dt><dd>${e(file.observed_at || "не указано")}</dd></dl>`;
 }
 function library(run: Snapshot) {
   select("#file-count").textContent = String(run.files.length);
@@ -146,7 +156,7 @@ export async function openDocument(
       .join("");
     const related = point && forPoint(point)?.finding;
     pane.innerHTML = `<article class="reader-sheet"><div class="paper-meta">${e(f.name)} · Редакция ${e(f.version || "не указана")}</div>
-      <h3>${e(fileLabel(f))}</h3>${related ? '<p class="paper-explanation">' + e(explainFinding(related)) + "</p>" : ""}
+      <h3>${e(fileLabel(f))}</h3>${pdfOrigin(f)}${related ? '<p class="paper-explanation">' + e(explainFinding(related)) + "</p>" : ""}
       ${blocks || "<blockquote>" + e(raw || "Откройте оригинал для просмотра.") + "</blockquote>"}
       <a class="source-download" href="/api${sourcePath(run.run_id, f.name)}" download>Скачать оригинал</a></article>`;
     if (from) {

@@ -1,7 +1,8 @@
+import { openUpload } from "./upload";
 import * as api from "./agent";
 import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
 import { highlightedQuote, highlightedProposal } from "./highlight";
-import { citationLabel, docTitle, explainFinding, findingAddress, target } from "./presentation";
+import { citationLabel, changeSummary, emptyReport, docTitle, explainFinding, findingAddress, target } from "./presentation";
 import { runLabel } from "./reader";
 import { escapeHtml as e, select } from "./ui";
 
@@ -106,6 +107,7 @@ function findingRow(run: api.Snapshot, f: api.Finding) {
     }
     ${c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предложение агента</span><p>${highlightedProposal(c.proposal, f.type)}</p></div>` : ""}
     <p class="case-reason">${e(explainFinding(f))}</p>
+    ${f.expert_review?.required && f.expert_review.question ? `<p class="expert-question">Вопрос эксперту. ${e(f.expert_review.question)}</p>` : ""}
     ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}
     ${last ? `<p class="saved-choice">Решение редактора · <strong>${e(decisionLabels[last.action])}</strong>${last.action === "modified" ? "<br>" + e(last.after_text) : ""}</p>` : ""}
     ${draft ? wordingForm(c, last) : c ? toolsFor(run, c) : ""}</article>`;
@@ -140,11 +142,13 @@ function render() {
     );
     list.innerHTML = rows.length
       ? rows.map((f) => findingRow(run, f)).join("")
-      : '<p class="results-empty">' +
-        (run.report.findings.length
-          ? 'Нет пунктов с таким сочетанием фильтров.</p><button type="button" data-review="clear">Сбросить фильтры</button>'
-          : "В этом прогоне нет проверенных пунктов.</p>");
+      : run.report.findings.length
+        ? '<p class="results-empty">Нет пунктов с таким сочетанием фильтров.</p><button type="button" data-review="clear">Сбросить фильтры</button>'
+        : emptyReport(run.report);
     status.textContent = "Показано пунктов: " + rows.length + " из " + run.report.findings.length;
+    const llm = run.report.llm_extraction;
+    if (llm?.provider) status.textContent +=
+      ` · DeepSeek: запросов — ${llm.calls}, пунктов с проверенными полями — ${llm.verified?.length ?? 0}`;
   }
   if (run.journal.head_id !== run.run_id) status.textContent += " · Архивная редакция";
 }
@@ -182,6 +186,27 @@ export async function openResults(run: api.Snapshot) {
   journalReady = false;
   select("#results-pack").textContent =
     runLabel(run) + " · " + run.analysis_date.split("-").reverse().join(".");
+  const comparison = run.report.comparison;
+  const summary = select("#comparison-summary");
+  summary.hidden = !comparison;
+  const searchWarnings = run.report.retrieval?.warnings || [];
+  summary.textContent = comparison ? (comparison.status !== "ready" ? "Корпус не проверен."
+    : searchWarnings.length ? "Корпус подключён. Поиск выполнен частично." : "Сверено с корпусом.")
+    + " В загрузке: " + comparison.uploads.length + ", в публикации: " + comparison.corpus_files.length + "."
+    + " " + [...new Set([...searchWarnings, ...run.report.warnings.filter(w => /e5|bm25|корпус|индекс/i.test(w))])].join(" ") : "";
+  const changes = select("#revision-comparison");
+  changes.hidden = !comparison || !run.parent_run_id;
+  if (!changes.hidden && run.parent_run_id) {
+    const parent = run.parent_run_id;
+    select("#revision-changes").innerHTML = run.cards.filter(card => card.reason).map(card =>
+      changeSummary(card) + ([[card.before, parent, "Было"], [card.after, run.run_id, "Стало"]] as const)
+        .map(([finding, id, label]) => finding ? "<strong>" + label + "</strong><p>" + e(finding.reason) + "</p>"
+          + finding.evidence.map(ev => `<blockquote>${e(ev.quote)}</blockquote><a href="/api${e(api.sourcePath(id, ev.source_file || ev.doc_id))}" download>${e(ev.source_file || ev.doc_id)} · ${e(ev.section_id)}</a>`).join("") : "")
+        .join("")).join("") || "Выводы по проверенным пунктам не изменились.";
+  }
+  const revision = select<HTMLButtonElement>("#results-revision");
+  revision.hidden = !comparison || run.journal.head_id !== run.run_id;
+  revision.onclick = () => openUpload(run);
   const link = new URL(location.href);
   link.search = "";
   link.searchParams.set("run", run.run_id);

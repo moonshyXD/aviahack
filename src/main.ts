@@ -1,6 +1,7 @@
 import { z } from "zod";
 import * as api from "./agent";
 import { bindResults, openResults } from "./results";
+import { openUpload } from "./upload";
 import { prepareDecision, saveDecision, decisionLabels } from "./editorial";
 import { cedar, frost, nextAppendix, type Sample } from "./fixtures";
 import {
@@ -8,6 +9,7 @@ import {
   changeSummary,
   choices,
   diagnostics,
+  emptyReport,
   docTitle,
   findingCard,
   months,
@@ -38,6 +40,9 @@ import {
 } from "./ui";
 
 const storageKey = "lumo-editor-session-v1";
+const route = new URLSearchParams(location.search);
+const requestedRun = route.get("run");
+const demoMode = route.get("demo") === "1" && !requestedRun;
 const stateSchema = z.object({
   opened: z.boolean(),
   active: z.uuid().optional(),
@@ -56,7 +61,7 @@ function readSession(): Session {
     return empty();
   }
 }
-let session = readSession();
+let session = demoMode ? readSession() : empty();
 let sharedRun: api.Snapshot | undefined;
 const runs = new Map<string, api.Snapshot>();
 let proposed: api.Preview | undefined;
@@ -109,6 +114,10 @@ function commands(...buttons: string[]) {
 }
 function activateRun(run: api.Snapshot) {
   select("#open-results").hidden = false;
+  if (sharedRun && sharedRun.run_id !== run.run_id) {
+    sharedRun = run;
+    history.replaceState(null, "", "?chat=1&run=" + encodeURIComponent(run.run_id));
+  }
   if (!sharedRun && session.active !== run.run_id) {
     retry = undefined;
     retire(
@@ -125,7 +134,7 @@ function activateRun(run: api.Snapshot) {
     session.active = run.run_id;
     save();
   }
-  select("#set-caption").textContent = "Учебный комплект · " + runLabel(run);
+  select("#set-caption").textContent = (sharedRun ? "Комплект · " : "Учебный комплект · ") + runLabel(run);
 }
 function showRun(run: api.Snapshot) {
   activateRun(run);
@@ -154,7 +163,7 @@ async function perform(label: string, job: Job) {
   } catch (error) {
     if (owner.signal.aborted) return;
     const message = error instanceof Error ? error.message : "Не удалось завершить запрос.";
-    if (error instanceof api.RequestError && error.status === 409 && session.base) {
+    if (demoMode && error instanceof api.RequestError && error.status === 409 && session.base) {
       proposed = undefined;
       retire("publish", "cancel-preview");
       agentSays(
@@ -169,7 +178,8 @@ async function perform(label: string, job: Job) {
         "<h2>Не удалось завершить запрос</h2><p>" +
           e(message) +
           "</p>" +
-          commands(action("retry", "Повторить запрос", true), action("restart", "Начать заново")),
+          commands(action("retry", "Повторить запрос", true),
+            !demoMode && !currentRun() ? action("upload", "Загрузить свой комплект") : action("restart", "Начать заново")),
       );
     }
   } finally {
@@ -182,7 +192,8 @@ async function perform(label: string, job: Job) {
 }
 function nextActions(run: api.Snapshot, f: api.Finding) {
   const decision = api.lastDecision(run, f.case_id);
-  if (sharedRun) return commands(action("results", "Результаты сверки", true));
+  if (sharedRun) return commands(action("results", "Результаты сверки", true),
+    ...(run.report.comparison ? [action("upload-revision", "Загрузить новую редакцию")] : []));
   if (run.run_id === session.frost) {
     return commands(
       ...(decision?.action !== "referred"
@@ -208,9 +219,8 @@ function report(run: api.Snapshot) {
   const warnings = diagnostics(run.report);
   if (!f) {
     agentSays(
-      "<h2>Сверка завершена</h2><p>Агент не вернул пунктов для проверки.</p>" +
-        warnings +
-        commands(action("files", "Посмотреть документы")),
+      "<h2>Сверка завершена</h2>" + emptyReport(run.report) +
+        commands(action("files", "Посмотреть документы"), ...(run.report.comparison ? [action("upload-revision", "Загрузить новую редакцию")] : [])),
     );
     return;
   }
@@ -253,7 +263,7 @@ function report(run: api.Snapshot) {
   );
 }
 function analyzeCedar() {
-  if (session.base || controller) return;
+  if (!demoMode || session.base || controller) return;
   void perform("Сверяю инструкцию, регламент и приложение…", async (signal) => {
     const ref = await api.createSet("Кедр", cedar, operation("cedar"), signal);
     const run = await remember(ref.run_id, signal);
@@ -488,6 +498,10 @@ function showFiles() {
     select("#library-list").querySelector<HTMLElement>("button")?.focus();
     return;
   }
+  if (!demoMode) {
+    openUpload();
+    return;
+  }
   const options = cedar
     .map(
       (file, i) =>
@@ -499,7 +513,7 @@ function showFiles() {
     "Комплект «Кедр»",
     '<p class="dialog-copy">Инструкция задаёт срок проверки. Регламент и приложение помогут проверить, какой срок действует для исполнения Б. Эти три файла поступят агенту при сверке.</p>' +
       options +
-      commands(action("attach", "Прикрепить 3 документа", true)),
+      commands(action("attach", "Прикрепить 3 документа", true), action("upload", "Загрузить свой комплект")),
   );
 }
 function showSample(sample: Sample) {
@@ -512,19 +526,11 @@ function showSample(sample: Sample) {
       action("files", "К списку файлов"),
   );
 }
-function about() {
-  openDialog(
-    "Lumo · Сборщик правок",
-    "Как пройти демо",
-    '<p class="dialog-copy">Спросите Lumo, как часто проверять «Кедр». Python-агент сверит три учебных файла. В ответе можно открыть цитату и сохранить своё решение, а затем проверить новую редакцию приложения.</p><p class="dialog-copy">Во втором комплекте, «Иней», одного документа не хватает. Вопрос эксперту сохраняется в журнале сверки на сервере.</p>' +
-      action("close", "К первому вопросу"),
-  );
-}
 function restart() {
   sharedRun = undefined;
-  const url = new URL(location.href);
-  url.searchParams.delete("run");
-  history.replaceState(null, "", url);
+  const homeUrl = new URL(".", location.href);
+  if (demoMode) homeUrl.searchParams.set("demo", "1");
+  history.replaceState(null, "", homeUrl);
   select("#open-results").hidden = true;
   controller?.abort();
   controller = null;
@@ -535,17 +541,30 @@ function restart() {
   save();
   runs.clear();
   alerts = [];
+  select("#set-caption").textContent = "Документы для сверки";
   resetReader();
   renderAlerts();
   resetShell();
 }
 function confirmRestart() {
   openDialog(
-    "Учебное демо",
+    "Lumo",
     "Начать новый диалог?",
     '<p class="dialog-copy">Начнётся новый диалог. Опубликованные сверки и журнал решений останутся на сервере.</p>' +
       commands(action("reset", "Начать сначала", true), action("close", "Продолжить диалог")),
   );
+}
+function openCurrentCorpus(question: string) {
+  void perform("Открываю текущий корпус документов…", async (signal) => {
+    const ref = await api.loadCurrentCorpus(signal);
+    const run = await remember(ref.run_id, signal);
+    signal.throwIfAborted();
+    sharedRun = run;
+    history.replaceState(null, "", "?chat=1&run=" + encodeURIComponent(run.run_id));
+    showRun(run);
+    await replyInRun(run, question, signal);
+    void refreshNotices();
+  });
 }
 function answer(text: string) {
   if (controller) return;
@@ -556,6 +575,10 @@ function answer(text: string) {
   }
   const run = currentRun();
   if (!run) {
+    if (!demoMode) {
+      openCurrentCorpus(text);
+      return;
+    }
     if (/срок|свер|сравн|инструкц|документ|прове[рь]|кедр|месяц/i.test(text)) {
       analyzeCedar();
       return;
@@ -566,18 +589,64 @@ function answer(text: string) {
     );
     return;
   }
+  void replyInRun(run, text);
+}
+async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal) {
+  if (/оригинал|исходник|прочита[йть]|откр(?:ой|ыть).*файл|покажи.*страниц/i.test(text)) {
+    const query = text.toLowerCase();
+    const matches = run.files.filter(file => [file.name, file.original_name, file.doc_id, file.title,
+      file.doc_id?.match(/\d{4}-\d{4}(?:R\d+)?/i)?.[0]]
+      .some(value => value && query.includes(value.toLowerCase())));
+    const selected = matches.length === 1 ? matches[0] : run.files.length === 1 ? run.files[0] : undefined;
+    if (!selected) {
+      agentSays("<p>Выберите исходный файл этой сверки.</p>" + fileButtons(run, matches.length ? matches : run.files));
+      return;
+    }
+    const number = query.match(/(?:страниц[а-я]*|стр\.|page)\s*(\d+)/i)?.[1];
+    const read = async (active: AbortSignal) => {
+      const result = await api.originalExcerpt(run.run_id, selected.name, number ? Number(number) : undefined, active);
+      active.throwIfAborted();
+      const address = selected.name + (result.page ? " · стр. " + result.page : "");
+      agentSays("<p>" + e(address) + "</p><blockquote>" + e(result.text || "В оригинале нет извлекаемого текста.") +
+        "</blockquote>" + (result.truncated ? "<p>Показаны первые 16 000 символов.</p>" : "") +
+        '<a href="/api' + e(api.sourcePath(run.run_id, selected.name)) + '" download>Скачать оригинал</a>');
+    };
+    if (signal) await read(signal);
+    else await perform("Читаю исходный документ…", read);
+    return;
+  }
+  const greeting = /^(?:привет(?:ствую)?|здравствуй(?:те)?|добрый (?:день|вечер)|доброе утро|hello)[!,.\s]*$/i.test(text.trim());
+  const documentList = /(?:какие|покажи(?:те)?|перечисли(?:те)?|список)\s+(?:есть\s+|все\s+)?(?:документ|файл|источник)|что (?:есть )?в (?:корпусе|комплекте)|^(?:документы|файлы|источники)[?.!\s]*$/i.test(text.trim());
+  if (!demoMode && (!text || greeting || documentList)) {
+    const uploads = run.report.comparison?.uploads;
+    const files = uploads ? run.files.filter(file => uploads.includes(file.name)) : run.files;
+    const date = run.analysis_date.split("-").reverse().join(".");
+    agentSays(
+      "<p>" + (greeting ? "Здравствуйте! " : "") + "Открыт комплект «" + e(runLabel(run)) +
+      "». " + (uploads ? "Загружено файлов: " : "Файлов: ") + files.length + ". Дата сверки — " + e(date) + ".</p>" +
+      (documentList ? fileButtons(run, files.slice(0, 5)) : "") +
+      commands(action("files", "Все документы"), action("results", "Результаты сверки")),
+    );
+    return;
+  }
   const address = text.match(/\b[A-Z]+\d+\/\d+(?:\.\d+)*/i)?.[0];
   const f = address
     ? run.report.findings.find((item) => item.case_id.toLowerCase() === address.toLowerCase())
     : primary(run);
   if (address && !f) {
     agentSays(
-      "<p>В открытой сверке нет пункта " + e(address) + ". Выберите его комплект в списке документов.</p>",
+      "<p>В результатах сверки «" + e(runLabel(run)) + "» нет пункта " + e(address) +
+      ". Можно открыть оригинал и посмотреть текст пункта.</p>" + commands(action("files", "Все документы")),
     );
     return;
   }
   if (!f) {
-    report(run);
+    if (demoMode) report(run);
+    else agentSays(
+      "<h2>Сверка комплекта «" + e(runLabel(run)) + "»</h2><p>" +
+      e(run.report.coverage?.empty_reason || "Агент не нашёл требований, которые можно сопоставить.") + "</p>" +
+      commands(action("results", "Результаты сверки"), action("files", "Все документы")),
+    );
     return;
   }
   const explain = /почему|эксперт|оценк|индекс|балл|порог|основан|скоринг/i.test(text);
@@ -588,7 +657,7 @@ function answer(text: string) {
       ? "<p>По этим ссылкам откроются пункты именно той редакции, которую проверил агент.</p>"
       : /срок|провер|месяц|сверк/i.test(text)
         ? findingCard(f, run.run_id)
-        : "<p>В этом чате можно посмотреть срок из текущей сверки, спросить, почему нужен эксперт, или открыть пункт документа.</p>";
+        : "<p>Можно посмотреть результаты сверки, узнать основание правки или открыть исходный пункт документа.</p>";
   if (explain || citations) body += sourceButtons(run.run_id, f.evidence);
   if (f !== primary(run)) {
     agentSays(body);
@@ -597,10 +666,17 @@ function answer(text: string) {
   retire("accept", "refer", "preview", "frost", "publish");
   agentSays(body + nextActions(run, f));
 }
+function fileButtons(run: api.Snapshot, files: api.SourceFile[]) {
+  const buttons = files.map(file =>
+    `<button type="button" class="cite" data-run="${e(run.run_id)}" data-doc="${e(file.name)}"><span class="cite-label">${e(file.name)}</span></button>`
+  );
+  return '<div class="citations">' + buttons.join("") + "</div>";
+}
 function start(text: string) {
   if (session.opened) return;
   session.opened = true;
   save();
+  history.replaceState(null, "", demoMode ? "?demo=1&chat=1" : "?chat=1");
   openChat();
   answer(text);
 }
@@ -620,12 +696,13 @@ async function restore(signal: AbortSignal) {
     );
 }
 const actions: Record<string, () => void> = {
+  upload: () => openUpload(),
+  "upload-revision": () => { const run = currentRun(); if (run) openUpload(run); },
   results: () => {
     const run = currentRun();
     if (run) void openResults(run);
   },
   files: showFiles,
-  about,
   attach: () => {
     select("#attach-label").textContent = "3 документа";
     dialog.close();
@@ -670,7 +747,7 @@ document.addEventListener("click", (event) => {
   else if (d.run && d.doc) {
     const run = runs.get(d.run);
     if (!run) return;
-    if (run.run_id !== session.active) {
+    if (run.run_id !== currentRun()?.run_id) {
       if (controller) return;
       activateRun(run);
       report(run);
@@ -729,7 +806,6 @@ bindResults(savedInChat, (run, ev, caseId) => {
     { caseId, evidence: ev },
   );
 });
-const requestedRun = new URLSearchParams(location.search).get("run");
 if (requestedRun) {
   openChat(false);
   void perform("Открываю сохранённую сверку…", async (signal) => {
@@ -738,11 +814,21 @@ if (requestedRun) {
     signal.throwIfAborted();
     sharedRun = run;
     showRun(run);
-    report(run);
-    void openResults(run);
+    if (route.get("chat") === "1") {
+      replyInRun(run, "");
+    } else {
+      report(run);
+      void openResults(run);
+    }
+    void refreshNotices();
   });
-} else if (session.opened) {
+} else if (!demoMode && route.get("chat") === "1") {
+  openChat(false);
+  openCurrentCorpus("");
+} else if (demoMode && route.get("chat") === "1" && session.opened) {
   openChat(false);
   void perform("Открываю сохранённые результаты сверки…", restore);
-} else if (new URLSearchParams(location.search).get("preview") === "chat")
-  start("Какой срок проверки у «Кедра»?");
+} else {
+  session = empty();
+  if (route.get("preview") === "chat") start(demoMode ? "Какой срок проверки у «Кедра»?" : "Какие документы в корпусе?");
+}
