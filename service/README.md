@@ -109,6 +109,10 @@ python3 -m service.export_report corpus-run.json exports --manifest open-snapsho
 
 Релиз из `dev` собирает `service/Dockerfile.hybrid`. API и процесс анализа обращаются к одному внутреннему сервису BGE-M3. Поиск по реестру читает индекс через `corpus-reader`. Для чтения оригиналов у API есть отдельная учётная запись MinIO с правом `GetObject` на `aviation-corpus/originals/sha256/*`.
 
+По умолчанию поиск и сверка используют текущую публикацию `aviation-corpus-fragments`. Чтобы искать по всем редакциям отдельного индекса через `/api/corpus/search`, укажите его физическое имя в `SITES_SEARCH_PUBLICATION` в окружении API. Индекс должен содержать векторы BGE-M3. Поле `latest_observed` показывает, относится ли результат к последнему наблюдению. Комплект для сверки читает исходный алиас. После пересоздания API проверьте идентификаторы публикаций в ответах поиска и `/api/corpus/current`.
+
+Если на сервере установлен `/var/lib/lumo-corpus/compose.storage.yaml`, скрипт выпуска подключает его последним файлом Compose. На стенде Росавиации он задаёт восстановленные тома PostgreSQL, MinIO и Elasticsearch и подключает учётную запись чтения оригиналов.
+
 Порядок установки и обновления публикации:
 
 1. В окружении гибридного образа запустите `python -m ops.corpus_replica export SNAPSHOT` из checkout. Задайте `CORPUS_ADMIN_SEARCH_URL`, `SITES_S3_URL`, `SITES_BUCKET` и учётную запись чтения исходного S3. Экспорт сохраняет физическое имя публикации, mapping, векторы и оригиналы.

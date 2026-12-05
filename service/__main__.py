@@ -19,7 +19,7 @@ def configured_corpus():
         from .sites_corpus import SitesCorpus
         client = get_session().create_client("s3", endpoint_url=os.environ["SITES_S3_URL"], region_name="us-east-1",
                                              config=Config(connect_timeout=4, read_timeout=12, retries={"max_attempts": 2}))
-        return SitesCorpus(search, client, os.environ["SITES_BUCKET"])
+        return SitesCorpus(search, client, os.environ["SITES_BUCKET"], os.getenv("SITES_SEARCH_PUBLICATION"))
     return None
 
 

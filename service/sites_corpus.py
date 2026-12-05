@@ -15,10 +15,13 @@ class SitesCorpus:
     alias = "aviation-corpus-fragments"
     byte_limit = 48 * 1024**2
 
-    def __init__(self, search_url, s3, bucket):
+    def __init__(self, search_url, s3, bucket, search_publication=None):
+        if search_publication is not None and not re.fullmatch(self.alias + "-[0-9a-f]{32}", search_publication):
+            raise ValueError("Invalid SITES_SEARCH_PUBLICATION")
         self.search_url = search_url.rstrip("/")
         self.s3 = s3
         self.bucket = bucket
+        self.search_publication = search_publication
 
     def _query(self, path, body=None):
         data = json.dumps(body).encode() if body is not None else None
@@ -46,12 +49,14 @@ class SitesCorpus:
         import requests
         from corpus_mcp.production import VARIANT
 
-        publication = self.publication()
+        publication = self.search_publication or self.publication()
         try:
-            keys = self.retrieval.search_ids(publication, query, 10, variant=VARIANT)
+            keys = self.retrieval.search_ids(publication, query, 10, variant=VARIANT,
+                                             latest_only=self.search_publication is None)
             rows = self.retrieval.catalog.query(publication, {
                 "size": len(keys), "query": {"ids": {"values": keys}},
-                "_source": ["doc_id", "edition_key", "locator_key", "address", "source_filename", "source_url", "text"],
+                "_source": ["doc_id", "edition_key", "locator_key", "address", "source_filename", "source_url",
+                            "latest_observed", "observed_at", "text"],
             }) if keys else []
         except (ValueError, RuntimeError, OSError, requests.RequestException) as error:
             raise Unavailable("Поиск по текущей публикации реестра недоступен.") from error

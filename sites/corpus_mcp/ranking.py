@@ -82,7 +82,7 @@ class Retrieval:
         ids = self.search_ids(generation, query, limit, variant, document)
         return [members[key] for key in ids]
 
-    def search_ids(self, generation, query, limit, variant=None, document=None):
+    def search_ids(self, generation, query, limit, variant=None, document=None, *, latest_only=True):
         text = query.strip()
         if not 1 <= limit <= 50 or not 1 <= len(text) <= 1000:
             raise ValueError("Invalid limit or query")
@@ -91,7 +91,7 @@ class Retrieval:
         if variant not in ALL_CONFIGS:
             raise ValueError("Unknown search configuration")
         exact = re.fullmatch(r"(\d{4}-\d{4})(R\d+)?\s+(?:page|стр\.?|страница)\s+(\d+)", text, re.I)
-        filters = [{"term": {"latest_observed": True}}]
+        filters = [{"term": {"latest_observed": True}}] if latest_only else []
         if document:
             filters.append({"term": {"doc_id": document}})
         if exact and not variant.endswith("_unrouted"):

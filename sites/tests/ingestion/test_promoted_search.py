@@ -37,3 +37,10 @@ class PublishedSearchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no BGE-M3"):
             self.search.search("old", "interval", 10, variant=VARIANT)
         self.search.dense_encoder.encode.assert_not_called()
+
+    def test_pinned_archive_can_return_an_earlier_observation(self):
+        self.catalog.query.return_value = [{"_id": "archived"}]
+        result = self.search.search_ids("pinned", "2025-0205 page 4", 10, latest_only=False)
+        self.assertEqual(result, ["archived"])
+        filters = self.catalog.query.call_args.args[1]["query"]["bool"]["filter"]
+        self.assertEqual(filters, [{"term": {"doc_id": "2025-0205"}}, {"term": {"locator_key": "page:4"}}])
