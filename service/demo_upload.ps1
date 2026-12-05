@@ -7,12 +7,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $baseUrl = 'http://127.0.0.1:5188'
 if ($Folder) {
-    $paths = @(Get-ChildItem -LiteralPath $Folder -File -Filter '*.txt' | Sort-Object Name | ForEach-Object FullName)
+    $paths = @(Get-ChildItem -LiteralPath $Folder -File | Where-Object { $_.Extension -in '.txt', '.md' } | Sort-Object Name | ForEach-Object FullName)
 } else {
     Add-Type -AssemblyName System.Windows.Forms
     $picker = New-Object System.Windows.Forms.OpenFileDialog
-    $picker.Title = 'Lumo - select all TXT files for one analysis'
-    $picker.Filter = 'TXT files (*.txt)|*.txt'
+    $picker.Title = 'Lumo - select TXT or Markdown files for one analysis'
+    $picker.Filter = 'Text and Markdown files (*.txt;*.md)|*.txt;*.md'
     $picker.Multiselect = $true
     try {
         if ($picker.ShowDialog() -ne 'OK') { return }
@@ -21,7 +21,7 @@ if ($Folder) {
         $picker.Dispose()
     }
 }
-if ($paths.Count -eq 0) { throw 'Select at least one TXT file.' }
+if ($paths.Count -eq 0) { throw 'Select at least one TXT or Markdown file.' }
 
 $files = @(foreach ($path in $paths) {
     @{

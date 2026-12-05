@@ -38,6 +38,28 @@ class DocumentAdaptersTest(unittest.TestCase):
         self.assertEqual(process.returncode, 0, process.stderr)
         return json.loads(process.stdout)
 
+    def test_markdown_and_text_with_same_stem_keep_source_citations(self):
+        basis = self.write("проверка.txt", "Регламент РТ-13\nОбъект: упор\n1) Толщина не менее 8 мм.")
+        instruction = self.root / "проверка.MD"
+        body = "# Инструкция ИН-17\r\nОбъект: упор\r\n1) Толщина 2 мм согласно регламенту РТ-13."
+        instruction.write_bytes(body.encode("cp1251"))
+        finding, = self.cli("analyze", self.root)["findings"]
+        self.assertEqual(finding["verdict"], "conflict")
+        sources = {basis.name: basis.read_text(), instruction.name: body}
+        self.assertEqual({e["source_file"] for e in finding["evidence"]}, set(sources))
+        for evidence in finding["evidence"]:
+            self.assertIn(evidence["quote"], sources[evidence["source_file"]])
+
+    def test_markdown_list_keeps_repeated_numbers_and_literal_text(self):
+        md = self.write("заметки.md", "# Заметки\n1. **первый**\n1. Второй [пункт](место)")
+        txt = self.write("заметки.txt", "Текст без номера")
+        record, warnings = document_record(md)
+        self.assertEqual(warnings, [])
+        self.assertNotEqual(record["doc_id"], document_record(txt)[0]["doc_id"])
+        sections = record["sections"]
+        self.assertEqual(len(sections), len({row["section_id"] for row in sections}))
+        self.assertEqual([row["text"] for row in sections], ["# Заметки", "**первый**", "Второй [пункт](место)"])
+
     def test_metadata_and_exact_multiline_quote(self):
         statement = "Зазор насоса Н-07 не должен\r\nпревышать 0,15 см согласно регламенту РТ-13 (ред. 3)."
         claims = self.claims("Инструкция И-98\r\nРедакция: 2\r\n2.7. " + statement)

@@ -200,8 +200,8 @@
           <label id="replace-field" hidden>Изменение комплекта<select id="replace-file"></select></label>
           <label>Дата анализа<input id="upload-date" type="date" required></label>
           <label class="upload-picker"><span class="picker-glyph icon" data-icon="upload" aria-hidden="true"></span>
-            <span>Выбрать файлы</span><input id="upload-files" type="file" multiple accept=".txt,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
-          <p id="upload-limits">До 32 файлов TXT, PDF или DOCX, всего до 16 МиБ. Проверим их между собой и с документами общего корпуса. При неясном сроке сервис может передать фрагмент документа в DeepSeek.</p>
+            <span>Выбрать файлы</span><input id="upload-files" type="file" multiple accept=".txt,.md,.pdf,.docx" aria-describedby="upload-limits upload-file-status"></label>
+          <p id="upload-limits">До 32 файлов TXT, Markdown (.md), PDF или DOCX, всего до 16 МиБ. Проверим их между собой и с документами общего корпуса. При неясном сроке сервис может передать фрагмент документа в DeepSeek.</p>
           <p id="upload-file-status" role="status"></p>
           <ul id="upload-list" aria-label="Выбранные файлы"></ul>
           <button type="submit" class="action primary" id="upload-submit" disabled>Проверить набор</button>

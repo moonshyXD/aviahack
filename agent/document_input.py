@@ -41,6 +41,7 @@ DOCUMENT_TYPES = {
     "положение": ("general", 0), "технологическая карта": ("instruction", 0), "приложение": ("exception", 0),
     "дополнение": ("exception", 0), "протокол": ("general", 0),
 }
+MARKDOWN_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+", re.M)
 TYPES = "|".join(sorted(DOCUMENT_TYPES, key=len, reverse=True))
 TITLE = re.compile(rf"^(?:(?:тип(?: документа)?|вид(?: документа)?|документ|название(?: документа)?|наименование(?: документа)?)\s*:\s*)?(?:(?:рабочая|технологическая|эксплуатационная|техническая|технический|отраслевой|государственный)\s+)?(?P<kind>{TYPES})\b", re.I)
 CODE = r"(?:[A-ZА-ЯЁ]{1,12}(?:[-‑–/][A-Za-zА-Яа-яЁё0-9]+)+(?:\.\d+)*|[A-ZА-ЯЁ]{1,8}\d+(?:\.\d+)*)"
@@ -96,7 +97,7 @@ def read_pdf(path: Path) -> tuple[str, list[str]]:
 
 def read_text(path: Path) -> tuple[str, list[str]]:
     suffix = path.suffix.lower()
-    if suffix == ".txt":
+    if suffix in {".txt", ".md"}:
         data = path.read_bytes()
         warnings = []
         if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
@@ -107,7 +108,7 @@ def read_text(path: Path) -> tuple[str, list[str]]:
             except UnicodeDecodeError:
                 text = data.decode("cp1251")
                 if not re.search(r"[А-Яа-яЁё]", text):
-                    raise ValueError(f"{path.name}: неизвестная кодировка TXT.")
+                    raise ValueError(f"{path.name}: неизвестная кодировка текстового файла.")
                 warnings.append(f"{path.name}: текст прочитан в Windows-1251.")
         if re.search(r"[\x00-\x08\x0e-\x1f\x7f-\x9f]", text):
             raise ValueError(f"{path.name}: управляющие байты в текстовом файле.")
@@ -116,7 +117,7 @@ def read_text(path: Path) -> tuple[str, list[str]]:
         return read_docx(path), []
     if suffix == ".pdf":
         return read_pdf(path)
-    raise ValueError(f"{path.name}: поддерживаются TXT, DOCX, PDF и снимок JSON.")
+    raise ValueError(f"{path.name}: поддерживаются TXT, Markdown (.md), DOCX, PDF и снимок JSON.")
 
 
 def title_id(suffix: str) -> str:
@@ -154,8 +155,9 @@ def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]
                   amendment_base="", removed=(), retained=(), amendment_uncertain=False,
                   role="", priority=0, object_id="", variant="", basis="", heading="", metadata_quotes=[])
     remaining = []
+    markdown = path.suffix.lower() == ".md"
     for i, raw in enumerate(header.splitlines(), 1):
-        line = raw.strip()
+        line = (MARKDOWN_HEADING.sub("", raw) if markdown else raw).strip()
         if not line:
             continue
         title = TITLE.match(line)
@@ -211,7 +213,7 @@ def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]
             fields["metadata_quotes"].append(line)
         if not consumed or (title and re.search(r"\b(?:устанавливает|предписывает|требует)\b", line, re.I)):
             remaining.append((i, raw))
-    fields["doc_id"] = fields["doc_id"] or path.stem
+    fields["doc_id"] = fields["doc_id"] or (path.name if markdown else path.stem)
     return fields, remaining
 
 
@@ -321,10 +323,12 @@ def document_record(path: Path) -> tuple[dict, list[str]]:
 
 def generic_record(path, text, warnings, physical_lines=()):
     header, body_rows, table_headers = split_sections(text, physical_lines)
-    programme = PROGRAMME.search(header) and re.search(r"^основание для сверки:[^\n]*росавиации\b", header, re.I | re.M)
+    markdown = path.suffix.lower() == ".md"
+    programme_header = MARKDOWN_HEADING.sub("", header) if markdown else header
+    programme = PROGRAMME.search(programme_header) and re.search(r"^основание для сверки:[^\n]*росавиации\b", programme_header, re.I | re.M)
     meta, remaining = header_metadata("" if programme else header, path)
     if programme:
-        meta.update(role="ra_programme", heading=header.strip())
+        meta.update(role="ra_programme", heading=programme_header.strip())
         remaining = []
     # A validity period in one clause cannot establish the date of unrelated clauses.
     if meta["version"] and len(body_rows) == 1:
@@ -364,21 +368,26 @@ def generic_record(path, text, warnings, physical_lines=()):
             warnings.append(f"{path.name}, пункт {item['section_id']}: отсутствует текст.")
     if not rows:
         warnings.append(f"{path.name}: в документе отсутствует текст пунктов.")
-    if physical_lines:
-        counts = Counter(row["section_id"] for row in rows)
-        used = set(counts)
-        for row in rows:
+    counts = Counter(row["section_id"] for row in rows)
+    used = set(counts)
+    for position, row in enumerate(rows, 1):
+        if physical_lines:
             page = row["physical_page"]
             last = row.get("end_page", page)
             row["scope_quote"] = f"Page {page}" if page == last else f"Pages {page}–{last}"
-            if counts[row["section_id"]] > 1:
-                serial = 1
-                while f"page-{page}-b{serial}" in used:
-                    serial += 1
-                row["section_id"] = f"page-{page}-b{serial}"
-                used.add(row["section_id"])
-    elif len({row["section_id"] for row in rows}) != len(rows):
-        raise ValueError(f"{path.name}: номер пункта повторяется в одной редакции.")
+        if counts[row["section_id"]] == 1:
+            continue
+        if physical_lines:
+            prefix = f"page-{page}-b"
+        elif markdown:
+            prefix = "блок-"
+        else:
+            raise ValueError(f"{path.name}: номер пункта повторяется в одной редакции.")
+        serial = 1 if physical_lines else position
+        while f"{prefix}{serial}" in used:
+            serial += 1
+        row["section_id"] = f"{prefix}{serial}"
+        used.add(row["section_id"])
     return dict(identity, effective_from=meta["effective_from"], effective_until=meta["effective_until"],
                 amendment_base=meta["amendment_base"], removed=meta["removed"], retained=meta["retained"],
                 amendment_uncertain=meta["amendment_uncertain"], sections=rows), warnings
