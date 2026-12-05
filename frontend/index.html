@@ -7,6 +7,7 @@
   <title>Lumo — Сборщик правок</title>
   <link rel="icon" href="docs/brand/lumo-pillow.webp">
   <link rel="stylesheet" href="wireframe.css">
+  <link rel="stylesheet" href="mobile.css">
   <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
@@ -62,6 +63,7 @@
       </button>
       </div>
       <section id="notices" class="notices" popover="auto" aria-labelledby="notices-title">
+        <button type="button" class="close-btn notice-back" popovertarget="notices" popovertargetaction="hide" aria-label="Назад из уведомлений">←</button>
         <h2 id="notices-title">Уведомления</h2><div id="notice-list"></div>
       </section>
     </div>
