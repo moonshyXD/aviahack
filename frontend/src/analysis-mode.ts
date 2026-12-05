@@ -52,7 +52,7 @@ export function chooseAnalysisMode(start: () => void) {
     status.textContent = "Проверяем, настроен ли ключ…";
     panel.showModal();
     try {
-      const response = await fetch("/api/analysis-modes", { cache: "no-store", signal: AbortSignal.timeout(6000) });
+      const response = await fetch(new URL("/api/analysis-modes", location.origin), { cache: "no-store", signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw new Error();
       const available = (await response.json()).deepseek === true;
       if (ticket !== generation) return;

@@ -29,6 +29,20 @@ test("Первая вкладка запрашивает выбор, отсут�
   assert.equal(await page.locator("#analysis-mode").isVisible(), false);
 });
 
+test("Чат открывается при входе по ссылке с HTTP-логином", async t => {
+  const page = await browser.newPage({ baseURL: origin });
+  t.after(() => page.close());
+  const entry = new URL("/?chat=1", origin);
+  entry.username = "test-reader";
+  entry.password = "fixture";
+  await page.route("**/api/analysis-modes", route => route.fulfill({ json: { template: true, deepseek: true } }));
+  await page.route("**/api/corpus/current", route => route.fulfill({ status: 404, json: {} }));
+  await page.goto(entry.href);
+  await page.getByText("Ключ стенда подключён.").waitFor({ timeout: 5000 });
+  await page.locator("#choose-template").click();
+  await page.locator("#thread").getByText("Загрузите документы для сверки").waitFor({ timeout: 5000 });
+});
+
 // Opt in only on the isolated stack with the synthetic provider response.
 test("Один комплект через оба режима, затем предпросмотр и публикация редакции", {
   skip: process.env.LUMO_MOCK_DEEPSEEK !== "1", timeout: 240_000,

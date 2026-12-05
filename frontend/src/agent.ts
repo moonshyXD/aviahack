@@ -162,7 +162,7 @@ async function request(
 ) {
   let response: Response;
   try {
-    response = await fetch("/api" + path, {
+    response = await fetch(new URL("/api" + path, location.origin), {
       method,
       signal,
       cache: "no-store",
