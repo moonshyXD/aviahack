@@ -17,6 +17,7 @@ test("Проверить набор находит внутреннее расх
   t.after(() => browser.close());
   const page = await browser.newPage({ baseURL: origin });
   await page.goto("/");
+  await page.locator("#choose-template").click();
   await page.locator('#home [data-action="upload"]').click();
   await page.locator("#upload-files").setInputFiles([
     amp(18), file("правило.txt", "Регламент R55\nВерсия: 1\n1. Объект Вал. Интервал контроля: 6 месяцев."),

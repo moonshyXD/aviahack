@@ -68,6 +68,7 @@ async function open(t, run, width = 1440) {
     assert.deepEqual(errors, []);
   });
   await page.goto(origin + "/?run=" + run.run_id);
+  await page.locator("#choose-template").click();
   await page.locator("#results-status").filter({ hasText: "Показано пунктов" }).waitFor();
   return page;
 }

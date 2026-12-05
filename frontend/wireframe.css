@@ -627,3 +627,20 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
 .pdf-origin { margin: 12px 0; }
 .pdf-origin dt { font-weight: 650; }
 .pdf-origin dd { margin: 2px 0 8px; }
+
+.mode-trigger { font: 600 14px/1.1 "Source Sans 3", sans-serif; color: var(--ink); background: white; border: 1px solid #becfe4; border-radius: 10px; min-height: 42px; padding: 6px 12px; cursor: pointer; }
+.mode-panel { width: min(590px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); box-sizing: border-box; padding: clamp(20px, 4vw, 36px); border: 1px solid #bdcfe0; border-radius: 22px; background: #fff; color: var(--ink); }
+.mode-panel h2 { font: 800 clamp(24px, 4vw, 34px)/1.07 Inter, sans-serif; letter-spacing: -.045em; margin: 0 0 8px; }
+.mode-panel p { margin: 0; font: 16px/1.4 "Source Sans 3", sans-serif; color: #435266; }
+.mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 24px 0 14px; }
+.mode-options button { display: grid; align-content: start; gap: 8px; padding: 18px; border: 1px solid #aebfd1; border-radius: 13px; background: #eff8ff; color: var(--ink); text-align: left; cursor: pointer; }
+.mode-options strong { font: 700 20px/1.15 "Source Sans 3", sans-serif; }
+.mode-options span { font: 16px/1.3 "Source Sans 3", sans-serif; }
+.mode-options button:hover:enabled { background: #dbf7e3; border-color: #57a975; }
+.mode-options button:focus-visible, .mode-trigger:focus-visible { outline: 3px solid #185ca3; outline-offset: 3px; }
+.mode-options button:disabled { background: #f3f4f6; color: #56616c; cursor: default; }
+@media (max-width: 650px) {
+  .mast-inner:has(.mode-trigger:not([hidden])) .product-name, .mast-inner:has(.mode-trigger:not([hidden])) .mast-divider { display: none; }
+  .mode-trigger { min-height: 36px; padding: 4px 7px; }
+  .mode-options { grid-template-columns: 1fr; margin-top: 16px; }
+}
