@@ -855,7 +855,7 @@ async function showCoveragePage(button: HTMLButtonElement, run: string, file: st
   button.disabled = true;
   pane.textContent = "Открываю страницу…";
   try {
-    const result = await api.originalExcerpt(run, file, page, AbortSignal.timeout(20000));
+    const result = await api.originalExcerpt(run, file, page, AbortSignal.timeout(60000));
     pane.innerHTML = `${pageReadingNote(result)}<blockquote>${e(result.text)}</blockquote>${result.truncated ? "<p>Показана часть страницы.</p>" : ""}
       <a href="/api${e(api.sourcePath(run, file))}" download>Скачать оригинал</a>`;
   } catch (error) {
