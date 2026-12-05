@@ -25,11 +25,14 @@ _RISK = re.compile(r"\b(?:unless|except|if|when|without|only|whichever|notwithst
                    r"not|never|or|and|instead|prohibited|draft|revoked|superseded|recommended|was|were|"
                    r"до|если|кроме|только|без|ранее|уже|либо|или|и|не|запрещ\w*|отмен\w*|проект\w*|рекоменд\w*|групп\w*)\b", re.I)
 _CLOCK = re.compile(r"\b" + _NUMBER + r"\s+(?:calendar\s+)?(?:days?|months?|hours?|cycles?|день|дня|дней|сут\w*|месяц\w*|час\w*|цикл\w*)\b", re.I)
-# Words outside the cited spans must be semantically neutral. An unaccounted
-# trigger, exception, second action or second clock makes the result unresolved.
-_GLUE = {"the", "a", "an", "is", "has", "shall", "must", "be", "completed", "subject", "to", "takes",
-         "операция", "для", "операции", "предоставляется", "отводится", "укладывается", "в", "составляет",
-         "должна", "должно", "быть", "выполнена", "срок", "на", "установлен"}
+# Validate the grammatical relationship around the verbatim slots. In particular,
+# "LIMIT is subject to ACTION" expresses a condition, not a deadline for ACTION.
+_LINK = (r"(?:has|shall be completed|must be completed|is completed|укладывается в|"
+         r"должна быть выполнена|должно быть выполнено|отводится|предоставляется)")
+_DEADLINE_FRAME = re.compile(
+    r"(?:<action> " + _LINK + r" <limit> <anchor>|"
+    r"<anchor>,? <action> " + _LINK + r" <limit>)\.?"
+)
 _FIELDS = {"status", "action", "object", "limit", "anchor", "conditions"}
 
 
@@ -65,17 +68,14 @@ def verified(section, base, data):
         return None
     if not re.fullmatch(r"[\w -]+", action) or not re.fullmatch(r"[\w -]+", obj) or len(action.split()) > 16:
         return None
-    parts = sorted(spans[k] for k in ("action", "limit", "anchor"))
-    cursor = 0
-    rest = []
-    for start, end in parts:
-        if start < cursor:
+    frame = text
+    last_start = len(text)
+    for (start, end), key in sorted(((spans[k], k) for k in ("action", "limit", "anchor")), reverse=True):
+        if end > last_start:
             return None
-        rest.append(text[cursor:start])
-        cursor = end
-    rest.append(text[cursor:])
-    remainder = " ".join(rest)
-    if re.search(r"[^\w\s,:.\-–—«»“”\"]", remainder) or set(re.findall(r"\w+", normalized(remainder))) - _GLUE:
+        frame = frame[:start] + "<" + key + ">" + frame[end:]
+        last_start = start
+    if not _DEADLINE_FRAME.fullmatch(normalized(frame)):
         return None
     unit = "calendar_month" if limit["u"].endswith(("month", "months")) or limit["u"].startswith("месяц") else "day"
     amount = _WORD_NUMBERS.get(limit["n"], limit["n"])

@@ -136,6 +136,37 @@ class ModelExtractionTests(unittest.TestCase):
         with patch.dict(os.environ, {"DEEPSEEK_API_KEY": ""}):
             self.assertIsInstance(configured_extractor(), GrammarExtractor)
 
+    def test_english_condition_is_not_a_deadline_for_the_conditional_action(self):
+        positive = "calibration of the sensor has an upper limit of 4 days after receipt."
+        fields = dict(status="single", action="calibration of the sensor", object="sensor",
+                      limit="an upper limit of 4 days", anchor="after receipt", conditions=[])
+        (self.docs / "i.txt").write_text("Инструкция I901\nОснование: регламент R901\n1. " + positive)
+        for text, expected in (
+            (positive, "compatible"),
+            ("an upper limit of 4 days after receipt is subject to calibration of the sensor.", "needs_expert"),
+            ('"' + positive + '"', "needs_expert"),
+            (positive.replace(" has ", ". has "), "needs_expert"),
+        ):
+            with self.subTest(text=text):
+                (self.docs / "r.txt").write_text("Регламент R901\n1. " + text)
+                run = self.run_with(ModelExtractor(Stub(lambda _: fields), "test"))
+                self.assertEqual(run.findings()[0].verdict, expected)
+
+    def test_reconstruct_and_current_share_call_budget(self):
+        with mock_api(completion) as (url, calls), patch.dict(os.environ, {
+            "DEEPSEEK_API_KEY": "test-key", "DEEPSEEK_BASE_URL": url
+        }), patch.object(ModelExtractor, "max_calls", 2):
+            # Another date forces another extraction without a stored previous snapshot.
+            args = [str(self.docs), "2026-12-05", str(self.root / "next.json"), "--mode", "deepseek",
+                    str(self.docs), "2026-12-04", str(self.root / "missing.json")]
+            report = analyze(args)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(report["llm_extraction"]["calls"], len(calls))
+            local = analyze([str(self.docs), "2026-12-05", str(self.root / "local.json"), "--mode", "template"])
+            self.assertEqual(local["analysis_mode"], "template")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(local["findings"][0]["verdict"], "needs_expert")
+
     def test_truncated_response_and_authentication_error(self):
         for code, result, why in [(200, {"choices":[{"finish_reason":"length","message":{"content":"{}"}}]}, "invalid_response"),
                                   (200, {"choices":[{"finish_reason":"stop","message":{"content":" "}}]}, "invalid_response"),

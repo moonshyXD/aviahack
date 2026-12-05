@@ -68,8 +68,7 @@ def analyze(args: list[str]) -> dict:
             reused = True
         else:
             old = engine.analyze(snapshot(Path(old_input), old_day))
-            extractor = configured_extractor(mode)
-            engine = Analyzer(knowledge, extractor, ScopeSearch)
+            # Archive reconstruction consumes the same provider budget as the current snapshot.
     source = snapshot(Path(current), day)
     if search_config:
         from .elastic import Elasticsearch
