@@ -40,6 +40,33 @@ def decision_event(row):
     return {**row, **content}
 
 
+class SnapshotSlot:
+    def __init__(self, conn, fingerprint):
+        self.conn = conn
+        self.fingerprint = fingerprint
+
+    def current(self):
+        return self.conn.execute("SELECT index_id,ready,probe_error FROM search_snapshots WHERE fingerprint=%s",
+                                 (self.fingerprint,)).fetchone()
+
+    def reserve(self, generation):
+        self.conn.execute("""INSERT INTO search_snapshots (fingerprint,index_id,ready) VALUES (%s,%s,false)
+                             ON CONFLICT (fingerprint) DO UPDATE SET index_id=EXCLUDED.index_id, ready=false, probe_error=NULL""",
+                          (self.fingerprint, generation))
+
+    def record_probe(self, generation, error):
+        self.conn.execute("""UPDATE search_snapshots SET probe_error=%s
+                             WHERE fingerprint=%s AND index_id=%s AND ready""",
+                          (error, self.fingerprint, generation))
+
+    def publish(self, generation):
+        row = self.conn.execute("""UPDATE search_snapshots SET ready=true
+                                  WHERE fingerprint=%s AND index_id=%s AND NOT ready RETURNING index_id""",
+                                (self.fingerprint, generation)).fetchone()
+        if row is None:
+            raise Conflict("У поискового снимка уже другой владелец сборки.")
+
+
 class Postgres:
     def __init__(self, dsn: str):
         self.dsn = dsn
@@ -51,8 +78,23 @@ class Postgres:
         with self.connection() as conn:
             conn.execute(Path(__file__).with_name("schema.sql").read_text())
 
+    @contextmanager
+    def snapshot_lock(self, fingerprint):
+        # Session lock spans ES work; autocommit makes each ownership transition durable.
+        # Closing our dedicated connection also releases the lock on cancellation or process death.
+        with self.connection() as conn:
+            conn.autocommit = True
+            conn.execute("SELECT pg_advisory_lock(hashtextextended(%s,1))", (fingerprint,))
+            yield SnapshotSlot(conn, fingerprint)
+
+    def snapshot_generation(self, fingerprint):
+        with self.connection() as conn:
+            row = conn.execute("SELECT index_id FROM search_snapshots WHERE fingerprint=%s AND ready AND probe_error IS NULL",
+                               (fingerprint,)).fetchone()
+            return row["index_id"] if row else None
+
     def _operation(self, conn, key, fingerprint):
-        row = conn.execute(f"SELECT {RUN_SUMMARY}, fingerprint FROM runs WHERE operation_id=%s",
+        row = conn.execute(f"SELECT {RUN_SUMMARY}, fingerprint FROM run_overviews WHERE operation_id=%s",
                            (key,)).fetchone()
         if row and row.pop("fingerprint") != fingerprint:
             raise Conflict("Этот operation_id уже использован для другого запроса.")
@@ -66,7 +108,7 @@ class Postgres:
         with self.connection() as conn:
             row = conn.execute("""SELECT r.id AS run_id, r.set_id,r.parent_id AS parent_run_id,
                                          r.analysis_date,r.report,r.index_status,r.index_error,s.head,s.name AS set_name
-                                  FROM runs r JOIN sets s ON s.id=r.set_id WHERE r.id=%s""", (run_id,)).fetchone()
+                                  FROM run_overviews r JOIN sets s ON s.id=r.set_id WHERE r.id=%s""", (run_id,)).fetchone()
             return required(row, "Прогон не найден.")
 
     def sources(self, run_id):
@@ -137,7 +179,7 @@ class Postgres:
                 conn.execute("INSERT INTO sets (id,name) VALUES (%s,%s)", (set_id, job.name))
             retrieval = result.report.get("retrieval", {})
             prepared = bool(retrieval.get("indexed"))
-            run_id = retrieval["index_id"] if prepared else uuid4()
+            run_id = uuid4()
             head = conn.execute("""UPDATE sets SET head=%s WHERE id=%s
                                    AND head IS NOT DISTINCT FROM %s RETURNING id""",
                                 (run_id, set_id, job.base_run_id)).fetchone()
@@ -194,7 +236,7 @@ class Postgres:
     def sets(self):
         with self.connection() as conn:
             return conn.execute("""SELECT s.id AS set_id,s.name,r.id AS run_id,
-                r.analysis_date,r.index_status FROM sets s JOIN runs r ON s.head=r.id
+                r.analysis_date,r.index_status FROM sets s JOIN run_overviews r ON s.head=r.id
                 ORDER BY s.created_at DESC,s.id""").fetchall()
 
     def files(self, run_id):

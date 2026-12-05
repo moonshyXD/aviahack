@@ -27,6 +27,9 @@ class UserDatasetScopeTests(unittest.TestCase):
                 corpus = create_autospec(Corpus, instance=True, spec_set=True)
                 registry = create_autospec(Registry, instance=True, spec_set=True)
                 registry.operation.return_value = None
+                slot = Mock()
+                slot.current.return_value = None
+                registry.snapshot_lock.return_value = nullcontext(slot)
                 run_id = uuid4()
                 registry.publish.return_value = {"run_id": run_id, "created": True}
                 registry.run.return_value = {"report": {}}

@@ -7,6 +7,7 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 from threading import Lock
 
 from .domain import Unavailable, Analysis, Conflict, IndexUnavailable, Missing, Source, Submission, cards, preview_cards
+from .search_snapshots import acquire, active_index
 from .comparison import combined_files, pinned_corpus, scope_report
 from .decisions import Decision, review_case
 
@@ -17,6 +18,8 @@ class Registry(Protocol):
     def operation(self, key: UUID, fingerprint: str) -> dict | None: ...
     def run(self, run_id: UUID) -> dict: ...
     def sources(self, run_id: UUID) -> tuple[Source, ...]: ...
+    def snapshot_lock(self, fingerprint: str) -> AbstractContextManager: ...
+    def snapshot_generation(self, fingerprint: str) -> UUID | None: ...
     def analysis_state(self, run_id: UUID) -> bytes | None: ...
     def publish(self, job: Submission, set_id: UUID, files: tuple[Source, ...], result: Analysis) -> dict: ...
     def sets(self) -> list[dict]: ...
@@ -32,7 +35,8 @@ class Agent(Protocol):
     def version_for(self, mode: str) -> str: ...
 
     def analyze(self, files: tuple[Source, ...], day: date, previous: tuple[Source, ...],
-                old_day: date | None, *, mode="deepseek", search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
+                old_day: date | None, *, mode="deepseek", search_key=None, index=None, uploads=(),
+                prior_state=None, snapshots=None, preview=False, search_scope=None) -> Analysis: ...
 
 
 class MaterialSearch(Protocol):
@@ -41,7 +45,11 @@ class MaterialSearch(Protocol):
 
 class SearchIndex(MaterialSearch, Protocol):
     def restore(self, run_id: UUID, materials: list[dict], vector: str | bool | None) -> None: ...
+    def restore_snapshot(self, generation: UUID, materials: list[dict], fingerprint: str, scope) -> None: ...
     def write(self, run_id: UUID, materials: list[dict], vector: str | bool | None = False) -> None: ...
+    def present(self, index_id: UUID, fingerprint: str | None = None) -> bool: ...
+    def mark_snapshot_ready(self, index_id: UUID, fingerprint: str) -> None: ...
+    def remove(self, index_id: UUID) -> None: ...
     def discard(self, run_id: UUID) -> None: ...
 
 
@@ -91,7 +99,8 @@ class Demo:
             return self._replay(replay)
         key = uuid4()
         files, analysis = self._analyze(job, search_key=key)
-        staged = analysis.report.get("retrieval", {}).get("indexed", False)
+        retrieval = analysis.report.get("retrieval", {})
+        staged = retrieval.get("indexed") and not retrieval.get("snapshot_key")
         try:
             run = self.registry.publish(job, job.set_id or uuid4(), files, analysis)
         except Exception:
@@ -101,7 +110,8 @@ class Demo:
                     winner = self.registry.operation(job.operation_id, job.fingerprint())
                 except Conflict:
                     winner = None
-                if not winner or str(winner["run_id"]) != str(key):
+                winning_search = self.registry.run(winner["run_id"])["report"].get("retrieval", {}) if winner else {}
+                if winning_search.get("index_id") != str(key):
                     self.index.discard(key)
             raise
         if not run["created"]:
@@ -140,7 +150,9 @@ class Demo:
         prior_state = self.registry.analysis_state(job.base_run_id) if job.base_run_id else None
         try:
             analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, mode=job.analysis_mode,
-                                          search_key=search_key, index=self.index, uploads=upload_names, prior_state=prior_state)
+                                          search_key=search_key, index=self.index, uploads=upload_names, prior_state=prior_state,
+                                          snapshots=self.registry, preview=require_current,
+                                          search_scope=[comparison["publication"], comparison["status"]] if comparison else None)
             if comparison is not None:
                 scope_report(analysis.report, comparison, prior_report)
         except Exception:
@@ -157,7 +169,8 @@ class Demo:
     def preview(self, job: Submission) -> dict:
         key = uuid4()
         _, analysis = self._analyze(job, require_current=True, search_key=key)
-        if analysis.report.get("retrieval", {}).get("indexed"):
+        retrieval = analysis.report.get("retrieval", {})
+        if retrieval.get("indexed") and not retrieval.get("snapshot_key"):
             self.index.discard(key)
         base = self.registry.run(job.base_run_id)
         names = {job.replace_name, job.files[0].name}
@@ -170,15 +183,23 @@ class Demo:
         retrieval = self.registry.run(run_id)["report"].get("retrieval", {})
         with self.registry.index_job(run_id) as (materials, finish):
             try:
-                self.index.restore(run_id, materials, retrieval.get("dense_model") or bool(retrieval.get("e5")))
+                fingerprint = retrieval.get("snapshot_key")
+                if fingerprint:
+                    def rebuild(generation):
+                        self.index.restore_snapshot(generation, materials, fingerprint, retrieval.get("search_scope"))
+                    acquire(self.registry, self.index, fingerprint, rebuild)
+                else:
+                    self.index.restore(active_index(self.registry, retrieval, run_id), materials,
+                                       retrieval.get("dense_model") or bool(retrieval.get("e5")))
             except IndexUnavailable as error:
                 return finish(str(error))
             return finish(None)
 
     def search(self, run_id: UUID, query: str) -> list[dict]:
-        if self.registry.run(run_id)["index_status"] != "ready":
+        run = self.registry.run(run_id)
+        if run["index_status"] != "ready":
             raise IndexUnavailable("Индекс ожидает синхронизации.")
-        return self.index.search(run_id, query)
+        return self.index.search(active_index(self.registry, run["report"].get("retrieval", {}), run_id), query)
 
     def original(self, run_id, name):
         run = self.registry.run(run_id)

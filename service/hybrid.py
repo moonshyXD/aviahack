@@ -62,25 +62,61 @@ def add_vectors(materials, name):
         row["embedding"] = vector if vector is not None else passage_vector(content, name)
 
 
-def prepare(index, key, materials, uploads):
-    info = dict(index_id=str(key), indexed=False, dense_model=None, warnings=[], queries=[])
+class VectorUnavailable(Exception):
+    pass
+
+
+def profile_key(materials, scope):
+    from corpus_mcp.fetch_models import ASSETS
+    from .search_snapshots import snapshot_key
+    return snapshot_key(materials, ASSETS["bge-m3"], scope)
+
+
+def write_dense(index, key, materials):
+    try:
+        encoder("bge-m3")
+        add_vectors(materials, "bge-m3")
+    except Exception as error:
+        raise VectorUnavailable(type(error).__name__) from error
+    index.write(key, materials, vector="bge-m3")
+
+
+def prepare(index, key, materials, uploads, snapshots=None, preview=False, scope=None):
+    from .search_snapshots import acquire
+    info = dict(index_binding_version=1, index_id=str(key), indexed=False, dense_model=None, warnings=[], queries=[])
     info["profile"] = {"lexical": "BM25", "encoder": "bge-m3", "fusion": "RRF",
                        "rank_constant": 60, "candidates_per_branch": 20, "num_candidates": 256}
     for item in materials:
         item["collection"] = "upload" if item["source_file"] in uploads else "corpus"
+    # Stable ES document IDs also preserve tie handling when callers upload files in a different order.
+    materials.sort(key=lambda r: (r["source_file"], r["doc_id"], r["version"], r["section_id"], r["text"]))
+    fingerprint = None
     try:
-        encoder("bge-m3")
-        add_vectors(materials, "bge-m3")
-        info["dense_model"] = "bge-m3"
-    except Exception as error:
-        # The model is optional on installations that only support lexical retrieval.
-        info["warnings"].append(f"BGE-M3 недоступен ({type(error).__name__}). Используем BM25 и сверку по правилам.")
-        for row in materials:
-            row.pop("embedding", None)
-    try:
-        index.write(key, materials, vector=info["dense_model"])
+        try:
+            shared = None
+            if snapshots is not None:
+                try:
+                    fingerprint = profile_key(materials, scope)
+                except ImportError as error:
+                    raise VectorUnavailable(type(error).__name__) from error
+                shared = acquire(snapshots, index, fingerprint,
+                                 lambda gen: write_dense(index, gen, materials), preview=preview)
+            if shared is None:
+                write_dense(index, key, materials)
+            else:
+                generation, reused = shared
+                info.update(index_id=generation, snapshot_key=fingerprint, index_reused=reused, search_scope=scope)
+            info["dense_model"] = "bge-m3"
+        except VectorUnavailable as error:
+            fingerprint = None
+            info["warnings"].append(f"BGE-M3 недоступен ({error}). Используем BM25 и сверку по правилам.")
+            for row in materials:
+                row.pop("embedding", None)
+            index.write(key, materials)
         info["indexed"] = True
     except IndexUnavailable as error:
+        if fingerprint and not preview:
+            info.update(snapshot_key=fingerprint, search_scope=scope, dense_model="bge-m3")
         info["warnings"].append(f"Поисковый индекс недоступен. Выполнена сверка по правилам. {error}")
         index.discard(key)
     finally:

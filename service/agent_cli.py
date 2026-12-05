@@ -116,7 +116,7 @@ class LocalAgent:
             if context:
                 finding["original_context"] = context
 
-    def analyze(self, files, day, previous, old_day, *, mode="deepseek", search_key=None, index=None, uploads=(), prior_state=None):
+    def analyze(self, files, day, previous, old_day, *, mode="deepseek", search_key=None, index=None, uploads=(), prior_state=None, snapshots=None, preview=False, search_scope=None):
         with TemporaryDirectory(prefix="trout-") as directory:
             current = self._folder(Path(directory) / "current", files)
             new_input = current if len(files) > 1 else current / files[0].name
@@ -131,7 +131,7 @@ class LocalAgent:
             version = self.version_for(mode)
             if search_key is not None:
                 from .hybrid import prepare
-                retrieval = prepare(index, search_key, materials, set(uploads))
+                retrieval = prepare(index, search_key, materials, set(uploads), snapshots, preview, search_scope)
                 retrieval["uploads"] = list(uploads)
                 retrieval["collections"] = sorted({item["collection"] for item in materials})
                 config = Path(directory) / "search.json"

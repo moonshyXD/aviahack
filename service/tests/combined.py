@@ -73,6 +73,10 @@ def main():
     branches = [query["branches"] for query in local_search["queries"]]
     assert branches and all(set(branch) == {"upload.bm25", "upload.bge-m3"} for branch in branches)
     assert any(all(any(hit[0] == "R1" for hit in hits) for hits in branch.values()) for branch in branches)
+    from service.tests.shared_indices import verify_generation_recovery, verify_shared_indices
+    verify_shared_indices(demo, standalone)
+    verify_generation_recovery(demo)
+    print("PASS: independent processes share one build; preview, lost acknowledgements, fencing, legacy and repair.")
     job = Submission(uuid4(), date(2026, 12, 5), (upload, instruction), name="Сверка", include_corpus=True)
     ref, created = demo.submit(job)
     assert created and ref["index_status"] == "ready"
@@ -84,7 +88,7 @@ def main():
     assert retrieval["indexed"] and retrieval["dense_model"] == "bge-m3" and not retrieval["warnings"], retrieval["warnings"]
     branches = [query["branches"] for query in retrieval["queries"]]
     assert any(q.get("corpus.bge-m3") and q.get("upload.bm25") for q in branches)
-    verify_branch_failure(index, run_id, instruction.name)
+    verify_branch_failure(index, retrieval["index_id"], instruction.name)
     assert len(report["findings"]) == 2 and all(f["verdict"] == "conflict" for f in report["findings"]), report["findings"]
     external = next(row for row in info["corpus_files"] if row["name"] == upload.name)
     assert external["key"] != upload.name

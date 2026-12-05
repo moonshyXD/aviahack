@@ -56,3 +56,18 @@ CREATE TABLE IF NOT EXISTS editor_decisions (
     content jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS editor_decisions_case ON editor_decisions(run_id,case_id,seq);
+
+CREATE TABLE IF NOT EXISTS search_snapshots (
+    fingerprint text PRIMARY KEY,
+    index_id uuid NOT NULL UNIQUE,
+    ready boolean NOT NULL
+);
+ALTER TABLE search_snapshots ADD COLUMN IF NOT EXISTS probe_error text;
+
+CREATE OR REPLACE VIEW run_overviews AS
+SELECT r.id, r.set_id, r.parent_id, r.operation_id, r.fingerprint, r.analysis_date, r.report,
+       CASE WHEN r.report->'retrieval'->>'snapshot_key' IS NULL THEN r.index_status
+            WHEN ss.ready AND ss.probe_error IS NULL THEN 'ready' ELSE 'pending' END AS index_status,
+       CASE WHEN ss.ready AND ss.probe_error IS NULL THEN NULL
+            ELSE COALESCE(ss.probe_error, r.index_error) END AS index_error
+FROM runs r LEFT JOIN search_snapshots ss ON ss.fingerprint = r.report->'retrieval'->>'snapshot_key';

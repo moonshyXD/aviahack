@@ -33,9 +33,27 @@ class Elasticsearch:
         except (URLError, OSError, ValueError) as error:
             raise IndexUnavailable("Нет ответа Elasticsearch. Можно повторить синхронизацию.") from error
 
+    def mark_snapshot_ready(self, index_id, fingerprint):
+        self._request("PUT", f"/trout-{index_id}/_mapping", {"_meta": {"snapshot_key": fingerprint}})
+        self._request("PUT", f"/trout-{index_id}/_settings", {"index.blocks.write": True})
+
+    def present(self, index_id, fingerprint=None):
+        name = f"trout-{index_id}"
+        try:
+            result = self._request("GET", f"/{name}/_mapping")
+            mapping = result[name]["mappings"]
+            return fingerprint is None or mapping.get("_meta", {}).get("snapshot_key") == fingerprint
+        except IndexUnavailable as error:
+            if isinstance(error.__cause__, HTTPError) and error.__cause__.code == 404:
+                return False
+            raise
+
+    def remove(self, index_id):
+        self._request("DELETE", f"/trout-{index_id}")
+
     def discard(self, run_id):
         try:
-            self._request("DELETE", f"/trout-{run_id}")
+            self.remove(run_id)
         except IndexUnavailable:
             logging.warning("Could not remove temporary search index %s", run_id)
 
@@ -63,6 +81,16 @@ class Elasticsearch:
         refresh = self._request("POST", index + "/_refresh")
         if refresh["_shards"]["failed"]:
             raise IndexUnavailable("Elasticsearch не подтвердил обновление индекса.")
+
+    def restore_snapshot(self, generation, materials, fingerprint, scope):
+        from .hybrid import profile_key
+        try:
+            actual = profile_key(materials, scope)
+        except ImportError as error:
+            raise IndexUnavailable("Для восстановления требуется BGE-M3.") from error
+        if actual != fingerprint:
+            raise IndexUnavailable("Для восстановления требуется исходная версия поискового профиля.")
+        self.restore(generation, materials, "bge-m3")
 
     def restore(self, run_id, materials, vector):
         if vector:

@@ -115,7 +115,9 @@ def verify_candidates(run_id):
         folder = Path(sources)
         for f in registry.sources(key):
             (folder / f.name).write_bytes(f.data)
-        port = IndexedCandidates(Elasticsearch(os.environ["ELASTICSEARCH_URL"]), key,
+        from service.search_snapshots import active_index
+        index_id = active_index(registry, registry.run(key)["report"].get("retrieval", {}), key)
+        port = IndexedCandidates(Elasticsearch(os.environ["ELASTICSEARCH_URL"]), index_id,
                                  snapshot(folder, registry.run(key)["analysis_date"].isoformat()))
         assert Address("R", "1") in port.search(Claim("instruction", object_id="Вал", quote="Интервал контроля"))
 
@@ -266,8 +268,16 @@ def real_demo(http, compose):
     assert http.request("POST", run2 + "/sync")["index_status"] == "ready"
     assert http.request("POST", run2 + "/sync")["index_status"] == "ready"
     assert any(h["version"] == "2" and "18" in h["text"] for h in http.get(run2 + query)["items"])
+    binding = http.get(run2)["report"]["retrieval"]
+    physical = binding["index_id"]
+    if "snapshot_key" in binding:
+        fingerprint = binding["snapshot_key"]
+        assert len(fingerprint) == 64 and all(c in "0123456789abcdef" for c in fingerprint)
+        physical = compose("exec", "-T", "db", "psql", "-U", "registry", "-Atc",
+                           f"SELECT index_id FROM search_snapshots WHERE fingerprint='{fingerprint}' AND ready",
+                           capture=True).strip()
     compose("exec", "-T", "search", "curl", "-fsS", "-X", "DELETE",
-            "http://localhost:9200/trout-" + first["run_id"], capture=True)
+            "http://localhost:9200/trout-" + physical, capture=True)
     http.request("GET", run2 + query, expected=503)
     assert http.request("POST", run2 + "/sync")["index_status"] == "ready"
     assert len(http.get(run2 + query)["items"]) == 2
