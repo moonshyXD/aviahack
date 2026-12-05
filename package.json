@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "test:integration": "node --test tests/agent-flow.mjs"
+    "test:integration": "node --test --test-concurrency=1 tests/agent-flow.mjs tests/review-results.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.61.0",

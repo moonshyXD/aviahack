@@ -1,4 +1,4 @@
-import { sourcePath, sourceText, type SourceFile, type Snapshot } from "./agent";
+import { sourcePath, sourceText, type Evidence, type SourceFile, type Snapshot } from "./agent";
 import { docTitle, explainFinding } from "./presentation";
 import { highlightedQuote } from "./highlight";
 import { action, escapeHtml as e, icon, reply, select, setView } from "./ui";
@@ -10,6 +10,7 @@ let selected = "";
 let origin: HTMLElement | null = null;
 let readRequest: AbortController | null = null;
 let activeSection: string | undefined;
+let selectedCitation: { caseId: string; evidence?: Evidence } | undefined;
 
 export function resetReader() {
   readRequest?.abort();
@@ -80,7 +81,7 @@ export async function openDocument(
   section?: string,
   from?: HTMLElement,
   version?: string,
-  caseId?: string,
+  citation?: { caseId: string; evidence?: Evidence },
 ) {
   if (from) {
     origin = from;
@@ -98,6 +99,7 @@ export async function openDocument(
   current = run;
   selected = f.name;
   activeSection = section;
+  selectedCitation = citation;
   library(run);
   const pane = select("#reader-content");
   const key = run.run_id + "/" + f.name;
@@ -117,13 +119,15 @@ export async function openDocument(
           (ev.source_file === f.name || (!ev.source_file && ev.doc_id === f.doc_id)) &&
           ev.version === f.version,
       );
-    for (const ev of cited)
+    const clicked = citation?.evidence;
+    for (const ev of clicked && cited.includes(clicked) ? [clicked, ...cited] : cited)
       if (!parts.some((p) => p.id === ev.section_id)) parts.push({ id: ev.section_id, text: ev.quote });
     const point = section || parts[0]?.id;
-    const matches = run.report.findings.filter((row) => !caseId || row.case_id === caseId);
+    const matches = run.report.findings.filter((row) => !citation || row.case_id === citation.caseId);
     const forPoint = (id: string) => {
       for (const finding of matches) {
-        const evidence = finding.evidence.find((ev) => ev.section_id === id && cited.includes(ev));
+        const evidence = clicked?.section_id === id && finding.evidence.includes(clicked) && cited.includes(clicked)
+          ? clicked : finding.evidence.find((ev) => ev.section_id === id && cited.includes(ev));
         if (evidence) return { finding, evidence };
       }
     };
@@ -158,7 +162,7 @@ export async function openDocument(
   }
 }
 export function retrySource() {
-  if (current) void openDocument(current, selected, activeSection);
+  if (current) void openDocument(current, selected, activeSection, undefined, undefined, selectedCitation);
 }
 export function backToConversation() {
   const fromLibrary = origin?.classList.contains("library-file");

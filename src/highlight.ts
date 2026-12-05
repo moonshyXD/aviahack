@@ -5,7 +5,10 @@ import { escapeHtml } from "./ui";
 export function highlightedQuote(text: string, evidence: Evidence, finding: Finding) {
   const quote = evidence.quote;
   const start = text.indexOf(quote);
-  if (!quote || start < 0 || text.indexOf(quote, start + quote.length) !== -1) return escapeHtml(text);
+  if (!text) return "";
+  if (!quote || start < 0 || text.indexOf(quote, start + quote.length) !== -1) {
+    return '<mark class="quoted-value context" title="Источник указывает на этот пункт целиком">' + escapeHtml(text) + "</mark>";
+  }
   let snippet = quote;
   if (finding.type === "dates") {
     const intervals = Array.from(
@@ -19,7 +22,8 @@ export function highlightedQuote(text: string, evidence: Evidence, finding: Find
       ? "uncertain"
       : finding.verdict === "conflict" && evidence.role === "target_instruction"
         ? "disputed"
-        : "confirmed";
+        : evidence.role === "general_requirement" && finding.evidence.some((item) => item.role === "exception")
+          ? "context" : "confirmed";
   return (
     escapeHtml(text.slice(0, offset)) +
     '<mark class="quoted-value ' +

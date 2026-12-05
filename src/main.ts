@@ -675,13 +675,14 @@ document.addEventListener("click", (event) => {
       activateRun(run);
       report(run);
     }
+    const caseId = button.closest<HTMLElement>("[data-case]")?.dataset.case;
     void openDocument(
       run,
       d.doc,
       d.section,
       button,
       d.version,
-      button.closest<HTMLElement>("[data-case]")?.dataset.case,
+      caseId ? { caseId } : undefined,
     );
   } else if (d.sample !== undefined) {
     const sample = cedar[Number(d.sample)];
@@ -725,7 +726,7 @@ bindResults(savedInChat, (run, ev, caseId) => {
     ev.section_id,
     select<HTMLButtonElement>("#open-results"),
     ev.version,
-    caseId,
+    { caseId, evidence: ev },
   );
 });
 const requestedRun = new URLSearchParams(location.search).get("run");

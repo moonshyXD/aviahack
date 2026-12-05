@@ -1,7 +1,7 @@
 import * as api from "./agent";
 import { decisionLabels, prepareDecision, saveDecision } from "./editorial";
 import { highlightedQuote } from "./highlight";
-import { docTitle, explainFinding, target } from "./presentation";
+import { citationLabel, docTitle, explainFinding, findingAddress, target } from "./presentation";
 import { runLabel } from "./reader";
 import { escapeHtml as e, select } from "./ui";
 
@@ -17,6 +17,8 @@ const types: Record<string, string> = {
   revision: "Редакция",
   terminology: "Терминология",
   modality: "Обязательность",
+  norm_limits: "Совместимость норм",
+  norm_priority: "Приоритет нормы",
 };
 const severities: Record<string, string> = {
   high: "Высокая",
@@ -58,124 +60,59 @@ function options(rows: string[], labels: Record<string, string>, all: string) {
   );
 }
 function toolsFor(run: api.Snapshot, c: api.EditorialCase) {
-  if (run.journal.head_id !== run.run_id || !journalReady) return "";
+  if (!c.actions.length || run.journal.head_id !== run.run_id || !journalReady) return "";
   const last = api.lastDecision(run, c.case_id);
-  return (
-    '<div class="finding-actions">' +
-    c.actions
-      .map(
-        (a) =>
-          '<button type="button" class="decision-' +
-          a +
-          '" data-review="' +
-          a +
-          '" data-case="' +
-          e(c.case_id) +
-          '"' +
-          (last?.action === a && a !== "modified" ? " disabled" : "") +
-          ">" +
-          verbs[a] +
-          "</button>",
-      )
-      .join("") +
-    "</div>"
-  );
+  const buttons = c.actions.map((action) => {
+    const disabled = last?.action === action && action !== "modified" ? " disabled" : "";
+    return `<button type="button" class="decision-${action}" data-review="${action}"
+      data-case="${e(c.case_id)}"${disabled}>${verbs[action]}</button>`;
+  });
+  return `<div class="finding-actions">${buttons.join("")}</div>`;
 }
+
+function wordingForm(c: api.EditorialCase, last?: api.DecisionEvent) {
+  const wording = last?.action === "modified" ? last.after_text : c.proposal;
+  return `<form class="wording-form" data-case="${e(c.case_id)}">
+    <label>Ваша формулировка<textarea name="wording" rows="3" maxlength="16000" required>${e(wording)}</textarea></label>
+    <div class="finding-actions">
+      <button type="submit" class="decision-accepted">Сохранить</button>
+      <button type="button" data-review="cancel">Отмена</button>
+    </div></form>`;
+}
+
 function findingRow(run: api.Snapshot, f: api.Finding) {
-  const c = run.journal.cases.find((item) => item.case_id === f.case_id),
-    last = api.lastDecision(run, f.case_id),
-    source = target(f);
-  const immutable = run.journal.head_id !== run.run_id;
-  const tone = ["high", "medium", "low", "info", "review"].includes(f.severity) ? f.severity : "info";
-  const address = source ? docTitle(source.doc_id) + " · пункт " + source.section_id : f.case_id;
-  const evidence = f.evidence
-    .map(
-      (ev, i) =>
-        '<button type="button" data-review="source" data-case="' +
-        e(f.case_id) +
-        '" data-index="' +
-        i +
-        '">' +
-        e(docTitle(ev.doc_id)) +
-        " · п. " +
-        e(ev.section_id) +
-        " · ред. " +
-        e(ev.version) +
-        "</button>",
-    )
-    .join("");
-  const draft =
-    editing === f.case_id && c && !immutable
-      ? '<form class="wording-form" data-case="' +
-        e(f.case_id) +
-        '"><label>Ваша формулировка<textarea name="wording" rows="3" maxlength="16000" required>' +
-        e(last?.action === "modified" ? last.after_text : c.proposal) +
-        '</textarea></label><div class="finding-actions"><button type="submit" class="decision-accepted">Сохранить</button><button type="button" data-review="cancel">Отмена</button></div></form>'
-      : "";
-  return (
-    '<article class="result-card" data-result-case="' +
-    e(f.case_id) +
-    '"><div class="result-codes"><span>' +
-    e(types[f.type] || f.type) +
-    '</span><span class="severity ' +
-    tone +
-    '">Критичность · ' +
-    e(severities[f.severity] || f.severity) +
-    "</span></div>" +
-    "<h3>" +
-    e(address) +
-    '</h3><span class="finding-verdict">' +
-    e(verdicts[f.verdict] || f.verdict) +
-    "</span>" +
-    (source
-      ? '<div class="quote-block"><span>В документе</span><blockquote>' +
-        highlightedQuote(source.quote, source, f) +
-        "</blockquote></div>"
-      : "") +
-    (c?.proposal && f.verdict === "conflict"
-      ? '<div class="proposed-wording"><span>Предложение агента</span><p>' + e(c.proposal) + "</p></div>"
-      : "") +
-    '<p class="case-reason">' +
-    e(explainFinding(f)) +
-    "</p>" +
-    (evidence ? '<div class="result-sources">' + evidence + "</div>" : "") +
-    (last
-      ? '<p class="saved-choice">Решение редактора · <strong>' +
-        e(decisionLabels[last.action]) +
-        "</strong>" +
-        (last.action === "modified" ? "<br>" + e(last.after_text) : "") +
-        "</p>"
-      : "") +
-    (draft || (c ? toolsFor(run, c) : "")) +
-    "</article>"
-  );
+  const c = run.journal.cases.find((item) => item.case_id === f.case_id);
+  const last = api.lastDecision(run, f.case_id);
+  const source = target(f) || f.evidence[0];
+  const address = findingAddress(f);
+  const tone = Object.hasOwn(severities, f.severity) ? f.severity : "info";
+  const evidence = f.evidence.map((ev, index) =>
+    `<button type="button" class="cite" data-review="source" data-case="${e(f.case_id)}" data-index="${index}">
+      ${citationLabel(ev)}</button>`,
+  ).join("");
+  const draft = c && editing === f.case_id && run.journal.head_id === run.run_id && journalReady;
+  return `<article class="result-card" data-result-case="${e(f.case_id)}">
+    <div class="result-codes"><span>${e(types[f.type] || f.type)}</span>
+      <span class="severity ${tone}">Критичность · ${e(severities[f.severity] || f.severity)}</span></div>
+    <h3>${e(address)}</h3><span class="finding-verdict">${e(verdicts[f.verdict] || f.verdict)}</span>
+    ${source ? `<div class="quote-block"><span>В документе</span>
+      <blockquote>${highlightedQuote(source.quote, source, f)}</blockquote></div>` : ""}
+    ${c?.proposal && f.verdict === "conflict" ? `<div class="proposed-wording"><span>Предложение агента</span><p>${e(c.proposal)}</p></div>` : ""}
+    <p class="case-reason">${e(explainFinding(f))}</p>
+    ${evidence ? `<div class="result-sources">${evidence}</div>` : ""}
+    ${last ? `<p class="saved-choice">Решение редактора · <strong>${e(decisionLabels[last.action])}</strong>${last.action === "modified" ? "<br>" + e(last.after_text) : ""}</p>` : ""}
+    ${draft ? wordingForm(c, last) : c ? toolsFor(run, c) : ""}</article>`;
 }
+
 function historyRow(item: api.DecisionEvent) {
-  return (
-    '<article class="journal-row"><div class="event-meta"><time datetime="' +
-    e(item.created_at) +
-    '">' +
-    e(dateTime.format(new Date(item.created_at))) +
-    "</time><span>Редактор · " +
-    e(item.editor) +
-    "</span></div>" +
-    "<h3>" +
-    e(decisionLabels[item.action]) +
-    "</h3><p>" +
-    e(docTitle(item.doc_id)) +
-    " · пункт " +
-    e(item.section_id) +
-    " · редакция " +
-    e(item.version) +
-    "</p>" +
-    "<details><summary>Посмотреть запись</summary><dl><dt>До решения</dt><dd>" +
-    e(item.before_text) +
-    "</dd><dt>После решения</dt><dd>" +
-    e(item.after_text) +
-    "</dd></dl>" +
-    (item.question ? "<p>" + e(item.question) + "</p>" : "") +
-    "</details></article>"
-  );
+  return `<article class="journal-row">
+    <div class="event-meta"><time datetime="${e(item.created_at)}">${e(dateTime.format(new Date(item.created_at)))}</time>
+      <span>Редактор · ${e(item.editor)}</span></div>
+    <h3>${e(decisionLabels[item.action])}</h3>
+    <p>${e(docTitle(item.doc_id))} · пункт ${e(item.section_id)} · редакция ${e(item.version)}</p>
+    <details><summary>Посмотреть запись</summary><dl>
+      <dt>До решения</dt><dd>${e(item.before_text)}</dd><dt>После решения</dt><dd>${e(item.after_text)}</dd>
+    </dl>${item.question ? "<p>" + e(item.question) + "</p>" : ""}</details></article>`;
 }
 function render() {
   const run = active;
@@ -302,6 +239,11 @@ async function persist(
       try {
         await refresh(run, ctrl.signal);
         render();
+        const draft = list.querySelector<HTMLTextAreaElement>("textarea");
+        if (draft && wording !== null) {
+          draft.value = wording;
+          draft.focus();
+        }
       } catch {
         if (!ctrl.signal.aborted) {
           render();
@@ -377,7 +319,7 @@ export function bindResults(saved: typeof onSaved, source: typeof onSource) {
       panel.close();
       return;
     }
-    if (busy) return;
+    if (busy || (!journalReady && key !== "refresh" && key !== "download")) return;
     if (key === "findings" || key === "history") {
       tab = key;
       editing = undefined;

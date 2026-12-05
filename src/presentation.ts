@@ -12,13 +12,21 @@ export function months(value: number) {
 export function target(f: Finding) {
   return f.evidence.find((item) => item.role === "target_instruction");
 }
+export function findingAddress(f: Finding) {
+  const instruction = target(f);
+  if (instruction) return docTitle(instruction.doc_id) + " · пункт " + instruction.section_id;
+  return f.evidence.map((item) => item.doc_id + " · п. " + item.section_id).join(" / ") || f.case_id;
+}
+export function citationLabel(ev: Evidence) {
+  return `<span class="icon" aria-hidden="true">${icon("file")}</span><span class="cite-label"><strong>${e(docTitle(ev.doc_id))}</strong><span>Пункт ${e(ev.section_id)} · Редакция ${e(ev.version)}</span></span>`;
+}
 export function sourceButtons(runId: string, evidence: Evidence[]) {
   return (
     '<div class="citations">' +
     evidence
       .map(
         (ev) =>
-          `<button class="cite" data-run="${e(runId)}" data-doc="${e(ev.source_file || ev.doc_id)}" data-section="${e(ev.section_id)}" data-version="${e(ev.version)}"><span class="icon" aria-hidden="true">${icon("file")}</span><span class="cite-label"><strong>${e(docTitle(ev.doc_id))}</strong><span>Пункт ${e(ev.section_id)} · Редакция ${e(ev.version)}</span></span></button>`,
+          `<button class="cite" data-run="${e(runId)}" data-doc="${e(ev.source_file || ev.doc_id)}" data-section="${e(ev.section_id)}" data-version="${e(ev.version)}">${citationLabel(ev)}</button>`,
       )
       .join("") +
     "</div>"
@@ -77,7 +85,7 @@ export function relatedFinding(f: Finding, runId: string) {
   const instruction = target(f);
   const interval = instructionInterval(f);
   const verified = f.verdict === "compatible" && !f.expert_review?.required && instruction && interval;
-  const section = instruction ? "Пункт " + instruction.section_id : f.case_id;
+  const section = instruction ? "Пункт " + instruction.section_id : findingAddress(f);
   const summary = verified
     ? `В пункте ${instruction.section_id} срок верный — ${interval}`
     : `${section} · ${verdictText(f)}`;
@@ -88,9 +96,8 @@ export function relatedFinding(f: Finding, runId: string) {
 }
 
 export function findingCard(f: Finding, runId: string) {
-  const t = target(f);
   const old = instructionInterval(f);
-  const heading = t ? docTitle(t.doc_id) + " · пункт " + t.section_id : f.case_id;
+  const heading = findingAddress(f);
   const value =
     f.verdict === "conflict" && old && f.recommended_months != null
       ? `<dl class="redline-values"><div><dt>Сейчас в инструкции</dt><dd>${e(old)}</dd></div><div class="new-value"><dt>Как должно быть</dt><dd>${e(months(f.recommended_months))}</dd></div></dl>`
