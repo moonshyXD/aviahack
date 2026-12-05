@@ -12,6 +12,7 @@ from urllib.parse import quote
 from .compound import operation, requirement_key, split_requirements
 from .document_input import DocumentSection
 from .domain import Address, Claim
+from .english import extract_english
 from .natural import SECTION_LINK, explicit_references, extract_natural, normalized, object_name
 from .ports import Entry, Knowledge, Section
 from .review import ReviewPolicy
@@ -97,8 +98,10 @@ class LocalSnapshot:
             if natural:
                 metadata = {k: row[k] for k in ("role", "object_id", "variant", "priority", "basis", "heading")}
                 metadata["columns"] = tuple(row.get("columns", ()))
+                metadata["context_sections"] = tuple(row.get("context_sections", ()))
+                metadata["uncertain_header"] = row.get("uncertain_header", False)
                 prior_versions = tuple(v for v in row.get("prior_versions", ()) if v != "не указана")
-                context.update(metadata, source_file=row["source_file"], prior_versions=prior_versions)
+                context.update(metadata, source_file=row["source_file"], prior_versions=prior_versions, scope_quote=row.get("scope_quote", ""))
                 if address.doc_id not in self.documents or address.section_id == "@edition":
                     self.documents[address.doc_id] = dict(
                         doc_id=address.doc_id, version=version, source_file=row["source_file"],
@@ -106,7 +109,7 @@ class LocalSnapshot:
                     )
                 case_id = "/".join(quote(part, safe="") for part in (address.doc_id, address.section_id))
                 entry = Entry(address, version, digest([row["text"], context]),
-                              case_id=case_id, source_file=row["source_file"], prior_versions=prior_versions,
+                              case_id=case_id, source_file=row["source_file"], prior_versions=prior_versions, scope_quote=row.get("scope_quote", ""),
                               source_version=row.get("source_version", ""))
                 section = DocumentSection(entry, row["text"], **metadata)
                 parts = split_requirements(section)
@@ -153,10 +156,14 @@ PATTERNS = [(kind, re.compile(pattern, re.I)) for kind, pattern in GRAMMAR.items
 
 
 class GrammarExtractor:
-    version = "local-russian-requirements-v6"
+    version = "local-bilingual-requirements-v12"
 
     def extract(self, section: Section, knowledge: Knowledge) -> Claim:
         text = section.text.strip()
+        if isinstance(section, DocumentSection):
+            bilingual = extract_english(section)
+            if bilingual is not None:
+                return bilingual
         for kind, pattern in PATTERNS:
             match = pattern.fullmatch(text)
             if match:
@@ -177,7 +184,9 @@ class GrammarExtractor:
                     ):
                         return extract_natural(section, knowledge.duration_patterns)
                     return replace(claim, object_id=object_name(claim.object_id),
-                                   variant=normalized(claim.variant), priority=section.priority)
+                                   variant=normalized(claim.variant or section.variant), priority=section.priority,
+                                   condition=section.condition, context_sections=section.context_sections,
+                                   ambiguous_variant=section.ambiguous_variant)
                 return claim
         if isinstance(section, DocumentSection):
             return extract_natural(section, knowledge.duration_patterns)

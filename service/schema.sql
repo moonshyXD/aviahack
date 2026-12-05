@@ -41,3 +41,16 @@ CREATE TABLE IF NOT EXISTS alerts (
     read_at timestamptz,
     UNIQUE (recipient, run_id, case_id)
 );
+
+CREATE TABLE IF NOT EXISTS editor_decisions (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id uuid NOT NULL UNIQUE,
+    run_id uuid NOT NULL REFERENCES runs(id),
+    case_id text NOT NULL,
+    editor text NOT NULL DEFAULT 'editor',
+    action text NOT NULL CHECK (action IN ('accepted','rejected','modified','referred')),
+    previous_id uuid REFERENCES editor_decisions(id),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    content jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS editor_decisions_case ON editor_decisions(run_id,case_id,seq);

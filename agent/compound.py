@@ -4,12 +4,17 @@ import re
 from dataclasses import replace
 
 from .document_input import DocumentSection
-from .natural import MODEL, PARAMETERS, VARIANT, measured_items, normalized, periodic_parameter, circumstance
+from .natural import (CALENDAR_RATE, CHECK_PERIOD_NOUN, MODEL, MONTH_ADJECTIVE, PARAMETERS, QUANTITY, VARIANT,
+                      circumstance, measured_items, normalized, periodic_parameter)
 
 
 _STORAGE = re.compile(r"\b(?:хран(?:ить|ят|ится|ение|ения|ите)|срок\w*\s+хранения)\b", re.I)
 _INSPECTION = re.compile(r"\b(?:провер(?:я|к|ить|ьте)|осматр|осмотр|свер(?:к|я)|контрол|периодичност|интервал)\w*", re.I)
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+|(?<![,.:])\n+(?=[А-ЯЁ])")
+_CHECK_DUTY = re.compile(r"[\w-]+\s+подлежит\s+(?:обязательной\s+)?проверке[.]?", re.I)
+_CHECK_PERIOD = re.compile(
+    CHECK_PERIOD_NOUN + r"\s*(?:составляет\b|рав(?:ен|на)\b|[—–:])\s*(?:(?:ровно|не более|не менее)\s+)?", re.I)
+_DETAIL_END = re.compile(r"[.;!?](?:\s|$)|\s*$")
 _COORDINATION = re.compile(
     r",?\s+(?:а\s+также|а|и)\s+(?=(?:(?:журнал|формуляр|документ)\s+)?(?:проверя|осматр|хран|сверя|копир|очищ|смаз|калибр))", re.I)
 _OBJECT = re.compile(r"^Объект(?:\s+(?:контроля|проверки))?\s*[:=]?\s+([^.;]+)[.;]$", re.I)
@@ -43,13 +48,37 @@ def requirement_key(text: str, kind: str) -> str:
     return "|".join(values)
 
 
+def specifies_check_period(text: str, start: int) -> bool:
+    lead = _CHECK_PERIOD.match(text, start)
+    if not lead:
+        return False
+    value = QUANTITY.match(text, lead.end())
+    if value and value.lastgroup not in {"calendar_month", "year", "h", "min"}:
+        return False
+    value = value or MONTH_ADJECTIVE.match(text, lead.end()) or CALENDAR_RATE.match(text, lead.end())
+    return bool(value and _DETAIL_END.match(text, value.end()))
+
+
+def requirement_sentences(text: str) -> list[str]:
+    sentences = []
+    start = 0
+    for boundary in _SENTENCE.finditer(text):
+        sentence = text[start:boundary.start()]
+        if _CHECK_DUTY.fullmatch(sentence.strip()) and specifies_check_period(text, boundary.end()):
+            continue
+        sentences.append(sentence)
+        start = boundary.end()
+    sentences.append(text[start:])
+    return sentences
+
+
 def split_requirements(section: DocumentSection) -> tuple[tuple[str, DocumentSection], ...]:
     if section.role not in {"general", "instruction", "exception"} or section.columns:
         return ()
     text = section.text.strip()
     obj, variant, basis = section.object_id, section.variant, section.basis
     condition = scope_quote = ambiguous_variant = ""
-    sentences = _SENTENCE.split(text)
+    sentences = requirement_sentences(text)
     if sentences and (header := _OBJECT.fullmatch(sentences[0])):
         obj = header[1]
         sentences.pop(0)

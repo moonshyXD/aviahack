@@ -17,12 +17,18 @@ for dimension, unit, scale, aliases in (
     ("length", "м", 1000, ("m", "м")),
     ("mass", "г", 1, ("g", "г")),
     ("mass", "кг", 1000, ("kg", "кг")),
+    ("time", "мс", Fraction(1, 60000), ("ms", "мс")),
+    ("ticks", "такт", 1, ("tick", "такт")),
+    ("time", "с", Fraction(1, 60), ("s", "с", "сек")),
+    ("volume", "мл", 1, ("ml", "мл")),
+    ("volume", "л", 1000, ("l", "л")),
     ("time", "мин", 1, ("min", "мин")),
     ("time", "ч", 60, ("h", "ч")),
     ("calendar", "мес.", 1, ("calendar_month", "month", "мес", "месяц")),
     ("calendar", "г.", 12, ("year", "год")),
     ("days", "сут.", 1, ("day", "день", "сутки", "дн")),
     ("cycles", "цикл", 1, ("cycle", "цикл")),
+    ("count", "шт.", 1, ("count", "шт")),
     ("percent", "%", 1, ("%", "percent")),
 ):
     for alias in aliases:
@@ -50,13 +56,19 @@ class Limit:
         spec = _UNITS.get(unit.casefold().strip().rstrip("."))
         if not spec or claim.operator not in _SIGNS or len(raw) > 80:
             raise ValueError("Неизвестны единица измерения или оператор ограничения.")
+        dimension, display, scale = spec
+        if dimension == "percent" and "/" in raw:
+            try:
+                ratio = Fraction(raw)
+            except (ValueError, ZeroDivisionError) as error:
+                raise ValueError("Некорректная доля.") from error
+            return cls(dimension, ratio, claim.operator, f"{_SIGNS[claim.operator]} {ratio} %", display)
         try:
             value = Decimal(raw.replace(",", "."))
         except InvalidOperation as error:
             raise ValueError("Не удалось определить числовое значение.") from error
         if not value.is_finite() or abs(value.as_tuple().exponent) > 80:
             raise ValueError("Число выходит за поддерживаемую точность.")
-        dimension, display, scale = spec
         return cls(dimension, Fraction(value) * scale, claim.operator,
                    f"{_SIGNS[claim.operator]} {raw} {display}", display)
 

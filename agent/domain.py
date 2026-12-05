@@ -5,7 +5,7 @@ from typing import Literal
 from .constraints import Limit, consistent
 from .review import ExpertReview, ReviewPolicy
 
-Kind = Literal["instruction", "general", "exception", "denial", "unknown", "edition"]
+Kind = Literal["instruction", "general", "exception", "denial", "unknown", "edition", "context"]
 
 
 @dataclass(frozen=True, order=True)
@@ -36,6 +36,8 @@ class Claim:
     exception_references: tuple[str, ...] = ()
     condition: str = ""
     ambiguous_variant: str = ""
+    overrides_reference: bool = False
+    context_sections: tuple[str, ...] = ()
 
     def covers(self, instruction: "Claim") -> bool:
         return bool(self.object_id) and self.object_id == instruction.object_id and (
@@ -112,15 +114,16 @@ def compare_interval(
     policy: ReviewPolicy,
     supporting: tuple[SourceFact, ...] = (),
     overridden: frozenset[Address] = frozenset(),
+    calibration: tuple[SourceFact, ...] = (),
 ) -> Finding:
-    evidence = tuple(fact.evidence for fact in (target, *general, *exceptions, *supporting))
+    evidence = tuple(fact.evidence for fact in (target, *general, *exceptions, *supporting, *calibration))
     case = target.evidence.section_id
 
     parameter = target.claim.parameter
     category = "dates" if parameter in {"interval", "deadline"} or parameter.startswith(("duration:", "interval:")) else "numeric"
     if parameter.startswith("modality:"):
         category = "modality"
-    elif parameter.startswith("term:"):
+    elif parameter.startswith(("term:", "literal:", "choice:")):
         category = "terminology"
 
     def unresolved(reason: str, cause: str = "insufficient_evidence", question: str = "") -> Finding:
@@ -153,17 +156,18 @@ def compare_interval(
         return unresolved("Требуется уточнить противоречивые условия одного приложения.", "uncertain_scope",
                           "При каких условиях действует исключение из приведённого приложения?")
 
-    decisive = positive or general
+    applicable_general = tuple(f for f in general if f.evidence.address not in overridden)
+    decisive = positive or applicable_general
     ranked = False
-    if not positive and all(f.claim.priority > 0 for f in decisive):
+    if not positive and decisive and all(f.claim.priority > 0 for f in decisive):
         rank = max(f.claim.priority for f in decisive)
         decisive = tuple(f for f in decisive if f.claim.priority == rank)
-        ranked = len(decisive) < len(general)
+        ranked = len(decisive) < len(applicable_general)
     decisive = tuple(f for f in (*decisive, *supporting)
                      if f.evidence.address not in overridden)
     if not decisive:
         return unresolved("Не удалось установить действующее основание.")
-    conditions = sorted({f.claim.condition for f in decisive
+    conditions = sorted({f.claim.condition for f in (*decisive, *calibration)
                          if f.claim.condition and f.claim.condition.casefold() != target.claim.condition.casefold()})
     if conditions:
         return unresolved("В основании есть условие, которое требуется подтвердить.", "uncertain_scope",
@@ -175,14 +179,16 @@ def compare_interval(
     uncertain_priority = False
     recommendation = None
     if category in {"modality", "terminology"}:
-        values = {f.claim.amount.casefold().strip() for f in decisive}
+        def value(claim: Claim) -> str:
+            return claim.amount if parameter.startswith("literal:") else claim.amount.casefold().strip()
+        values = {value(f.claim) for f in decisive}
         uncertain_priority = ranked and len({f.claim.amount.casefold().strip() for f in general}) > 1
         if "" in values or len(values) != 1 or not target.claim.amount:
             return unresolved("Не хватает однозначного определения или условия применимости.")
         expected = next(iter(values))
-        actual = target.claim.amount.casefold().strip()
+        actual = value(target.claim)
         compatible = expected == actual
-        if category == "terminology" and not compatible:
+        if parameter.startswith("term:") and not compatible:
             return unresolved("Определения различаются. Эксперту нужно проверить эквивалентность формулировок.",
                               "uncertain_authority" if uncertain_priority else "wording_interpretation")
         modal = {"must": "обязательно", "may": "разрешено", "optional": "можно не выполнять",
@@ -198,7 +204,18 @@ def compare_interval(
     else:
         try:
             observed = Limit.of(target.claim)
-            limits = tuple(Limit.of(f.claim) for f in decisive)
+            limits = []
+            for fact in decisive:
+                limit = Limit.of(fact.claim)
+                if limit.dimension == "ticks" and observed.dimension == "time":
+                    factors = [Limit.of(c.claim) for c in calibration if c.evidence.doc_id == fact.evidence.doc_id]
+                    if (not factors or any(c.dimension != "time" or c.operator != "eq" or c.value <= 0
+                                           or c.value != factors[0].value for c in factors)):
+                        return unresolved("Не указана однозначная длительность одного такта.")
+                    factor = factors[0]
+                    limit = replace(limit, dimension="time", value=limit.value * factor.value,
+                                    label=f"{limit.label} при длительности такта {factor.label}", unit=factor.unit)
+                limits.append(limit)
         except ValueError as error:
             return unresolved(str(error))
         if any(x.dimension != observed.dimension for x in limits):
@@ -227,6 +244,11 @@ def compare_interval(
     expected_sentence = expected_label.rstrip(".") + "."
     reason = f"В инструкции {target_label}, {basis} задаёт {expected_sentence}"
     proposal = None if compatible else f"Привести пункт к условию: {expected_sentence}"
+    if parameter == "duration:amp_revision_after_ad_effective_date":
+        reason = (f"Срок пересмотра AMP от даты вступления указанной директивы в силу: "
+                  f"инструкция устанавливает {target_label}, пункт директивы задаёт {expected_sentence}")
+        if not compatible:
+            proposal = f"Указать для пересмотра AMP срок {expected_label} от даты вступления этой директивы в силу."
     review = policy.assess(category, verdict)
     if uncertain_priority:
         ids = ", ".join(sorted({f.evidence.doc_id for f in general}))

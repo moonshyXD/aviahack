@@ -8,8 +8,9 @@ from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
+from .easa import easa_record
 from .ports import Section
-from .calendar_dates import single_date
+from .calendar_dates import DATE_TOKEN, parse_date, single_date
 
 
 @dataclass(frozen=True)
@@ -23,13 +24,18 @@ class DocumentSection(Section):
     columns: tuple[tuple[str, str], ...] = ()
     condition: str = ""
     ambiguous_variant: str = ""
+    context_sections: tuple[str, ...] = ()
+    uncertain_header: bool = False
 
 
 DOCUMENT_TYPES = {
+    "work instruction": ("instruction", 0), "instruction": ("instruction", 0),
+    "regulation": ("general", 0), "standard": ("general", 0),
     "инструкция": ("instruction", 0), "руководство": ("instruction", 0),
     "регламент": ("general", 1), "стандарт": ("general", 2),
     "норматив": ("general", 3), "нормативный документ": ("general", 3), "нормативный акт": ("general", 3),
     "положение": ("general", 0), "технологическая карта": ("instruction", 0), "приложение": ("exception", 0),
+    "дополнение": ("exception", 0), "протокол": ("general", 0),
 }
 TYPES = "|".join(sorted(DOCUMENT_TYPES, key=len, reverse=True))
 TITLE = re.compile(rf"^(?:(?:тип(?: документа)?|вид(?: документа)?|документ|название(?: документа)?|наименование(?: документа)?)\s*:\s*)?(?:(?:рабочая|технологическая|эксплуатационная|техническая|технический|отраслевой|государственный)\s+)?(?P<kind>{TYPES})\b", re.I)
@@ -38,9 +44,9 @@ NUMBER = re.compile(r"^[ \t]*(?:(?:п\.|пункт)\s*)?(\d+(?:\.\d+)*)(?:[.)](?
 VERSION = re.compile(r"\b(?:редакци[яи]|ред\.|версия|version)(?:\s+от)?\s*[:№]?\s*(\d+(?:[.\-/]\d+)*|[A-ZА-ЯЁ](?!\w))\b", re.I)
 EFFECTIVE = re.compile(r"(?:действует\s+с|вступает\s+в\s+силу\s+с|(?:дата\s+)?вступления\s+в\s+силу|введ[её]н[ао]?\s+с|начало\s+действия|effective_from)\s*[:=]?\s*(\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})", re.I)
 ID_FIELD = re.compile(r"^(?:doc_id|id(?: документа)?|код(?: документа)?|шифр(?: документа)?|идентификатор(?: документа)?|обозначение(?: документа)?)\s*[:=]\s*(.+)$", re.I)
-OBJECT_FIELD = re.compile(r"^(?:объект(?: контроля| проверки)?|изделие|object_id)\s*[:=]\s*(.+)$", re.I)
+OBJECT_FIELD = re.compile(r"^(?:объект(?: контроля| проверки)?|изделие|object|object_id)\s*[:=]\s*(.+)$", re.I)
 VARIANT_FIELD = re.compile(r"^(?:исполнение|модификация|вариант|variant)\s*[:=]\s*(.+)$", re.I)
-BASIS_FIELD = re.compile(r"^(?:основание|нормативное основание|ссылочный документ)\s*:\s*(.+)$", re.I)
+BASIS_FIELD = re.compile(r"^(?:основание|нормативное основание|ссылочный документ|basis|reference)\s*:\s*(.+)$", re.I)
 
 
 def read_docx(path: Path) -> str:
@@ -275,11 +281,28 @@ def document_record(path: Path) -> tuple[dict, list[str]]:
     text, warnings = read_text(path)
     if not text.strip():
         raise ValueError(f"{path.name}: отсутствует извлекаемый текст.")
+    directive = easa_record(text, path.name)
+    if directive is not None:
+        return directive, warnings
     header, body_rows, table_headers = split_sections(text)
     meta, remaining = header_metadata(header, path)
+    # A validity period in one clause cannot establish the date of unrelated clauses.
+    if meta["version"] and len(body_rows) == 1:
+        validity = re.match(r"(С|По)\s+(" + DATE_TOKEN + r")(?:\s+года)?\s+включительно\b", body_rows[0]["text"].strip(), re.I)
+        if validity:
+            end = validity[1].lower() == "по"
+            field = "effective_until" if end else "effective_from"
+            day = parse_date(validity[2]) + timedelta(days=int(end))
+            if not meta[field]:
+                meta[field] = day.isoformat()
     meta["metadata_quotes"].extend(table_headers)
     identity = dict(doc_id=meta["doc_id"], version=meta["version"] or "не указана")
     context = {k: meta[k] for k in ("role", "object_id", "variant", "priority", "basis", "heading", "metadata_quotes")}
+    if meta["role"] == "instruction" and re.search(r"\bEASA AD\b", meta["basis"], re.I):
+        repeated = any(len({m[1].strip().casefold() for line in header.splitlines()
+                            if (m := pattern.match(line.strip()))}) > 1
+                       for pattern in (OBJECT_FIELD, VARIANT_FIELD, BASIS_FIELD))
+        context["uncertain_header"] = bool(remaining) or repeated
     context.update(identity, source_file=path.name)
     rows = []
     if meta["edition_text"]:

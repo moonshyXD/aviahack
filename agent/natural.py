@@ -4,37 +4,70 @@ import re
 
 from .document_input import CODE, VERSION, DocumentSection
 from .domain import Claim
-from .calendar_dates import single_date
+from .text_values import elapsed, placement_or_action, proportions
+from .calendar_dates import DATE_TOKEN, action_deadline
 
 UNITS = {
     "calendar_month": r"(?:календарн\w*\s+)?месяц(?:а|ев)?|мес\.?",
     "year": r"лет|год(?:а)?", "h": r"час(?:а|ов)?|ч\.?",
+    "tick": r"такт(?:а|ов)?", "ms": r"миллисекунд(?:а|ы|у)?|мс", "s": r"секунд(?:а|ы|у)?|сек\.?", "ml": r"мл|миллилитр(?:а|ов)?", "l": r"л|литр(?:а|ов)?",
     "min": r"минут(?:а|ы|у)?|мин\.?", "mm": r"мм|миллиметр(?:а|ов)?",
     "cm": r"см|сантиметр(?:а|ов)?", "m": r"м|метр(?:а|ов)?",
     "kg": r"кг|килограмм(?:а|ов)?", "g": r"г|грамм(?:а|ов)?",
 }
 NUMBER_WORDS = {
+    "полтора": "1.5", "полторы": "1.5", "четверть": "0.25", "четверти": "0.25",
     "один": "1", "одна": "1", "одну": "1", "одного": "1", "одной": "1",
     "два": "2", "две": "2", "двух": "2", "три": "3", "трех": "3", "трёх": "3",
     "четыре": "4", "четырех": "4", "четырёх": "4", "пять": "5", "пяти": "5",
     "шесть": "6", "шести": "6", "семь": "7",
     "восемь": "8", "девять": "9", "десять": "10", "двенадцать": "12", "двенадцати": "12",
 }
+MONTH_STEMS = {
+    "одно": "1", "двух": "2", "трех": "3", "четырех": "4", "пяти": "5", "шести": "6",
+    "семи": "7", "восьми": "8", "девяти": "9", "десяти": "10", "одиннадцати": "11", "двенадцати": "12",
+}
+MONTH_ADJECTIVE = re.compile(
+    r"(?<![\w.,-])(?P<stem>" + "|".join(MONTH_STEMS).replace("е", "[её]") + r"|\d+(?=-))"
+    r"-?месячн(?:ый|ая|ое|ые|ого|ой|ому|ым|ом|ую|ых|ыми)\b", re.I,
+)
+PERIOD_NOUN = r"(?:интервал|период|срок|перерыв)\w*"
+CHECK_PERIOD_NOUN = r"(?:интервал\s+между\s+(?:двумя\s+)?(?:последовательными\s+)?проверками|периодичность\s+проверки)"
+PERIOD_BEFORE = re.compile(
+    rf"\b(?:{CHECK_PERIOD_NOUN}|{PERIOD_NOUN}(?:\s+(?:проверки|контроля|хранения))?)"
+    r"\s*(?:(?:составляет|равен|равна|[—–:-])\s*)?$", re.I)
+PERIOD_AFTER = re.compile(r"\s+" + PERIOD_NOUN, re.I)
 QUANTITY = re.compile(
     r"(?<![\w.,])(?P<number>\d+(?:[.,]\d+)?|" + "|".join(NUMBER_WORDS) + r")\s*(?:"
     + "|".join(f"(?P<{unit}>{pattern})" for unit, pattern in UNITS.items())
     + r")(?!\w)", re.I,
 )
+COUNT_NOUNS = {
+    "ячейка": r"яч(?:ейк[ауи]|еек)", "образец": r"образ(?:ец|ца|цов)", "экземпляр": r"экземпляр(?:а|ов)?",
+    "страница": r"страниц(?:а|ы|у)?", "элемент": r"элемент(?:а|ов)?",
+    "отметка": r"отмет(?:ка|ки|ок|ку)", "лист": r"лист(?:а|ов)?",
+    "открытка": r"открыт(?:ка|ки|ок|ку)", "карточка": r"карточ(?:ка|ки|ек|ку)",
+}
+ITEM_COUNT = re.compile(
+    r"(?<![\w.,])(?P<number>\d+|" + "|".join(NUMBER_WORDS) + r")\s+"
+    + r"(?:(?P<modifier>[а-яё-]+?)(?:ых|их|ые|ие|ую|юю|ая|яя)\s+)?"
+    + "(?:" + "|".join(f"(?P<{key}>{pattern})" for key, pattern in COUNT_NOUNS.items()) + r")\b", re.I)
+CONTENT_FIELD = r"(?:код|номер|дат[ау]|идентификатор|наименование)\s+[\w-]+"
+CONTAINS_FIELD = re.compile(r"(?P<form>[а-яё][\w -]+?)\s+(?P<policy>обязательно|может|долж\w*)?\s*"
+                            r"(?:содержит|содержать|включает)\s+(?P<field>" + CONTENT_FIELD + r")[.!]?", re.I)
+INCLUDE_FIELD = re.compile(r"в\s+(?P<form>[а-яё][\w -]+?)\s+"
+                           r"(?:включайте|укажите|внесите)\s+(?P<field>" + CONTENT_FIELD + r")[.!]?", re.I)
 CALENDAR_RATE = re.compile(
     r"\b(?P<month>ежемесячно|раз\s+в\s+месяц)|\b(?P<quarter>ежеквартально|раз\s+в\s+квартал)|"
     r"\b(?P<half>раз\s+в\s+полгода|каждые\s+полгода)|\b(?P<year>ежегодно|раз\s+в\s+год)\b", re.I)
 PARAMETERS = {
+    "задержка": r"задержк", "выдержка": r"выдержк", "объём": r"об[ъь][её]м",
     "зазор": r"зазор", "толщина": r"толщин", "диаметр": r"диаметр",
     "длина": r"длин(?:[ауые]|ой|ою)", "высота": r"высот", "ширина": r"ширин",
     "масса": r"масс[ауые]", "вес": r"вес(?:а|ом|\b)", "люфт": r"люфт",
 }
 INTERVAL_WORD = re.compile(r"\b(?:периодичност|периодичн|интервал|кажд|ежегодн|провер|осмотр|контрол|провод|выполня|обслужив|замен|меня|наработк|реже|чаще|раз[а]?\s+в|через)\w*", re.I)
-ACTIVITIES = {"копирования": r"\bкопир\w*", "очистки": r"\bочищ\w*|\bочист\w*",
+ACTIVITIES = {"обновления": r"\bобновл?\w*", "копирования": r"\bкопир\w*", "очистки": r"\bочищ\w*|\bочист\w*",
               "смазки": r"\bсмаз\w*", "калибровки": r"\bкалибр\w*"}
 
 
@@ -65,7 +98,7 @@ MODALS = {
     "must": r"долж(?:ен|на|но|ны)|необходимо|обязан\w*|следует|требуется|обязател(?:ьн[оаы]|ен)",
 }
 REFERENCE = re.compile(
-    r"\b(?:(?i:регламент\w*|стандарт\w*|норматив\w*|приложени\w*|инструкци\w*|документ\w*|"
+    r"\b(?:(?i:регламент\w*|стандарт\w*|протокол\w*|норматив\w*|приложени\w*|дополнени\w*|инструкци\w*|документ\w*|"
     r"согласно|применять|использовать|руководствоваться|на\s+основании|в\s+соответствии\s+с|ссылк\w*\s+на))\s*[:№]?\s*"
     r"(?P<id>ГОСТ(?:\s+Р)?\s+\d+(?:[.\-]\d+)*|[«\"][^»\"\n]+[»\"]|"
     + CODE + r"|[A-ZА-ЯЁ]{1,6}(?![\w-]))"
@@ -80,7 +113,7 @@ OBJECT_NOUNS = {
     "журнал": r"журнал(?:а|у|е|ом|ы|ов)?",
 }
 MODEL_ID = re.compile(r"(?<![\w-])(" + CODE + r"|[A-ZА-ЯЁ]\d*)(?![\w-])")
-VARIANT = re.compile(r"\b(?:исполнени[еяию]|модификаци[яию]|вариант(?:а|е)?)\s*[:№]?\s*[«\"]?([\w-]+)", re.I)
+VARIANT = re.compile(r"\b(?:исполнени[еяию]|модификаци[яию]|вариант(?:а|е)?)\b\s*[:№]?\s*[«\"]?([\w-]+)", re.I)
 
 
 def normalized(text: str) -> str:
@@ -146,7 +179,8 @@ def explicit_references(text: str) -> tuple[tuple[str, ...], str]:
     return ids, next(iter(versions)) if len(versions) == 1 else ""
 
 
-def numeric_requirement(text: str, match: re.Match, amount: str, unit: str, durations: tuple[str, ...]) -> dict[str, str] | None:
+def numeric_requirement(text: str, match: re.Match, amount: str, unit: str, durations: tuple[str, ...],
+                        parameter: str = "") -> dict[str, str] | None:
     prefix = re.split(r"(?<=[.!?;])\s+", text[:match.start()])[-1]
     inclusive = re.search(r"\bдо\s*$", prefix, re.I) and re.match(r"\s+включительно", text[match.end():], re.I)
     if not inclusive and re.search(r"(?:[\d.,]+\s*[-–—±]|\bот|\bдо|[±~–−-]|приблизительно|около|порядка)\s*$", prefix, re.I):
@@ -155,8 +189,10 @@ def numeric_requirement(text: str, match: re.Match, amount: str, unit: str, dura
         return None
     if re.search(r"\b[2-9]\d*\s+раз(?:а)?\s+в\s*$", prefix, re.I) or re.match(r"\s*(?:±|\+/-|/)", text[match.end():]):
         return None
-    names = [name for name, pattern in PARAMETERS.items() if re.search(r"\b" + pattern, text, re.I)]
-    if unit in {"year", "calendar_month", "h", "min"}:
+    names = [parameter] if parameter else [name for name, pattern in PARAMETERS.items() if re.search(r"\b" + pattern, text, re.I)]
+    if not names and unit in {"l", "ml"} and re.search(r"\b(?:налей|налив|влей|влив|отмер)\w*", text, re.I):
+        names = ["объём"]
+    if unit in {"year", "calendar_month", "h", "min", "s"} and not names:
         names.extend(durations)
         explicit_interval = re.search(r"\b(?:периодичност|интервал)\w*\s+(?:контрол|проверк|осмотр)", text, re.I)
         recurring = INTERVAL_WORD.search(text) or CALENDAR_RATE.search(text) or re.search(r"\b(?:между|сверк|перерыв)", text, re.I)
@@ -180,29 +216,68 @@ def extract_value(text: str, duration_patterns: tuple[tuple[str, str], ...]) -> 
     term = TERM.fullmatch(text.strip().rstrip("."))
     if term:
         return dict(parameter="term:" + normalized(term[1]), amount=normalized(term[2]))
+    text = re.sub(r",\s*кроме случаев прямой замены этого пункта дополнением[.]?\s*$", "", text, flags=re.I)
+    text = re.sub(r",\s*если дополнение не заменяет этот пункт[.]?\s*$", "", text, flags=re.I)
+    text = re.sub(r"^(?:с|по)\s+" + DATE_TOKEN + r"(?:\s+года)?\s+включительно\s+(?:взамен срока редакции \d+\s+)?", "", text, flags=re.I)
     if re.search(r"\b(?:если|кроме|за исключением|при условии|выбор зависит|либо|или)\b", text, re.I):
         return None
+    for extractor in (elapsed, proportions, placement_or_action):
+        if special := extractor(text):
+            return special
+    if re.search(r"\bдлит(?:ельност|ся)", text, re.I):
+        cal = re.search(r"\bдлительность такта\b", text, re.I)
+        amounts = list(QUANTITY.finditer(text))
+        if len(amounts) == 1 and amounts[0].lastgroup in {"tick", "h", "min", "s", "ms"}:
+            match = amounts[0]
+            number = match["number"].lower()
+            return numeric_requirement(text, match, NUMBER_WORDS.get(number, number), match.lastgroup, (),
+                                       "unit:tick" if cal else "duration:elapsed")
+        if cal:
+            return dict(parameter="unit:tick")
+    field = re.search(r'\bполе\s+«([^»]+)»\s+(?:должно в точности содержать|запишите)\s+строку\s+«([^»]+)»', text, re.I)
+    if field:
+        return dict(parameter="literal:" + normalized(field[1]), amount=field[2])
+    choice = re.search(r"\bиспольз(?:уют\s+(?:исключительно|только)|уйте)\s+([а-яё]+(?:ую|юю))\s+([а-яё-]+\s+[а-яё-]+)", text, re.I)
+    if choice and not re.search(r"\bне\s+$", text[:choice.start()], re.I):
+        return dict(parameter="choice:" + normalized(choice[2]), amount=normalized(choice[1]))
     durations = tuple("duration:" + name for name, pattern in duration_patterns if re.search(pattern, text, re.I))
-    deadline = single_date(text)
-    if deadline and durations:
-        return None
-    if deadline and re.search(r"\b(?:переда|передай|направ|представ|предостав|заверш|сдать|сда[ют]|выполн|срок)", text, re.I):
-        op = next((code for code, pattern in BOUNDS.items() if re.search(pattern, text[:deadline[1]], re.I)), "eq")
-        return dict(parameter="deadline", amount=deadline[0].isoformat(), unit="date", operator=op)
-    values = list(QUANTITY.finditer(text))
-    rates = list(CALENDAR_RATE.finditer(text))
-    if values or rates:
-        if len(values) + len(rates) != 1:
+    if re.search(DATE_TOKEN, text, re.I):
+        try:
+            deadline = action_deadline(text)
+        except (ValueError, OverflowError):
             return None
-        match = (values or rates)[0]
-        if values:
+        if not deadline or durations:
+            return None
+        return dict(parameter="deadline", amount=deadline[0].isoformat(), unit="date", operator=deadline[1])
+    quantities = list(QUANTITY.finditer(text))
+    counts = list(ITEM_COUNT.finditer(text))
+    rates = list(CALENDAR_RATE.finditer(text))
+    adjectives = [m for m in MONTH_ADJECTIVE.finditer(text)
+                  if PERIOD_BEFORE.search(text, 0, m.start()) or PERIOD_AFTER.match(text, m.end())]
+    if quantities or rates or adjectives or counts:
+        if len(quantities) + len(rates) + len(adjectives) + len(counts) != 1:
+            return None
+        match = (quantities or rates or adjectives or counts)[0]
+        if quantities or counts:
             number = match["number"].casefold()
             amount = NUMBER_WORDS.get(number, number.replace(",", "."))
-            unit = match.lastgroup
+            unit = "count" if counts else match.lastgroup
+        elif adjectives:
+            if re.search(r"\w+-\s*и\s*$", text[:match.start()], re.I):
+                return None
+            stem = normalized(match["stem"])
+            amount, unit = MONTH_STEMS.get(stem, stem), "calendar_month"
         else:
             amount, unit = {"quarter": ("3", "calendar_month"), "half": ("6", "calendar_month"),
                             "month": ("1", "calendar_month"), "year": ("1", "year")}[match.lastgroup]
-        return numeric_requirement(text, match, amount, unit, durations)
+        parameter = ":".join(filter(None, ("count", normalized(match["modifier"] or ""), match.lastgroup))) if counts else ""
+        return numeric_requirement(text, match, amount, unit, durations, parameter)
+    if not re.search(r"\b(?:не|нельзя|запрещ\w*)\b", text, re.I):
+        field = CONTAINS_FIELD.fullmatch(text.strip()) or INCLUDE_FIELD.fullmatch(text.strip())
+        if field:
+            form = normalized(re.sub(r"\bкажд(?:ого|ой|ом|ую)\s+", "", field["form"], flags=re.I))
+            key = "modality:состав " + form + " " + normalized(field["field"])
+            return dict(parameter=key, amount="may" if field.groupdict().get("policy") == "может" else "must")
     text = re.sub(r"\bне\s+запрещ(?:ается|ено)\b", "разрешается", text, flags=re.I)
     for code, pattern in MODALS.items():
         modal = re.search(rf"\b(?:{pattern})\b", text, re.I)
@@ -241,11 +316,16 @@ MODEL = re.compile(r"\bмодел(?:ь|и)\s*[:№]?\s*(?:«([^»]+)»|([\w-]+))
 
 
 def measured_items(text: str, parameter: str) -> tuple[str, ...]:
-    if parameter not in PARAMETERS:
+    if parameter == "deadline":
+        label = re.search(r"\b(бел|зелен|красн|син|желт|черн|сер|голуб)(?:ые|ие|ая|яя|ый|ий|ой|ую|юю|ое|ее)\s+([а-я]+?)"
+                          r"(?:ы|и|а|у)?\b", normalized(text))
+        return (label[1] + " " + label[2],) if label else ()
+    if parameter in {"задержка", "выдержка", "объём"} or parameter not in PARAMETERS:
         return ()
     measure = "(?:" + PARAMETERS[parameter] + r")\w*"
     subject = re.search(r"\b" + measure + r"\s+([а-яё-]+)", text, re.I)
-    if subject and re.match(r"(?:не|до|от|равн\w*|состав\w*|долж\w*|максим\w*|миним\w*)$", subject[1], re.I):
+    if subject and re.fullmatch(r"с|в|не|до|от|более|менее|больше|меньше|выше|ниже|строго|"
+                                r"равн\w*|состав\w*|долж\w*|максим\w*|миним\w*", subject[1], re.I):
         subject = None
     oblique = re.search(r"\b([а-яё-]+)\s+(?:длиной|массой|толщиной|диаметром|шириной|высотой|весом)\b", text, re.I)
     name = oblique[1] if oblique else subject[1] if subject else ""
@@ -321,6 +401,11 @@ def extract_natural(section: DocumentSection, duration_patterns: tuple[tuple[str
     if (not fields and len(refs) == 1 and (ref_version or link) and citation_only
             and not QUANTITY.search(text) and "?" not in text):
         fields = dict(parameter="revision", amount=ref_version or link[1])
+    if (role == "general" and not fields and link and refs and re.search(
+            r"\b(?:срок|интервал|периодичность)\s+\w+.*?установлен\w*\s+(?:только\s+)?в пункте", text, re.I)):
+        fields = dict(parameter=periodic_parameter(text))
+    if role == "exception" and variant and re.search(r"\bисключение отменено\b", text, re.I):
+        role, fields = "denial", dict(parameter="interval")
     if role == "exception" and excluded and not fields:
         role, fields = "denial", dict(parameter="interval")
         variant = excluded[0]
@@ -332,10 +417,14 @@ def extract_natural(section: DocumentSection, duration_patterns: tuple[tuple[str
         obj = refs[0]
     if not fields or not role or (not obj and role != "instruction") or (role == "exception" and not variant):
         unknown_parameter = "unknown"
-        if role in {"general", "exception"}:
+        if role in {"general", "exception", "instruction"}:
             named = [name for name, pattern in PARAMETERS.items() if re.search(r"\b" + pattern, substantive, re.I)]
+            normative = re.search(r"\b(?:долж|треб|необходим|устан|предел|норм|допуст|равн|состав|интервал|не\s+(?:более|менее))\w*", substantive, re.I)
+            if role != "instruction" and not normative and not QUANTITY.search(substantive) and not re.search(r"[:=<>≤≥?]", substantive):
+                named = []
+
             named.extend("duration:" + name for name, pattern in duration_patterns if re.search(pattern, substantive, re.I))
-            if not named and re.search(r"\b(?:интервал|периодичност|между проверками|частот\w* провер|проверк|проверя)\w*", substantive, re.I):
+            if role != "instruction" and not named and re.search(r"\b(?:интервал|периодичност|между проверками|частот\w* провер|проверк|проверя)\w*", substantive, re.I):
                 named.append("interval")
             if len(named) == 1:
                 unknown_parameter = named[0]
@@ -348,6 +437,8 @@ def extract_natural(section: DocumentSection, duration_patterns: tuple[tuple[str
     exception_refs = explicit_references(linked_exceptions[1])[0] if linked_exceptions else ()
     return Claim(role, obj, variant, references=refs, quote=text, reference_version=ref_version, condition=condition,
                  exception_references=exception_refs,
+                 overrides_reference=role in {"general", "exception"} and len(refs) == 1 and bool(re.search(
+                     r"\b(?:взамен|замен[её]н(?:а|о)?|этот пункт прямо заменяет пункт)\b", text, re.I)),
                  priority=section.priority, reference_section=link[1] if link else "", excluded_variants=excluded,
                  ambiguous_variant=section.ambiguous_variant,
                  model=model_name, items=measured_items(table_text or text, fields["parameter"]), **fields)

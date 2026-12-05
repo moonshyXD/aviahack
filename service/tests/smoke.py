@@ -1,6 +1,10 @@
 """Run HTTP acceptance checks in a newly created, private Compose project."""
 
 import base64
+from html.parser import HTMLParser
+from io import BytesIO
+from xml.etree import ElementTree
+from zipfile import ZipFile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.client import HTTPConnection
@@ -163,6 +167,34 @@ def http_contract(http, run_path):
     check_upload_limit(http.base)
 
 
+def check_exports(http, run_path):
+    class VisibleText(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.text = []
+
+        def handle_data(self, data):
+            self.text.append(data)
+
+    saved = http.get(run_path)
+    payload = http.get(run_path + "/export/json")
+    assert payload["run_id"] == saved["run_id"] and payload["report"] == saved["report"]
+    assert payload["files"] == http.get(run_path + "/files")["items"]
+    page = VisibleText()
+    page.feed(http.request("GET", run_path + "/export/html", raw=True).decode())
+    with ZipFile(BytesIO(http.request("GET", run_path + "/export/docx", raw=True))) as doc:
+        assert doc.testzip() is None
+        xml = ElementTree.fromstring(doc.read("word/document.xml"))
+        word = [t.text for t in xml.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t")]
+    for finding in saved["report"]["findings"]:
+        for value in (finding["reason"], *(e["quote"] for e in finding["evidence"])):
+            assert value in page.text and value in word
+    for fmt in ("json", "html", "docx"):
+        with urlopen(Request(http.base + run_path + "/export/" + fmt, method="HEAD"), timeout=15) as response:
+            assert response.headers["Content-Disposition"] == f'attachment; filename="aviahack-{saved["run_id"]}.{fmt}"'
+    http.request("GET", run_path + "/export/xlsx", expected=404)
+
+
 def real_demo(http, compose):
     def es_ready():
         return compose("exec", "-T", "search", "curl", "-fsS",
@@ -235,6 +267,8 @@ def real_demo(http, compose):
     assert http.get("/api/alerts")["unread_count"] == 1
     path = run2 + "/cards/" + quote(alert["case_id"], safe="")
     card = http.get(path)
+    check_exports(http, run1)
+    check_exports(http, run2)
     assert card["after"] == event["after"] and card["before"] == event["before"]
     assert any(e["version"] == "2" and "18" in e["quote"] for e in card["after"]["evidence"])
     read = "/api/alerts/" + alert["id"] + "/read"

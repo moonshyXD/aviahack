@@ -2,6 +2,7 @@
 const el = id => document.getElementById(id);
 const part = encodeURIComponent;
 const labels = {
+  norm_limits: "Совместимость норм", norm_priority: "Приоритет нормы", norm_comparison_removed: "Оснований для сравнения больше нет",
   conflict: "Расхождение", compatible: "Совместимо", needs_expert: "Нужно решение",
   dates: "Даты и сроки", numeric: "Числовое значение", units: "Единицы измерения",
   revision: "Редакция", terminology: "Терминология", modality: "Обязательность",

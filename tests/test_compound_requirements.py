@@ -35,6 +35,59 @@ class CompoundRequirementsTest(unittest.TestCase):
                 self.assertEqual([(e.source_file, e.section_id, e.quote) for e in result.evidence],
                                  [("instr.txt", "2.3", target), ("reg.txt", "1.4", CHECK)])
 
+    def test_interval_paraphrases_preserve_verdict_and_verbatim_evidence(self):
+        templates = (
+            "Проверяйте журнал каждые {n} месяца.",
+            "Журнал проверяйте с интервалом ровно в {word} месяца.",
+            "После каждой проверки журнала следующую проводите ровно через {word} месяца.",
+            "Журнал подлежит обязательной проверке. Интервал между двумя последовательными проверками составляет ровно {word} месяца.",
+            "Периодичность проведения проверки журнала составляет один раз в {word} месяца.",
+            "Дата следующей проверки журнала наступает ровно через {word} месяца после предыдущей.",
+            "Проводите проверку журнала с {adjective} интервалом.",
+        )
+        for n, word, adjective, verdict in ((2, "два", "двухмесячным", "compatible"),
+                                            (3, "три", "трёхмесячным", "conflict")):
+            for template in templates:
+                target = template.format(n=n, word=word, adjective=adjective)
+                with self.subTest(target=target):
+                    result, = self.analyze(CHECK, target).findings()
+                    self.assertEqual(result.verdict, verdict)
+                    self.assertEqual([(e.source_file, e.section_id, e.quote) for e in result.evidence],
+                                     [("instr.txt", "2.3", target), ("reg.txt", "1.4", CHECK)])
+
+    def test_adjectives_retain_the_parameter_and_bound(self):
+        norm = "Максимальный межпроверочный интервал — трехмесячный."
+        result, = self.analyze(norm, "Проверяйте журнал каждые 2 месяца.").findings()
+        self.assertEqual(result.verdict, "compatible")
+        storage = "Установлен двухмесячный срок хранения журнала."
+        self.assertEqual(self.analyze(storage, "Храните журнал 2 месяца.").findings()[0].verdict, "compatible")
+        self.assertEqual(self.analyze(storage).findings()[0].verdict, "needs_expert")
+        for target in ("Проверяйте двухмесячный журнал.", "Проверяйте журнал с двух- или трёхмесячным интервалом.",
+                       "Проверяйте журнал с двух- и трёхмесячным интервалом."):
+            with self.subTest(target=target):
+                self.assertEqual(self.analyze(CHECK, target).findings()[0].verdict, "needs_expert")
+
+    def test_interval_detail_preserves_other_requirements_and_revision_identity(self):
+        intro = "Журнал подлежит обязательной проверке."
+        detail = "Интервал между проверками составляет два месяца."
+        norm = STORE + " " + CHECK
+        initial = self.analyze(norm, STORE + " " + intro + "\n" + detail)
+        revised = self.analyze(norm, STORE + " " + intro + "\n" + detail.replace("два", "три"), initial)
+        self.assertEqual(sorted(f.verdict for f in initial.findings()), ["compatible", "compatible"])
+        change, = alerts(initial, revised)
+        self.assertEqual(change.after.verdict, "conflict")
+        self.assertEqual(change.before.requirement_id, change.after.requirement_id)
+        self.assertEqual(change.after.evidence[0].quote, intro + "\n" + detail.replace("два", "три"))
+        self.assertEqual((revised.work.checked, revised.work.reused_findings), (1, 1))
+        combined = intro + " Интервал между проверками — трёхмесячный."
+        result, = self.analyze(CHECK, combined).findings()
+        self.assertEqual((result.verdict, result.evidence[0].quote), ("conflict", combined))
+        for other in ("Интервал между проверками насоса составляет три месяца.",
+                      "Интервал между проверками составляет три месяца, если крышка закрыта."):
+            with self.subTest(other=other):
+                items = self.analyze(norm, intro + " " + other).findings()
+                self.assertEqual({item.evidence[0].quote for item in items}, {intro, other})
+
     def test_question_identifies_missing_operation_or_variant(self):
         result, = self.analyze(STORE).findings()
         self.assertEqual(result.verdict, "needs_expert")

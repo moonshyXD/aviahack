@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .domain import Analysis, Conflict, Missing, Source, Submission
+from .decisions import Decision, decision_content
 
 
 RUN_SUMMARY = """id AS run_id, set_id, index_status, index_error,
@@ -20,6 +21,11 @@ def required(row, message):
     if row is None:
         raise Missing(message)
     return row
+
+
+def decision_event(row):
+    content = row.pop("content")
+    return {**row, **content}
 
 
 class Postgres:
@@ -47,7 +53,7 @@ class Postgres:
     def run(self, run_id):
         with self.connection() as conn:
             row = conn.execute("""SELECT r.id AS run_id, r.set_id,r.parent_id AS parent_run_id,
-                                         r.analysis_date,r.report,r.index_status,r.index_error,s.head
+                                         r.analysis_date,r.report,r.index_status,r.index_error,s.head,s.name AS set_name
                                   FROM runs r JOIN sets s ON s.id=r.set_id WHERE r.id=%s""", (run_id,)).fetchone()
             return required(row, "Прогон не найден.")
 
@@ -56,6 +62,39 @@ class Postgres:
             rows = conn.execute("""SELECT name, content FROM run_files JOIN originals USING (sha256)
                                    WHERE run_id=%s ORDER BY name""", (run_id,))
             return tuple(Source(row["name"], bytes(row["content"])) for row in rows)
+
+    def decisions(self, run_id):
+        with self.connection() as conn:
+            rows = conn.execute("SELECT * FROM editor_decisions WHERE run_id=%s ORDER BY seq", (run_id,))
+            return [decision_event(row) for row in rows]
+
+    def record_decision(self, run_id, command: Decision):
+        with self.connection() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (str(command.operation_id),))
+            replay = conn.execute("SELECT * FROM editor_decisions WHERE id=%s", (command.operation_id,)).fetchone()
+            if replay:
+                event = decision_event(replay)
+                if (event["run_id"] != run_id or event["case_id"] != command.case_id
+                        or event["action"] != command.action or event["previous_id"] != command.previous_id
+                        or (command.action == "modified" and event["after_text"] != command.wording)):
+                    raise Conflict("Этот идентификатор уже использован для другого решения.")
+                return event, False
+            row = conn.execute("""SELECT r.report,s.head FROM runs r JOIN sets s ON s.id=r.set_id
+                                  WHERE r.id=%s FOR UPDATE OF s""", (run_id,)).fetchone()
+            required(row, "Прогон не найден.")
+            if row["head"] != run_id:
+                raise Conflict("Опубликована новая редакция. Решения по прежней доступны для просмотра.")
+            last = conn.execute("""SELECT id,content->>'after_text' AS after_text FROM editor_decisions
+                                   WHERE run_id=%s AND case_id=%s ORDER BY seq DESC LIMIT 1""",
+                                (run_id, command.case_id)).fetchone()
+            if (last["id"] if last else None) != command.previous_id:
+                raise Conflict("По этому пункту уже сохранено другое решение. Перечитайте журнал.")
+            content = decision_content(command, row["report"]["findings"], last)
+            saved = conn.execute("""INSERT INTO editor_decisions(id,run_id,case_id,action,previous_id,content)
+                                    VALUES (%s,%s,%s,%s,%s,%s) RETURNING *""",
+                                 (command.operation_id, run_id, command.case_id, command.action,
+                                  command.previous_id, Jsonb(content))).fetchone()
+            return decision_event(saved), True
 
     def publish(self, job: Submission, set_id: UUID, files: tuple[Source, ...], result: Analysis):
         key = job.operation_id
@@ -88,7 +127,8 @@ class Postgres:
                              (run_id, source.name, doc_id, version, digest))
             for event in result.report.get("alerts", []):
                 finding = event["after"] or event["before"]
-                evidence = next((e for e in finding["evidence"] if e["role"] == "target_instruction"), {})
+                sources = finding["evidence"]
+                evidence = next((e for e in sources if e["role"] == "target_instruction"), sources[0] if sources else {})
                 conn.execute("""INSERT INTO alerts
                          (id,recipient,run_id,case_id,reason,source_file,section_id)
                          VALUES (%s,'editor',%s,%s,%s,%s,%s)""", (uuid4(), run_id,

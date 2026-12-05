@@ -19,6 +19,8 @@ from starlette.routing import Match
 from starlette.staticfiles import StaticFiles
 
 from .domain import Conflict, Invalid, Missing, Source, Submission, Unavailable, filename
+from .reports import MEDIA_TYPES, render_report
+from .decisions import Decision
 from .usecases import Demo
 
 
@@ -196,6 +198,31 @@ def create_app(demo: Demo, web: Path):
     @app.api_route("/api/runs/{run_id:canonical_uuid}/files", methods=read_methods)
     def files(run_id: UUID):
         return {"items": demo.registry.files(run_id)}
+
+    @app.api_route("/api/runs/{run_id:canonical_uuid}/export/{fmt}", methods=read_methods)
+    def export(run_id: UUID, fmt: str):
+        if fmt not in MEDIA_TYPES:
+            raise Missing("Поддерживаемые форматы отчёта: docx, html, json.")
+        saved = jsonable_encoder(demo.report(run_id))
+        return Response(render_report(saved, fmt), media_type=MEDIA_TYPES[fmt],
+                        headers={"Content-Disposition": f'attachment; filename="aviahack-{run_id}.{fmt}"',
+                                 "X-Content-Type-Options": "nosniff"})
+
+    @app.api_route("/api/runs/{run_id:canonical_uuid}/decisions", methods=read_methods)
+    def decisions(run_id: UUID):
+        return demo.review(run_id)
+
+    @app.post("/api/runs/{run_id:canonical_uuid}/decisions")
+    def save_decision(run_id: UUID, data: JsonBody):
+        fields(data, {"operation_id", "case_id", "action", "previous_id", "wording"})
+        action = text(data["action"], 16)
+        if action != "modified" and data["wording"] is not None:
+            raise Invalid("Собственный текст можно сохранить только при изменении правки.")
+        command = Decision(identifier(data["operation_id"]), text(data["case_id"], 2048), action,
+                           identifier(data["previous_id"]) if data["previous_id"] is not None else None,
+                           text(data["wording"], 16000) if action == "modified" else None)
+        event, created = demo.registry.record_decision(run_id, command)
+        return JSONResponse(jsonable_encoder(event), status_code=201 if created else 200)
 
     @app.api_route("/api/runs/{run_id:canonical_uuid}/files/{name}", methods=read_methods)
     def download(run_id: UUID, name: str, request: Request):

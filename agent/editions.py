@@ -35,7 +35,16 @@ def _materialize(edition: dict, history: dict, seen: set[str]) -> dict[str, dict
 def select_editions(records: list[dict], analysis_date: str) -> tuple[list[dict], list[str]]:
     day = date.fromisoformat(analysis_date)
     by_document = defaultdict(list)
+    superseded_on = {}
     for record in records:
+        predecessor = record.get("supersedes")
+        effective = record.get("effective_from")
+        if predecessor and effective:
+            superseded_on[predecessor] = min(superseded_on.get(predecessor, effective), effective)
+    for record in records:
+        end = superseded_on.get(record["doc_id"])
+        if end and (not record.get("effective_until") or end < record["effective_until"]):
+            record = dict(record, effective_until=end)
         by_document[record["doc_id"]].append(record)
     selected = []
     warnings = []
@@ -56,7 +65,9 @@ def select_editions(records: list[dict], analysis_date: str) -> tuple[list[dict]
                 continue
             if start and end and end <= start:
                 ambiguous = True
-            if start is None and len(editions) > 1:
+            bounded_before_successors = end and all(
+                other is edition or (other.get("effective_from") or "") >= end.isoformat() for other in editions)
+            if start is None and len(editions) > 1 and not bounded_before_successors:
                 ambiguous = True
             if start is None or start <= day:
                 candidates.append((start or date.min, end, edition))

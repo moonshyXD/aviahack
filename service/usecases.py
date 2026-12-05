@@ -5,9 +5,12 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from .domain import Analysis, Conflict, IndexUnavailable, Missing, Source, Submission, cards, preview_cards
+from .decisions import Decision, review_case
 
 
 class Registry(Protocol):
+    def decisions(self, run_id: UUID) -> list[dict]: ...
+    def record_decision(self, run_id: UUID, command: Decision) -> tuple[dict, bool]: ...
     def operation(self, key: UUID, fingerprint: str) -> dict | None: ...
     def run(self, run_id: UUID) -> dict: ...
     def sources(self, run_id: UUID) -> tuple[Source, ...]: ...
@@ -89,6 +92,21 @@ class Demo:
         if self.registry.run(run_id)["index_status"] != "ready":
             raise IndexUnavailable("Индекс ожидает синхронизации.")
         return self.index.search(run_id, query)
+
+    def report(self, run_id: UUID) -> dict:
+        run = self.registry.run(run_id)
+        return {
+            "schema_version": 1,
+            "run_id": run["run_id"], "set_id": run["set_id"], "parent_run_id": run["parent_run_id"],
+            "analysis_date": run["analysis_date"], "files": self.registry.files(run_id), "report": run["report"],
+            "decisions": self.registry.decisions(run_id),
+        }
+
+    def review(self, run_id: UUID) -> dict:
+        run = self.registry.run(run_id)
+        return dict(run_id=run_id, head_id=run["head"], set_id=run["set_id"],
+                    cases=[review_case(f) for f in run["report"]["findings"]],
+                    items=self.registry.decisions(run_id))
 
     def cards(self, run_id: UUID) -> list[dict]:
         return cards(self.registry.run(run_id))

@@ -60,7 +60,7 @@ def coverage(run: Run) -> dict:
     empty_reason = None
     if not run.cases:
         empty_reason = ("На дату анализа нет доступных пунктов." if not run.entries else
-                        "Не распознано ни одной проверяемой инструкции. Пустой список не подтверждает согласованность документов.")
+                        "Нет проверяемых инструкций или сопоставимых норм из разных документов. Пустой список не подтверждает согласованность документов.")
     physical = {(a.doc_id, a.section_id) for a in run.entries}
     return dict(total_sections=len(physical), unprocessed=unprocessed, empty_reason=empty_reason)
 

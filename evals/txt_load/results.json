@@ -1,0 +1,646 @@
+{
+  "date": "2026-12-05",
+  "qa_run": "run_e8636f752d7b",
+  "inputs": {
+    "a/01.json": "997804f6cb0aa2ea67508125595f43523fb97d43bb88cb6fea9b6f660dc0b12e",
+    "b/01.json": "cf7153145a90e70e0332422232e37fe3dad3815f0892a757e4b3d67252e6ac48",
+    "c/01.json": "6ca18196e2ea0c803e2225388cffa30f05d4a7b3c2bfa9dd41e18ac5885295e0",
+    "a/02.json": "98fdfc705e74420d57e667101ecbebe916af5f2c470b1ee3edff46c3888e258e",
+    "b/02.json": "a5afc55871e7e8e93c9451aa48a5159a40c0e8f6f0d64cedc82ff2b9655315cb",
+    "c/02.json": "02bf35c25cc3e7c078351377d175e0d2ab11eacf3c24a6927a8ffc102b82f623",
+    "a/03.json": "4f2e9bc3050187edb8c90d0be74d825625428945ea28e4e8118f28ef8783a525",
+    "b/03.json": "17123554407d3d98a1e14f0f47299e944780998aca4b2bec40556db291f3357d",
+    "c/03.json": "cbd8238e3152411812f9e7dc629da3b6d781b5e851d9ff0a7e29b87d74d9cc6f",
+    "a/04.json": "8938035d0148990fc471d0135abada53f609508313a74309ae933b6f7b121c32",
+    "b/04.json": "8e33de7c6856bd863d1456816d4778df491b430db5071bc8150068c6c39d2025",
+    "c/04.json": "63636ce469bd15cf89c225576814b7373b488de5dad8721e916c375a615dc44b",
+    "a/05.json": "10df131cb8a2623d5db7cab5752f61e32ad7f39b825f1c7ef28b2a9ee49eb72e",
+    "b/05.json": "6b3582227585cdb97ff082b1667d68ddafa2a6bf33d2b43566d9382507a54bb8",
+    "c/05.json": "fa9e7ec44f1f2944dcb1b304645757223f1017e0dd530eb15ec7039000b840a0",
+    "a/06.json": "f16c7e5aa10eb862366a865f72f78b7e658c010c160aab6455fb542c97e700de",
+    "b/06.json": "42da011fcfe1e0d92ba7ea486da0654ca0d348697038fba89a3db4cdddee56a1",
+    "c/06.json": "74d025cab35f0e9914f83d25998049f607a42cd30cedccdf961ce68400b215dd",
+    "a/07.json": "d708b21653dda714bf8afb866dd721f30d2658c211da4ebc55a719f8325eabe2",
+    "b/07.json": "736f7647acd351db2711f6848b2389d80b380cc37a8338c78279ee9e30e784c6",
+    "c/07.json": "13c2af39e781a2b3152e6184d739f8cbbf6b8dbe88c83dfa0ce59c6925f76e03",
+    "a/08.json": "111d6d89d80fa48e5280c8e8a4a53f05dce13c6276e9ba88d8616322dc43ff0f",
+    "b/08.json": "6559f1c58457498e16c51c161ad590746ab8772438b2612f573df32fe4f2d90f",
+    "c/08.json": "7161718924fb7fb73addd4dc0757f32a1bef2fdce61d03acff25187c00808b8f",
+    "a/09.json": "6e4a41a39f85736ccdbf8cd198cef19b315080221164e50ad33a3aaa99df4e8d",
+    "b/09.json": "edffc0e8c94ecb68ba5d3ba9b1192095c4245e7bea91042fd4ca5d17d2c3837c",
+    "c/09.json": "eddfd8257d1f4f35d6be9a4bc69b1fe56cd49072cd7d1dba1acc50f7c8b5d35e",
+    "a/10.json": "87dc1cc070c30325f10969588c1d427868bcd2cafb3d413ce1c752682600ce41",
+    "b/10.json": "7810ecd11ed1f5fd6dfb5942edb9a09fac0d22e2989b40ba7c043d4e8b212614",
+    "c/10.json": "a570ed393cc3caa330bea398fbee01a7db75cfa60fd77d7b80fe1edd3bc0cee7"
+  },
+  "rounds": [
+    {
+      "image": "sha256:b0a63a3c1fe2f2194322d0fec7d3431697b886285f088eeaff375b3e3f2508ad",
+      "round": 10,
+      "cases": 57,
+      "failed": {},
+      "peak_requests": 9,
+      "seconds": 36.71,
+      "cases_per_minute": 93.15,
+      "http": {
+        "analyze": {
+          "n": 114,
+          "p95_ms": 1230,
+          "max_ms": 1335
+        },
+        "export-html": {
+          "n": 75,
+          "p95_ms": 153,
+          "max_ms": 186
+        },
+        "export-json": {
+          "n": 75,
+          "p95_ms": 153,
+          "max_ms": 177
+        },
+        "export-docx": {
+          "n": 75,
+          "p95_ms": 227,
+          "max_ms": 1279
+        },
+        "GET": {
+          "n": 221,
+          "p95_ms": 52,
+          "max_ms": 76
+        },
+        "search": {
+          "n": 75,
+          "p95_ms": 78,
+          "max_ms": 99
+        },
+        "preview": {
+          "n": 18,
+          "p95_ms": 647,
+          "max_ms": 647
+        },
+        "revision": {
+          "n": 36,
+          "p95_ms": 1127,
+          "max_ms": 1163
+        },
+        "PUT": {
+          "n": 34,
+          "p95_ms": 55,
+          "max_ms": 75
+        }
+      },
+      "volume": {},
+      "generated_packs": [
+        {
+          "seed": 801,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20551
+        }
+      ],
+      "acceptance": 1,
+      "corpus": {
+        "snapshot": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+        "pages": 93,
+        "verified": [
+          {
+            "document": "2021-0020",
+            "fragment": "e34ca1f8b907fa622c4066a9da6ec118fe8183c24bc9db673ab67f4762580344",
+            "text_sha256": "696b36b1b86485493ed79bad1a21d6bcfdc8f558da8f8f0b4029ee567b096c05"
+          },
+          {
+            "document": "2021-0084",
+            "fragment": "37b5bf32c72145f7dbe642cb6152fcce960a038b71112586c0f3251dee87cb5b",
+            "text_sha256": "bc9c0ff96900f9a9980480685f915a3761d9e6b3a1a5497c6951016edded16ae"
+          },
+          {
+            "document": "2021-0213",
+            "fragment": "48f655894aa323d41c58d7f72222966e49b461e558649a9194236f4b6c411b44",
+            "text_sha256": "59e5dcc13568fa60d751846d3082599f24fedc55d2072530eb08b3a37a1c7401"
+          }
+        ],
+        "missing_rejected": true
+      },
+      "statuses": {
+        "201": 75,
+        "200": 630,
+        "409": 18
+      },
+      "published_runs": 75,
+      "published_per_minute": 122.57
+    },
+    {
+      "image": "sha256:b0a63a3c1fe2f2194322d0fec7d3431697b886285f088eeaff375b3e3f2508ad",
+      "round": 10,
+      "cases": 72,
+      "failed": {},
+      "peak_requests": 8,
+      "seconds": 51.45,
+      "cases_per_minute": 83.97,
+      "http": {
+        "analyze": {
+          "n": 144,
+          "p95_ms": 1623,
+          "max_ms": 2101
+        },
+        "export-json": {
+          "n": 94,
+          "p95_ms": 130,
+          "max_ms": 155
+        },
+        "export-html": {
+          "n": 94,
+          "p95_ms": 129,
+          "max_ms": 145
+        },
+        "export-docx": {
+          "n": 94,
+          "p95_ms": 270,
+          "max_ms": 1986
+        },
+        "GET": {
+          "n": 273,
+          "p95_ms": 64,
+          "max_ms": 103
+        },
+        "search": {
+          "n": 94,
+          "p95_ms": 94,
+          "max_ms": 150
+        },
+        "preview": {
+          "n": 22,
+          "p95_ms": 776,
+          "max_ms": 904
+        },
+        "revision": {
+          "n": 44,
+          "p95_ms": 1427,
+          "max_ms": 2036
+        },
+        "PUT": {
+          "n": 38,
+          "p95_ms": 71,
+          "max_ms": 75
+        }
+      },
+      "volume": {},
+      "generated_packs": [
+        {
+          "seed": 801,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20551
+        },
+        {
+          "seed": 802,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20015
+        }
+      ],
+      "acceptance": 2,
+      "corpus": {
+        "snapshot": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+        "pages": 93,
+        "verified": [
+          {
+            "document": "2021-0020",
+            "fragment": "e34ca1f8b907fa622c4066a9da6ec118fe8183c24bc9db673ab67f4762580344",
+            "text_sha256": "696b36b1b86485493ed79bad1a21d6bcfdc8f558da8f8f0b4029ee567b096c05"
+          },
+          {
+            "document": "2021-0084",
+            "fragment": "37b5bf32c72145f7dbe642cb6152fcce960a038b71112586c0f3251dee87cb5b",
+            "text_sha256": "bc9c0ff96900f9a9980480685f915a3761d9e6b3a1a5497c6951016edded16ae"
+          },
+          {
+            "document": "2021-0213",
+            "fragment": "48f655894aa323d41c58d7f72222966e49b461e558649a9194236f4b6c411b44",
+            "text_sha256": "59e5dcc13568fa60d751846d3082599f24fedc55d2072530eb08b3a37a1c7401"
+          }
+        ],
+        "missing_rejected": true
+      },
+      "statuses": {
+        "201": 94,
+        "200": 781,
+        "409": 22
+      },
+      "published_runs": 94,
+      "published_per_minute": 109.63
+    },
+    {
+      "image": "sha256:b0a63a3c1fe2f2194322d0fec7d3431697b886285f088eeaff375b3e3f2508ad",
+      "round": 10,
+      "cases": 89,
+      "failed": {},
+      "peak_requests": 9,
+      "seconds": 62.7,
+      "cases_per_minute": 85.16,
+      "http": {
+        "analyze": {
+          "n": 178,
+          "p95_ms": 1490,
+          "max_ms": 2778
+        },
+        "export-html": {
+          "n": 117,
+          "p95_ms": 157,
+          "max_ms": 185
+        },
+        "export-json": {
+          "n": 117,
+          "p95_ms": 163,
+          "max_ms": 203
+        },
+        "export-docx": {
+          "n": 117,
+          "p95_ms": 275,
+          "max_ms": 1846
+        },
+        "GET": {
+          "n": 342,
+          "p95_ms": 59,
+          "max_ms": 77
+        },
+        "search": {
+          "n": 117,
+          "p95_ms": 104,
+          "max_ms": 134
+        },
+        "preview": {
+          "n": 28,
+          "p95_ms": 581,
+          "max_ms": 651
+        },
+        "revision": {
+          "n": 56,
+          "p95_ms": 1446,
+          "max_ms": 2166
+        },
+        "PUT": {
+          "n": 48,
+          "p95_ms": 56,
+          "max_ms": 57
+        }
+      },
+      "volume": {},
+      "generated_packs": [
+        {
+          "seed": 801,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20551
+        },
+        {
+          "seed": 802,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20015
+        },
+        {
+          "seed": 803,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20101
+        }
+      ],
+      "acceptance": 3,
+      "corpus": {
+        "snapshot": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+        "pages": 93,
+        "verified": [
+          {
+            "document": "2021-0020",
+            "fragment": "e34ca1f8b907fa622c4066a9da6ec118fe8183c24bc9db673ab67f4762580344",
+            "text_sha256": "696b36b1b86485493ed79bad1a21d6bcfdc8f558da8f8f0b4029ee567b096c05"
+          },
+          {
+            "document": "2021-0084",
+            "fragment": "37b5bf32c72145f7dbe642cb6152fcce960a038b71112586c0f3251dee87cb5b",
+            "text_sha256": "bc9c0ff96900f9a9980480685f915a3761d9e6b3a1a5497c6951016edded16ae"
+          },
+          {
+            "document": "2021-0213",
+            "fragment": "48f655894aa323d41c58d7f72222966e49b461e558649a9194236f4b6c411b44",
+            "text_sha256": "59e5dcc13568fa60d751846d3082599f24fedc55d2072530eb08b3a37a1c7401"
+          }
+        ],
+        "missing_rejected": true
+      },
+      "statuses": {
+        "201": 117,
+        "200": 975,
+        "409": 28
+      },
+      "published_runs": 117,
+      "published_per_minute": 111.96
+    }
+  ],
+  "before_page_labels": [
+    {
+      "image": "sha256:24d25158eab8360141def3d6a019a0bd59cd7ebd66a0d52a9dbe500be59aa97d",
+      "round": 10,
+      "cases": 57,
+      "failed": {},
+      "peak_requests": 8,
+      "seconds": 44.4,
+      "cases_per_minute": 77.04,
+      "http": {
+        "analyze": {
+          "n": 114,
+          "p95_ms": 1657,
+          "max_ms": 2120
+        },
+        "export-json": {
+          "n": 75,
+          "p95_ms": 165,
+          "max_ms": 196
+        },
+        "export-html": {
+          "n": 75,
+          "p95_ms": 169,
+          "max_ms": 191
+        },
+        "export-docx": {
+          "n": 75,
+          "p95_ms": 241,
+          "max_ms": 1518
+        },
+        "GET": {
+          "n": 221,
+          "p95_ms": 76,
+          "max_ms": 123
+        },
+        "search": {
+          "n": 75,
+          "p95_ms": 109,
+          "max_ms": 183
+        },
+        "preview": {
+          "n": 18,
+          "p95_ms": 725,
+          "max_ms": 725
+        },
+        "revision": {
+          "n": 36,
+          "p95_ms": 1354,
+          "max_ms": 1394
+        },
+        "PUT": {
+          "n": 34,
+          "p95_ms": 54,
+          "max_ms": 79
+        }
+      },
+      "volume": {},
+      "generated_packs": [
+        {
+          "seed": 701,
+          "files": 17,
+          "targets": 192,
+          "bytes": 21030
+        }
+      ],
+      "acceptance": 1,
+      "corpus": {
+        "snapshot": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+        "pages": 93,
+        "verified": [
+          {
+            "document": "2021-0020",
+            "fragment": "e34ca1f8b907fa622c4066a9da6ec118fe8183c24bc9db673ab67f4762580344",
+            "text_sha256": "696b36b1b86485493ed79bad1a21d6bcfdc8f558da8f8f0b4029ee567b096c05"
+          },
+          {
+            "document": "2021-0084",
+            "fragment": "37b5bf32c72145f7dbe642cb6152fcce960a038b71112586c0f3251dee87cb5b",
+            "text_sha256": "bc9c0ff96900f9a9980480685f915a3761d9e6b3a1a5497c6951016edded16ae"
+          },
+          {
+            "document": "2021-0213",
+            "fragment": "48f655894aa323d41c58d7f72222966e49b461e558649a9194236f4b6c411b44",
+            "text_sha256": "59e5dcc13568fa60d751846d3082599f24fedc55d2072530eb08b3a37a1c7401"
+          }
+        ],
+        "missing_rejected": true
+      },
+      "statuses": {
+        "201": 75,
+        "200": 630,
+        "409": 18
+      },
+      "published_runs": 75,
+      "published_per_minute": 101.36
+    },
+    {
+      "image": "sha256:24d25158eab8360141def3d6a019a0bd59cd7ebd66a0d52a9dbe500be59aa97d",
+      "round": 10,
+      "cases": 72,
+      "failed": {},
+      "peak_requests": 8,
+      "seconds": 48.66,
+      "cases_per_minute": 88.79,
+      "http": {
+        "analyze": {
+          "n": 144,
+          "p95_ms": 1444,
+          "max_ms": 2126
+        },
+        "export-json": {
+          "n": 94,
+          "p95_ms": 131,
+          "max_ms": 147
+        },
+        "export-html": {
+          "n": 94,
+          "p95_ms": 148,
+          "max_ms": 166
+        },
+        "export-docx": {
+          "n": 94,
+          "p95_ms": 240,
+          "max_ms": 1650
+        },
+        "GET": {
+          "n": 273,
+          "p95_ms": 64,
+          "max_ms": 107
+        },
+        "search": {
+          "n": 94,
+          "p95_ms": 100,
+          "max_ms": 116
+        },
+        "preview": {
+          "n": 22,
+          "p95_ms": 652,
+          "max_ms": 671
+        },
+        "revision": {
+          "n": 44,
+          "p95_ms": 1182,
+          "max_ms": 1282
+        },
+        "PUT": {
+          "n": 38,
+          "p95_ms": 54,
+          "max_ms": 60
+        }
+      },
+      "volume": {},
+      "generated_packs": [
+        {
+          "seed": 701,
+          "files": 17,
+          "targets": 192,
+          "bytes": 21030
+        },
+        {
+          "seed": 702,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20027
+        }
+      ],
+      "acceptance": 2,
+      "corpus": {
+        "snapshot": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+        "pages": 93,
+        "verified": [
+          {
+            "document": "2021-0020",
+            "fragment": "e34ca1f8b907fa622c4066a9da6ec118fe8183c24bc9db673ab67f4762580344",
+            "text_sha256": "696b36b1b86485493ed79bad1a21d6bcfdc8f558da8f8f0b4029ee567b096c05"
+          },
+          {
+            "document": "2021-0084",
+            "fragment": "37b5bf32c72145f7dbe642cb6152fcce960a038b71112586c0f3251dee87cb5b",
+            "text_sha256": "bc9c0ff96900f9a9980480685f915a3761d9e6b3a1a5497c6951016edded16ae"
+          },
+          {
+            "document": "2021-0213",
+            "fragment": "48f655894aa323d41c58d7f72222966e49b461e558649a9194236f4b6c411b44",
+            "text_sha256": "59e5dcc13568fa60d751846d3082599f24fedc55d2072530eb08b3a37a1c7401"
+          }
+        ],
+        "missing_rejected": true
+      },
+      "statuses": {
+        "201": 94,
+        "200": 781,
+        "409": 22
+      },
+      "published_runs": 94,
+      "published_per_minute": 115.91
+    },
+    {
+      "image": "sha256:24d25158eab8360141def3d6a019a0bd59cd7ebd66a0d52a9dbe500be59aa97d",
+      "round": 10,
+      "cases": 89,
+      "failed": {},
+      "peak_requests": 8,
+      "seconds": 60.4,
+      "cases_per_minute": 88.42,
+      "http": {
+        "analyze": {
+          "n": 178,
+          "p95_ms": 1393,
+          "max_ms": 1655
+        },
+        "export-html": {
+          "n": 117,
+          "p95_ms": 138,
+          "max_ms": 186
+        },
+        "export-json": {
+          "n": 117,
+          "p95_ms": 137,
+          "max_ms": 171
+        },
+        "export-docx": {
+          "n": 117,
+          "p95_ms": 237,
+          "max_ms": 1942
+        },
+        "GET": {
+          "n": 342,
+          "p95_ms": 56,
+          "max_ms": 80
+        },
+        "search": {
+          "n": 117,
+          "p95_ms": 94,
+          "max_ms": 166
+        },
+        "preview": {
+          "n": 28,
+          "p95_ms": 697,
+          "max_ms": 704
+        },
+        "revision": {
+          "n": 56,
+          "p95_ms": 1169,
+          "max_ms": 1234
+        },
+        "PUT": {
+          "n": 48,
+          "p95_ms": 67,
+          "max_ms": 74
+        }
+      },
+      "volume": {},
+      "generated_packs": [
+        {
+          "seed": 701,
+          "files": 17,
+          "targets": 192,
+          "bytes": 21030
+        },
+        {
+          "seed": 702,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20027
+        },
+        {
+          "seed": 703,
+          "files": 17,
+          "targets": 192,
+          "bytes": 20891
+        }
+      ],
+      "acceptance": 3,
+      "corpus": {
+        "snapshot": "aviation-corpus-fragments-a39a8a8f41664ef5a5c041ea6a3d9046",
+        "pages": 93,
+        "verified": [
+          {
+            "document": "2021-0020",
+            "fragment": "e34ca1f8b907fa622c4066a9da6ec118fe8183c24bc9db673ab67f4762580344",
+            "text_sha256": "696b36b1b86485493ed79bad1a21d6bcfdc8f558da8f8f0b4029ee567b096c05"
+          },
+          {
+            "document": "2021-0084",
+            "fragment": "37b5bf32c72145f7dbe642cb6152fcce960a038b71112586c0f3251dee87cb5b",
+            "text_sha256": "bc9c0ff96900f9a9980480685f915a3761d9e6b3a1a5497c6951016edded16ae"
+          },
+          {
+            "document": "2021-0213",
+            "fragment": "48f655894aa323d41c58d7f72222966e49b461e558649a9194236f4b6c411b44",
+            "text_sha256": "59e5dcc13568fa60d751846d3082599f24fedc55d2072530eb08b3a37a1c7401"
+          }
+        ],
+        "missing_rejected": true
+      },
+      "statuses": {
+        "201": 117,
+        "200": 975,
+        "409": 28
+      },
+      "published_runs": 117,
+      "published_per_minute": 116.23
+    }
+  ]
+}
