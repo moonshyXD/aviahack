@@ -1,0 +1,8 @@
+services:
+  api:
+    image: ${LUMO_IMAGE:?}
+    restart: unless-stopped
+  db:
+    restart: unless-stopped
+  search:
+    restart: unless-stopped

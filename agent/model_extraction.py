@@ -8,7 +8,7 @@ from time import monotonic
 
 from .action_deadlines import NUMBERS, parse_action_deadline
 from .adapters import GrammarExtractor
-from .deepseek import DEFAULT_MODEL, DeepSeek, ProviderError, endpoint
+from .deepseek import DEFAULT_MODEL, ITMAI_COMPLETIONS, DeepSeek, ProviderError, endpoint
 from .document_input import DocumentSection
 from .natural import NUMBER_WORDS
 
@@ -102,12 +102,13 @@ class ModelExtractor:
     max_calls = 12
     budget_seconds = 32
 
-    def __init__(self, provider, version):
+    def __init__(self, provider, version, request_timeout=10, budget_seconds=None):
         self.provider = provider
         self.version = version
         self.rules = GrammarExtractor()
         self.events = []
-        self.remaining = self.budget_seconds
+        self.request_timeout = request_timeout
+        self.remaining = self.budget_seconds if budget_seconds is None else budget_seconds
         self.calls = 0
         self.failed = None
 
@@ -137,7 +138,7 @@ class ModelExtractor:
             self.calls += 1
             start = monotonic()
             try:
-                data = self.provider.read(text, section.role, min(10, self.remaining))
+                data = self.provider.read(text, section.role, min(self.request_timeout, self.remaining))
                 claim = verified(section, base, data)
                 if claim:
                     event["status"] = "accepted"
@@ -194,6 +195,8 @@ def configured_extractor(mode=None):
             raise ValueError("На стенде не настроен ключ DeepSeek.")
         return GrammarExtractor()
     provider = DeepSeek(key, os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL, endpoint())
+    if provider.url == ITMAI_COMPLETIONS:
+        return ModelExtractor(provider, extractor_version(), request_timeout=30, budget_seconds=60)
     return ModelExtractor(provider, extractor_version())
 
 

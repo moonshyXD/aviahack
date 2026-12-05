@@ -81,6 +81,23 @@ class ModelExtractionTests(unittest.TestCase):
     def run_with(self, extractor, old=None):
         return Analyzer(self.k, extractor, ScopeSearch).analyze(snapshot(self.docs, "2026-12-05"), old)
 
+    def test_itmai_uses_the_gateway_payload_and_rejects_other_hosts(self):
+        env = {"DEEPSEEK_API_KEY": "test-key", "DEEPSEEK_BASE_URL": "https://ai.itmai.ru/v1",
+               "DEEPSEEK_MODEL": "deepseek-v4.1-flash"}
+        with patch.dict(os.environ, env):
+            provider = configured_extractor("deepseek").provider
+            with patch.object(provider._http, "open", side_effect=OSError) as send:
+                with self.assertRaises(ProviderError):
+                    provider.read("test", "general", 10)
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "https://ai.itmai.ru/v1/chat/completions")
+            payload = json.loads(request.data)
+            self.assertEqual(payload["model"], env["DEEPSEEK_MODEL"])
+            self.assertNotIn("thinking", payload)
+            os.environ["DEEPSEEK_BASE_URL"] = "https://ai.itmai.ru.example.org/v1"
+            with self.assertRaises(ValueError):
+                configured_extractor("deepseek")
+
     def test_enters_through_http_and_worker_and_does_not_replace_core(self):
         with mock_api(completion) as (url, calls), patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-key",
                     "DEEPSEEK_BASE_URL": url, "DEEPSEEK_MODEL": "deepseek-flash"}):
