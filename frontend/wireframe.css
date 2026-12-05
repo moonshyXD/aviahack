@@ -994,3 +994,20 @@ dialog p + .action, dialog .actions { margin-top: 16px; }
 @media (max-width: 700px) {
   .results-panel:not(.single-case) { width: 100%; }
 }
+
+.decision-actions:has(> [data-action="upload"]:only-child) {
+  width: min(100%, 440px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.decision-actions > button.action[data-action="upload"]:only-child {
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 16px;
+  border-radius: 14px;
+  background: var(--pink);
+}
+.decision-actions > button.action[data-action="upload"]:only-child:enabled:hover {
+  background: #ff76dc;
+}
