@@ -26,7 +26,9 @@ export function resetReader() {
   select("#reader-content").textContent = "Здесь появится текст выбранного документа.";
 }
 export function runLabel(run: Snapshot) {
-  const title = run.set_name || "Сверка документов";
+  const isRosaviatsiyaCorpus = run.set_name === "Корпус sites" && run.files.length > 0 &&
+    run.files.every(file => file.provenance_kind === "corpus" && /^https:\/\/favt\.gov\.ru\//i.test(file.source_url ?? ""));
+  const title = isRosaviatsiyaCorpus ? "Корпус Росавиации" : run.set_name || "Сверка документов";
   const appendix = title === "Кедр" && run.files.find((f) => f.doc_id === "P84");
   return title + (appendix ? " · P84, ред. " + appendix.version : "");
 }
