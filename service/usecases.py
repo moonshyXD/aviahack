@@ -29,10 +29,10 @@ class Registry(Protocol):
 
 class Agent(Protocol):
     def excerpt(self, source: Source, page: int | None = None) -> dict: ...
-    extractor_version: str
+    def version_for(self, mode: str) -> str: ...
 
     def analyze(self, files: tuple[Source, ...], day: date, previous: tuple[Source, ...],
-                old_day: date | None, *, search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
+                old_day: date | None, *, mode="template", search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
 
 
 class MaterialSearch(Protocol):
@@ -59,18 +59,18 @@ class Demo:
         self.corpus = corpus
         self._corpus_lock = Lock()
 
-    def current_corpus(self):
+    def current_corpus(self, mode="template"):
         if self.corpus is None:
             raise Missing("Источник sites не подключён к этому стенду.")
         with self._corpus_lock:
             publication = self.corpus.publication()
-            return self._open_publication(publication, date.today(), self.agent.extractor_version)
+            return self._open_publication(publication, date.today(), self.agent.version_for(mode), mode)
 
-    @lru_cache(maxsize=1)
-    def _open_publication(self, publication, day, extractor_version):
+    @lru_cache(maxsize=2)
+    def _open_publication(self, publication, day, extractor_version, mode):
         files = self.corpus.originals(publication)
         operation = uuid5(NAMESPACE_URL, f"aviahack/sites/{publication}/{day}/{extractor_version}")
-        run, _ = self.submit(Submission(operation, day, files, name="Корпус sites"))
+        run, _ = self.submit(Submission(operation, day, files, name="Корпус sites", analysis_mode=mode))
         return dict(run_id=run["run_id"], publication=publication, analysis_date=day)
 
     def _replay(self, summary: dict) -> tuple[dict, bool]:
@@ -127,7 +127,7 @@ class Demo:
             files, info = combined_files(uploads, publication, originals, error)
             try:
                 prior_state = self.registry.analysis_state(job.base_run_id) if prior_scope else None
-                analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, search_key=search_key,
+                analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, mode=job.analysis_mode, search_key=search_key,
                                               index=self.index, uploads=info["uploads"], prior_state=prior_state)
                 scope_report(analysis.report, info, prior_report)
             except Exception:
@@ -135,7 +135,7 @@ class Demo:
                 raise
         else:
             files = job.snapshot(previous)
-            analysis = self.agent.analyze(files, job.analysis_date, previous, old_day)
+            analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, mode=job.analysis_mode)
         if job.base_run_id is not None:
             published = {f["case_id"]: f for f in base["report"]["findings"]}
             for alert in analysis.report.get("alerts", ()):

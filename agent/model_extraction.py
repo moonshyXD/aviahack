@@ -171,23 +171,34 @@ class ModelExtractor:
                                       ", ".join(f"{key}={value}" for key, value in counts.items() if key != "accepted") + ".")
 
 
-def extractor_version():
-    if not os.environ.get("DEEPSEEK_API_KEY", "").strip():
+def deepseek_enabled():
+    return bool(os.environ.get("DEEPSEEK_API_KEY", "").strip())
+
+
+def extractor_version(mode=None):
+    if mode == "template" or not deepseek_enabled():
         return GrammarExtractor.version
     model = os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL
     tag = sha256(endpoint().encode()).hexdigest()[:12]
-    return f"{GrammarExtractor.version}+deepseek-v1/{model}/{tag}"
+    return f"{GrammarExtractor.version}+deepseek-v2/{model}/{tag}"
 
 
-def configured_extractor():
+def configured_extractor(mode=None):
+    if mode not in (None, "template", "deepseek"):
+        raise ValueError("Неизвестный режим сверки.")
+    if mode == "template":
+        return GrammarExtractor()
     key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
+        if mode == "deepseek":
+            raise ValueError("На стенде не настроен ключ DeepSeek.")
         return GrammarExtractor()
     provider = DeepSeek(key, os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL, endpoint())
     return ModelExtractor(provider, extractor_version())
 
 
 def annotate_extraction(extractor, report, run):
+    report["analysis_mode"] = "deepseek" if isinstance(extractor, ModelExtractor) else "template"
     if isinstance(extractor, ModelExtractor):
         extractor.annotate(report, run)
     else:

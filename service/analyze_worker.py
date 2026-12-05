@@ -49,7 +49,10 @@ def load_run(path: Path) -> Run:
 
 def analyze(args: list[str]) -> dict:
     current, day, destination, *base = args
-    extractor = configured_extractor()
+    mode = "template"
+    if base[:1] == ["--mode"]:
+        mode, *base = base[1:]
+    extractor = configured_extractor(mode)
     knowledge = read_knowledge(Path("docs/agent"))
     engine = Analyzer(knowledge, extractor, ScopeSearch)
     search_config = None
@@ -65,7 +68,7 @@ def analyze(args: list[str]) -> dict:
             reused = True
         else:
             old = engine.analyze(snapshot(Path(old_input), old_day))
-            extractor = configured_extractor()
+            extractor = configured_extractor(mode)
             engine = Analyzer(knowledge, extractor, ScopeSearch)
     source = snapshot(Path(current), day)
     if search_config:

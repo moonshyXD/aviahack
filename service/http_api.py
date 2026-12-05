@@ -12,7 +12,6 @@ from uuid import UUID, uuid4
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, RedirectResponse
-from starlette.concurrency import run_in_threadpool
 from starlette.convertors import UUIDConvertor, register_url_convertor
 from starlette.exceptions import HTTPException
 from starlette.routing import Match
@@ -129,7 +128,7 @@ def source(value):
     return Source(name, data, value.get("source_url"), observed)
 
 
-def submission(data, set_id=None, preview=False):
+def submission(data, set_id=None, preview=False, mode="template"):
     if preview and isinstance(data, dict):
         data.setdefault("operation_id", str(uuid4()))
     expected = {"operation_id", "analysis_date"}
@@ -144,7 +143,7 @@ def submission(data, set_id=None, preview=False):
     key = identifier(data["operation_id"])
     if set_id is not None:
         replaced = data["replace_name"]
-        return Submission(key, day, (source(data["file"]),), set_id=set_id,
+        return Submission(key, day, (source(data["file"]),), set_id=set_id, analysis_mode=mode,
                           base_run_id=identifier(data["base_run_id"]),
                           replace_name=filename(replaced) if replaced is not None else None)
     if not isinstance(data["files"], list) or not 1 <= len(data["files"]) <= 32:
@@ -153,13 +152,25 @@ def submission(data, set_id=None, preview=False):
     if not isinstance(include, bool):
         raise Invalid("include_corpus должен быть логическим значением.")
     return Submission(key, day, tuple(source(f) for f in data["files"]), name=text(data["name"], 160),
-                      include_corpus=include)
+                      include_corpus=include, analysis_mode=mode)
 
 
-def create_app(demo: Demo, web: Path):
+def create_app(demo: Demo, web: Path, *, deepseek_available: bool = False):
     app = FastAPI(openapi_url=None, redirect_slashes=False)
     static = StaticFiles(directory=web, check_dir=False)
     read_methods = ["GET", "HEAD"]
+
+    @app.get("/api/analysis-modes")
+    def analysis_modes():
+        return JSONResponse({"template": True, "deepseek": deepseek_available}, headers={"Cache-Control": "no-store"})
+
+    def analysis_mode(request: Request):
+        mode = request.headers.get("X-Analysis-Mode", "template")
+        if mode not in ("template", "deepseek"):
+            raise Invalid("Неизвестный режим сверки.")
+        if mode == "deepseek" and not deepseek_available:
+            raise Unavailable("На стенде не настроен ключ DeepSeek. Доступен режим по шаблону.")
+        return mode
 
     def allow(request: Request):
         methods = {method for route in app.routes if route.matches(request.scope)[0] != Match.NONE
@@ -186,16 +197,16 @@ def create_app(demo: Demo, web: Path):
                             headers={"Location": f"/api/runs/{run['run_id']}"})
 
     @app.post("/api/sets")
-    def upload(data: JsonBody):
-        return publish(submission(data))
+    def upload(data: JsonBody, mode: str = Depends(analysis_mode)):
+        return publish(submission(data, mode=mode))
 
     @app.post("/api/sets/{set_id:canonical_uuid}/revisions")
-    def revision(set_id: UUID, data: JsonBody):
-        return publish(submission(data, set_id))
+    def revision(set_id: UUID, data: JsonBody, mode: str = Depends(analysis_mode)):
+        return publish(submission(data, set_id, mode=mode))
 
     @app.post("/api/sets/{set_id:canonical_uuid}/revision-preview")
-    def preview(set_id: UUID, data: JsonBody):
-        return demo.preview(submission(data, set_id, preview=True))
+    def preview(set_id: UUID, data: JsonBody, mode: str = Depends(analysis_mode)):
+        return demo.preview(submission(data, set_id, preview=True, mode=mode))
 
     @app.api_route("/api/runs/{run_id:canonical_uuid}", methods=read_methods)
     def run(run_id: UUID):
@@ -271,8 +282,8 @@ def create_app(demo: Demo, web: Path):
         return {"items": demo.search(run_id, text(terms[0] if terms else None, 500))}
 
     @app.get("/api/corpus/current")
-    def current_corpus():
-        return demo.current_corpus()
+    def current_corpus(mode: str = Depends(analysis_mode)):
+        return JSONResponse(jsonable_encoder(demo.current_corpus(mode)), headers={"Vary": "X-Analysis-Mode", "Cache-Control":"no-store"})
 
     @app.options("/{asset:path}")
     def options(request: Request):
@@ -284,8 +295,7 @@ def create_app(demo: Demo, web: Path):
             raise Missing("Ресурс API не найден.")
         if (not asset and request.query_params.get("view") == "corpus"
                 and "run" not in request.query_params and demo.corpus is not None):
-            current = await run_in_threadpool(demo.current_corpus)
-            return RedirectResponse("/?run=" + str(current["run_id"]), headers={"Cache-Control": "no-store"})
+            return RedirectResponse("/?chat=1", headers={"Cache-Control": "no-store"})
         return await static.get_response(asset or "index.html", request.scope)
 
     return app

@@ -4,6 +4,7 @@ from pathlib import Path
 from psycopg import OperationalError
 import uvicorn
 
+from agent.model_extraction import deepseek_enabled
 from .agent_cli import LocalAgent
 from .elastic import Elasticsearch
 from .http_api import create_app, problem
@@ -24,7 +25,7 @@ def main():
                                              config=Config(connect_timeout=4, read_timeout=12, retries={"max_attempts": 2}))
         corpus = SitesCorpus(search, client, os.environ["SITES_BUCKET"])
     demo = Demo(repo, LocalAgent(root), Elasticsearch(os.environ["ELASTICSEARCH_URL"]), corpus)
-    app = create_app(demo, root / "web")
+    app = create_app(demo, root / "web", deepseek_available=deepseek_enabled())
     app.add_exception_handler(OperationalError, lambda request, exc: problem(503, "PostgreSQL недоступен."))
     uvicorn.run(app, host="0.0.0.0", port=8080)
 

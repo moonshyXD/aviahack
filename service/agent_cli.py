@@ -15,9 +15,8 @@ from .domain import Analysis, Invalid, Unavailable
 
 
 class LocalAgent:
-    @property
-    def extractor_version(self):
-        return extractor_version()
+    def version_for(self, mode):
+        return extractor_version(mode)
 
     def __init__(self, project: Path):
         self.project = project
@@ -50,8 +49,8 @@ class LocalAgent:
         return dict(text=text[:16000], truncated=len(text) > 16000, page=page, sha256=source.digest)
 
     @staticmethod
-    def _key(files, day):
-        return str(day), tuple(sorted((f.name, f.digest) for f in files))
+    def _key(files, day, version):
+        return version, str(day), tuple(sorted((f.name, f.digest) for f in files))
 
     def _folder(self, root, files):
         root.mkdir()
@@ -119,13 +118,14 @@ class LocalAgent:
             if context:
                 finding["original_context"] = context
 
-    def analyze(self, files, day, previous, old_day, *, search_key=None, index=None, uploads=(), prior_state=None):
+    def analyze(self, files, day, previous, old_day, *, mode="template", search_key=None, index=None, uploads=(), prior_state=None):
         with TemporaryDirectory(prefix="trout-") as directory:
             current = self._folder(Path(directory) / "current", files)
             new_input = current if len(files) > 1 else current / files[0].name
             destination = Path(directory) / "new-analysis.json"
             materials, versions, warnings = self._materials(current, files)
-            args = [new_input, day, destination]
+            args = [new_input, day, destination, "--mode", mode]
+            version = self.version_for(mode)
             if search_key is not None:
                 from .hybrid import prepare
                 retrieval = prepare(index, search_key, materials, set(uploads))
@@ -137,7 +137,7 @@ class LocalAgent:
             if previous:
                 prior = Path(directory) / "previous-analysis.json"
                 with self._lock:
-                    cached = prior_state if search_key is not None else self._cache.get(self._key(previous, old_day))
+                    cached = prior_state if search_key is not None else self._cache.get(self._key(previous, old_day, version))
                 old_input = Path(directory) / "previous"
                 if cached:
                     prior.write_bytes(cached)
@@ -148,7 +148,7 @@ class LocalAgent:
             report = self._invoke(args)
             if search_key is None and destination.stat().st_size <= 4 * 1024 * 1024:
                 cached = destination.read_bytes()
-                key = self._key(files, day)
+                key = self._key(files, day, version)
                 with self._lock:
                     self._cache[key] = cached
                     self._cache.move_to_end(key)

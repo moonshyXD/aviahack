@@ -22,6 +22,7 @@ class PublicationSwitch(unittest.TestCase):
         corpus = Corpus()
         corpus.reads = []
         agent = SimpleNamespace(extractor_version="parser-1")
+        agent.version_for = lambda mode: agent.extractor_version + ("+model" if mode == "deepseek" else "")
         app = Demo(None, agent, None, corpus)
         jobs = []
 
@@ -43,3 +44,7 @@ class PublicationSwitch(unittest.TestCase):
         refreshed = app.current_corpus()
         self.assertNotEqual(second["run_id"], refreshed["run_id"])
         self.assertNotEqual(jobs[1].operation_id, jobs[2].operation_id)
+        remote = app.current_corpus("deepseek")
+        self.assertNotEqual(refreshed["run_id"], remote["run_id"])
+        self.assertEqual(jobs[-1].analysis_mode, "deepseek")
+        self.assertEqual(refreshed, app.current_corpus("template"))

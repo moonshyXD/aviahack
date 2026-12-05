@@ -86,7 +86,7 @@ class ModelExtractionTests(unittest.TestCase):
                     "DEEPSEEK_BASE_URL": url, "DEEPSEEK_MODEL": "deepseek-flash"}):
             self.assertEqual(self.run_with(GrammarExtractor()).findings()[0].verdict, "needs_expert")
             saved = self.root / "saved.json"
-            report = analyze([str(self.docs), "2026-12-05", str(saved)])
+            report = analyze([str(self.docs), "2026-12-05", str(saved), "--mode", "deepseek"])
             card, = report["findings"]
             self.assertEqual(card["verdict"], "conflict")
             self.assertIn("4 сут.", card["reason"])
@@ -99,7 +99,7 @@ class ModelExtractionTests(unittest.TestCase):
                 self.assertEqual(set(json.loads(payload["messages"][1]["content"])), {"role_in_document", "clause"})
                 self.assertNotIn("tools", payload)
             self.target(3)
-            edited = analyze([str(self.docs), "2026-12-05", str(self.root / "next.json"), str(self.docs), "2026-12-05", str(saved)])
+            edited = analyze([str(self.docs), "2026-12-05", str(self.root / "next.json"), "--mode", "deepseek", str(self.docs), "2026-12-05", str(saved)])
             self.assertEqual(edited["findings"][0]["verdict"], "compatible")
             self.assertEqual(edited["llm_extraction"]["calls"], 1)
             self.assertEqual(len(edited["llm_extraction"]["verified"]), 2)
