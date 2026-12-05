@@ -32,7 +32,7 @@ def _materialize(edition: dict, history: dict, seen: set[str]) -> dict[str, dict
     return inherited | current
 
 
-def select_editions(records: list[dict], analysis_date: str) -> tuple[list[dict], list[str]]:
+def select_editions(records: list[dict], analysis_date: str, *, archive=None) -> tuple[list[dict], list[str]]:
     day = date.fromisoformat(analysis_date)
     by_document = defaultdict(list)
     superseded_on = {}
@@ -87,11 +87,19 @@ def select_editions(records: list[dict], analysis_date: str) -> tuple[list[dict]
             warnings.append(f"{doc}: выбранная редакция прекратила действие {end}.")
             continue
         prior_versions = sorted(e["version"] for start, _, e in candidates if start < latest)
+        history = {e["version"]: (start, end, e) for start, end, e in candidates}
         try:
-            rows = _materialize(edition, {e["version"]: (start, end, e) for start, end, e in candidates},
-                                {edition["version"]})
+            rows = _materialize(edition, history, {edition["version"]})
         except ValueError as error:
             warnings.append(f"{doc}: {error}. Требуется решение эксперта.")
             continue
+        if archive is not None and prior_versions:
+            archive[doc] = {}
+            for version in prior_versions:
+                try:
+                    prior = _materialize(history[version][2], history, {version})
+                except ValueError:
+                    continue
+                archive[doc][version] = list(prior.values())
         selected.extend(dict(row, prior_versions=prior_versions) for row in rows.values())
     return selected, warnings

@@ -5,8 +5,12 @@ from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
-from .adapters import GrammarExtractor, LocalSnapshot, ScopeSearch, read_knowledge
+from .adapters import LocalSnapshot, ScopeSearch, read_knowledge
+from .model_extraction import annotate_extraction, configured_extractor
 from .document_input import document_record
+from .constraints import Limit
+from .domain import AD_ACTION_DEADLINE
+from .easa import PARAMETER as AMP_DEADLINE
 from .editions import select_editions
 from .usecases import Analyzer, Run, alerts, revise
 
@@ -38,14 +42,28 @@ def snapshot(path: Path, analysis_date: str | None = None) -> LocalSnapshot:
             continue
         records.append(record)
         warnings.extend(file_warnings)
-    rows, selection_warnings = select_editions(records, effective_date)
+    archive = {}
+    rows, selection_warnings = select_editions(records, effective_date, archive=archive)
     return LocalSnapshot({"analysis_date": effective_date, "sections": rows}, natural=True,
-                         warnings=warnings + list(selection_warnings))
+                         warnings=warnings + list(selection_warnings), archive=archive)
 
 
 def coverage(run: Run) -> dict:
     unprocessed = []
+    recognized = []
     for address, claim in sorted(run.claims.items()):
+        entry = run.entries[address]
+        if not run.cases and claim.kind in {"general", "exception"} and (claim.amount or claim.months is not None):
+            if claim.parameter == AMP_DEADLINE:
+                description = f"Пересмотр программы технического обслуживания (AMP) — {Limit.of(claim).label} со дня вступления директивы в силу."
+            elif claim.parameter.startswith(AD_ACTION_DEADLINE):
+                description = (f"Действие «{claim.parameter.removeprefix(AD_ACTION_DEADLINE)}» — "
+                               f"{Limit.of(claim).label} со дня вступления директивы в силу.")
+            else:
+                description = "Требование из документа"
+            recognized.append(dict(doc_id=address.doc_id, section_id=address.section_id, version=entry.source_version or entry.version,
+                                   source_file=entry.source_file, scope_quote=entry.scope_quote, quote=claim.quote,
+                                   description=description, condition=claim.condition))
         if claim.kind == "unknown":
             reason = "Не распознаны роль пункта или применимое требование."
         elif claim.parameter == "unknown" or (claim.kind == "instruction" and claim.months is None and not claim.amount):
@@ -54,15 +72,19 @@ def coverage(run: Run) -> dict:
             reason = "Не определён объект требования."
         else:
             continue
-        entry = run.entries[address]
         unprocessed.append(dict(doc_id=address.doc_id, section_id=address.section_id,
                                 version=entry.version, source_file=entry.source_file, reason=reason))
     empty_reason = None
     if not run.cases:
         empty_reason = ("На дату анализа нет доступных пунктов." if not run.entries else
                         "Нет проверяемых инструкций или сопоставимых норм из разных документов. Пустой список не подтверждает согласованность документов.")
+        documents = {a.doc_id for a in run.entries}
+        if recognized and len(documents) == 1:
+            empty_reason = (f"На {run.context_key[0]} для проверки выбран один документ — {next(iter(documents))}. "
+                            "Чтобы получить карточку сравнения, добавьте инструкцию или второй документ "
+                            "с требованием к тому же объекту и операции.")
     physical = {(a.doc_id, a.section_id) for a in run.entries}
-    return dict(total_sections=len(physical), unprocessed=unprocessed, empty_reason=empty_reason)
+    return dict(total_sections=len(physical), unprocessed=unprocessed, empty_reason=empty_reason, recognized=recognized)
 
 
 def transcript(run: Run, source: LocalSnapshot) -> dict:
@@ -105,21 +127,23 @@ def main() -> int:
     args = parser.parse_args()
     try:
         docs = Path(__file__).resolve().parents[1] / "docs" / "agent"
-        analyzer = Analyzer(read_knowledge(docs), GrammarExtractor(), ScopeSearch)
+        extractor = configured_extractor()
+        analyzer = Analyzer(read_knowledge(docs), extractor, ScopeSearch)
         if args.command == "revisions":
             old = snapshot(args.old, args.old_date or args.analysis_date)
             new = snapshot(args.new, args.new_date or args.analysis_date)
             if args.verify_full:
                 result = revise(analyzer, old, new)
-                output = transcript(result.incremental, new)
+                run = result.incremental
+                output = transcript(run, new)
                 output.update(equivalent=result.equivalent, full_work=asdict(result.reference.work))
                 changes = result.notifications
                 status = 0 if result.equivalent else 1
             else:
                 previous = analyzer.analyze(old)
-                current = analyzer.analyze(new, previous)
-                output = transcript(current, new)
-                changes = alerts(previous, current)
+                run = analyzer.analyze(new, previous)
+                output = transcript(run, new)
+                changes = alerts(previous, run)
                 status = 0
             output["old_warnings"] = list(old.warnings)
             output["alerts"] = [asdict(alert) for alert in changes]
@@ -135,6 +159,7 @@ def main() -> int:
                 if args.command == "missing":
                     output["missing"] = case.reason if case.verdict == "needs_expert" else None
             status = 0
+        annotate_extraction(extractor, output, run)
     except (OSError, ValueError) as error:
         print(f"Ошибка: {error}", file=sys.stderr)
         return 2

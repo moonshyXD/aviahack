@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS originals (
     sha256 text PRIMARY KEY,
     content bytea NOT NULL
 );
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS analysis_state bytea;
 CREATE TABLE IF NOT EXISTS run_files (
     run_id uuid NOT NULL REFERENCES runs(id),
     name text NOT NULL,
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS run_files (
     sha256 text NOT NULL REFERENCES originals(sha256),
     PRIMARY KEY (run_id, name)
 );
+ALTER TABLE run_files ADD COLUMN IF NOT EXISTS provenance jsonb;
 CREATE TABLE IF NOT EXISTS alerts (
     id uuid PRIMARY KEY,
     recipient text NOT NULL,

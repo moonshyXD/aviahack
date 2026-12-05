@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!service
+!service/**
+!agent
+!agent/**
+!docs
+!docs/agent
+!docs/agent/**
+**/__pycache__

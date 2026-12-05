@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from hashlib import sha256
 import json
@@ -42,6 +42,10 @@ def filename(name: str) -> str:
 class Source:
     name: str
     data: bytes
+    source_url: str | None = None
+    observed_at: str | None = None
+    corpus_title: str | None = None
+    storage_key: str | None = None
 
     @property
     def digest(self) -> str:
@@ -58,20 +62,35 @@ class Submission:
     base_run_id: UUID | None = None
     replace_name: str | None = None
 
+    include_corpus: bool = False
+
     def fingerprint(self) -> str:
+        file_keys = []
+        for source in self.files:
+            key = [source.name, source.digest]
+            if source.source_url is not None or source.observed_at is not None:
+                key.extend([source.source_url, source.observed_at])
+            if source.corpus_title is not None:
+                key.append(source.corpus_title)
+            file_keys.append(key)
         value = [self.name, str(self.set_id), str(self.base_run_id), self.replace_name,
-                 self.analysis_date.isoformat(), sorted((f.name, f.digest) for f in self.files)]
+                 self.analysis_date.isoformat(), sorted(file_keys, key=lambda key: key[0])]
+        if self.include_corpus:
+            value.append("sites")
         return sha256(json.dumps(value, ensure_ascii=False).encode()).hexdigest()
 
     def snapshot(self, previous: tuple[Source, ...]) -> tuple[Source, ...]:
         files = {f.name: f for f in previous}
+        replaced = None
         if self.replace_name is not None:
             if self.replace_name not in files:
                 raise Conflict("Заменяемого файла нет в исходном снимке.")
-            del files[self.replace_name]
+            replaced = files.pop(self.replace_name)
         for source in self.files:
             if source.name in files:
                 raise Invalid("В комплекте уже есть файл с таким именем.")
+            if replaced and source.data == replaced.data and source.source_url is None and source.observed_at is None:
+                source = replace(replaced, name=source.name)
             files[source.name] = source
         if not files or len(files) > 32 or sum(len(f.data) for f in files.values()) > 16 * 1024**2:
             raise Invalid("Комплект должен содержать от 1 до 32 файлов общим размером до 16 МиБ.")
@@ -83,6 +102,7 @@ class Analysis:
     report: dict
     materials: list[dict]
     versions: dict[str, tuple[str | None, str | None]]
+    state: bytes | None = None
 
 
 def cards(run: dict) -> list[dict]:

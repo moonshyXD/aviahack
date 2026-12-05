@@ -1,0 +1,86 @@
+"""Read one immutable sites publication and its content-addressed originals."""
+import json
+import re
+from hashlib import sha256
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+from botocore.exceptions import BotoCoreError, ClientError
+
+from .domain import Invalid, Source, Unavailable, filename
+
+
+class SitesCorpus:
+    alias = "aviation-corpus-fragments"
+    byte_limit = 48 * 1024**2
+
+    def __init__(self, search_url, s3, bucket):
+        self.search_url = search_url.rstrip("/")
+        self.s3 = s3
+        self.bucket = bucket
+
+    def _query(self, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = Request(self.search_url + path, data=data, headers={"Content-Type": "application/json"})
+        try:
+            with urlopen(req, timeout=8) as response:
+                return json.load(response)
+        except (URLError, OSError, ValueError) as error:
+            raise Unavailable("Не удалось прочитать публикацию sites.") from error
+
+    def publication(self):
+        names = list(self._query("/_alias/" + self.alias))
+        if len(names) != 1 or not re.fullmatch(self.alias + "-[0-9a-f]{32}", names[0]):
+            raise Unavailable("В sites нет однозначной текущей публикации.")
+        return names[0]
+
+    def originals(self, publication):
+        composite = {"size": 64, "sources": [
+            {"name": {"terms": {"field": "source_filename"}}}, {"sha": {"terms": {"field": "artifact_sha"}}}]}
+        sources = []
+        while True:
+            result = self._query("/" + publication + "/_search", {
+                "size": 0, "query": {"term": {"latest_observed": True}},
+                "aggs": {"files": {"composite": composite, "aggs": {"latest": {"top_hits": {
+                    "size": 1, "sort": [{"observed_at": "desc"}],
+                    "_source": ["title", "source_url", "observed_at", "s3_bucket", "s3_key"]}}}}}})
+            if result.get("timed_out") or result["_shards"]["failed"]:
+                raise Unavailable("Поисковый индекс sites вернул неполную публикацию.")
+            page = result["aggregations"]["files"]
+            sources.extend(self._original(item) for item in page["buckets"])
+            if not page["buckets"] or "after_key" not in page:
+                break
+            composite["after"] = page["after_key"]
+        if not sources:
+            raise Unavailable("В опубликованном снимке нет документов с текстом.")
+        return tuple(sources)
+
+    def _original(self, item):
+        try:
+            name = filename(item["key"]["name"])
+        except Invalid as error:
+            raise Unavailable("В публикации sites есть неподдерживаемый тип или имя файла.") from error
+        digest = item["key"]["sha"]
+        row = item["latest"]["hits"]["hits"][0]["_source"]
+        if row["s3_bucket"] != self.bucket:
+            raise Unavailable("Бакет оригинала расходится с манифестом sites.")
+        key = row["s3_key"]
+        data = self.read_original(key, digest)
+        return Source(name, data, row.get("source_url"), row.get("observed_at"), row.get("title") or name, key)
+
+    def read_original(self, key, digest, limit=None):
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not re.fullmatch(
+                r"originals/sha256/" + digest + r"\.(?:pdf|txt|docx)", key):
+            raise Unavailable("Адрес оригинала расходится с манифестом sites.")
+        limit = self.byte_limit if limit is None else limit
+        try:
+            response = self.s3.get_object(Bucket=self.bucket, Key=key)
+            with response["Body"] as stream:
+                if response["ContentLength"] > limit:
+                    raise Unavailable("Оригинал превышает доступный размер.")
+                data = stream.read(limit + 1)
+        except (ClientError, BotoCoreError, OSError) as error:
+            raise Unavailable("Не удалось получить оригинал из хранилища sites.") from error
+        if not data or len(data) > limit or sha256(data).hexdigest() != digest:
+            raise Unavailable("Оригинал не прошёл проверку SHA-256.")
+        return data

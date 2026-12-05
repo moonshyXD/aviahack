@@ -6,6 +6,7 @@ from .constraints import Limit, consistent
 from .review import ExpertReview, ReviewPolicy
 
 Kind = Literal["instruction", "general", "exception", "denial", "unknown", "edition", "context"]
+AD_ACTION_DEADLINE = "duration:ad_effective:"
 
 
 @dataclass(frozen=True, order=True)
@@ -38,6 +39,8 @@ class Claim:
     ambiguous_variant: str = ""
     overrides_reference: bool = False
     context_sections: tuple[str, ...] = ()
+    extraction_spans: tuple[tuple[str, str], ...] = ()
+    retry_extraction: bool = False
 
     def covers(self, instruction: "Claim") -> bool:
         return bool(self.object_id) and self.object_id == instruction.object_id and (
@@ -115,8 +118,9 @@ def compare_interval(
     supporting: tuple[SourceFact, ...] = (),
     overridden: frozenset[Address] = frozenset(),
     calibration: tuple[SourceFact, ...] = (),
+    context: tuple[Evidence, ...] = (),
 ) -> Finding:
-    evidence = tuple(fact.evidence for fact in (target, *general, *exceptions, *supporting, *calibration))
+    evidence = tuple(fact.evidence for fact in (target, *general, *exceptions, *supporting, *calibration)) + context
     case = target.evidence.section_id
 
     parameter = target.claim.parameter
@@ -139,7 +143,7 @@ def compare_interval(
             action = parameter.partition(":")[2] if parameter.startswith("interval:") else "проверки"
             return unresolved("Неясно, на какую операцию распространяется исключение.", "uncertain_scope",
                               f"Относится ли исключение для исполнения {disputed[0].upper()} к операции {action}?")
-        variants = sorted({f.claim.variant.upper() for f in general if f.claim.missing_scope(target.claim)
+        variants = sorted({f.claim.variant.upper() for f in (*general, *exceptions) if f.claim.missing_scope(target.claim)
                            and f.claim.variant and not target.claim.variant})
         if variants:
             return unresolved("Не указано исполнение, от которого зависит применимое требование.", "uncertain_scope",
@@ -244,6 +248,16 @@ def compare_interval(
     expected_sentence = expected_label.rstrip(".") + "."
     reason = f"В инструкции {target_label}, {basis} задаёт {expected_sentence}"
     proposal = None if compatible else f"Привести пункт к условию: {expected_sentence}"
+    if parameter.startswith(AD_ACTION_DEADLINE):
+        action = parameter.removeprefix(AD_ACTION_DEADLINE)
+        reason = (f"Для действия «{action}» инструкция задаёт {target_label} со дня вступления директивы "
+                  f"в силу. В процитированном пункте предел {expected_sentence} Сравнение касается срока "
+                  "этого способа исполнения при условиях директивы.")
+        for item in context:
+            if item.role == "alternative_method":
+                reason += f" Пункт {item.section_id} документа {item.doc_id} допускает альтернативный способ исполнения."
+        if not compatible:
+            proposal = f"Указать для этого действия срок {expected_label} со дня вступления директивы в силу."
     if parameter == "duration:amp_revision_after_ad_effective_date":
         reason = (f"Срок пересмотра AMP от даты вступления указанной директивы в силу: "
                   f"инструкция устанавливает {target_label}, пункт директивы задаёт {expected_sentence}")

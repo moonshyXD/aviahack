@@ -22,6 +22,9 @@ services:
     volumes:
       - esdata:/usr/share/elasticsearch/data
   api:
+    env_file:
+      - path: ${LUMO_LLM_ENV_FILE:-${HOME}/.config/aviahack/deepseek.env}
+        required: false
     build:
       context: .
       dockerfile: service/Dockerfile

@@ -1,6 +1,7 @@
 """Read numbered clauses and printed page labels from EASA AD text copies."""
 from datetime import datetime
 import re
+from .action_deadlines import parse_action_deadline
 
 
 AD_NUMBER = r"\d{4}-\d{4}(?:R\d+)?"
@@ -8,6 +9,7 @@ HEADER = re.compile(r"(?im)^[ \t]*EASA AD No\.?\s*:[ \t]*(" + AD_NUMBER + r")[ \
 PAGE = re.compile(r"(?im)^[ \t]*(Page\s+(\d+)\s+of\s+(\d+))[ \t]*$")
 POINT = re.compile(r"(?m)^[ \t]*\((\d+(?:\.\d+)*)\)[ \t]+(?=[A-Z])")
 EFFECTIVE = re.compile(r"(?im)^\s*Effective Date:\s*(\d{1,2} [A-Za-z]+ \d{4})\s*$")
+STAMP_LINE = re.compile(r"(?m)^[ \t]*SUPERSEDED[ \t]*(?=\r?$)")
 PARAMETER = "duration:amp_revision_after_ad_effective_date"
 CONDITION = "для применимой модели и конфигурации, при отсутствии ранее выполненного пересмотра AMP"
 LIMIT = re.compile(
@@ -35,6 +37,10 @@ def compact(text):
     return " ".join(text.split())
 
 
+def directive_words(text):
+    return compact(STAMP_LINE.sub("", text))
+
+
 APPLICABILITY = re.compile(r"(?ims)^Applicability:[ \t]*\n(.*?)^Definitions:[ \t]*$")
 MODELS = re.compile(r"ATR 72-\d{3}[A-Z]?(?:, ATR 72-\d{3}[A-Z]?)* and ATR 72-\d{3}[A-Z]? "
                     r"aeroplanes, all manufacturer serial numbers\.", re.I)
@@ -45,6 +51,60 @@ RECORDING = re.compile(
     r"as required by paragraph \(\d+\) or \(\d+\) of this AD, as applicable, it is not necessary that accomplishment of "
     r"individual action is recorded for demonstration of AD compliance on a continued basis\.", re.I)
 
+ACTION_PREAMBLE = re.compile(
+    r"Required Action\(s\) and Compliance Time\(s\):\s*"
+    r"(?P<condition>Required as indicated by this AD, unless the action(?:\(s\)|s)? required by this AD "
+    r"ha(?:s|ve) been already\s+accomplished:)\s*(?P<heading>[A-Za-z -]+):\s*$", re.I)
+METHOD = re.compile(r"[^.;:]+,? is an acceptable (?:alternative )?method to comply with "
+                    r"(?:the requirements of )?paragraph \((\d+)\) of this AD(?: for that aeroplane)?\.", re.I)
+
+
+def mark_action_deadlines(pieces, rows, applicability):
+    """Keep the text of the primary method separate from the scope and alternatives."""
+    preambles = [(r, m) for r in rows if r["section_id"].startswith("page-")
+                 if (m := ACTION_PREAMBLE.search(r["text"]))]
+    preamble_id = None
+    for number, parts in pieces.items():
+        if len(parts) != 1:
+            continue
+        deadline = parse_action_deadline(directive_words(parts[0]["text"]))
+        if deadline is None:
+            continue
+        row = parts[0]
+        context = list(applicability)
+        clear = len(applicability) == 1 and len(preambles) == 1
+        if len(preambles) == 1:
+            page, match = preambles[0]
+            clear = (clear and rows.index(page) < rows.index(row)
+                     and not re.search(r"\b(for|group|except|unless|only|if|without|with|before|after)\b", match["heading"], re.I))
+            if preamble_id is None:
+                preamble_id = "action-condition-" + page["section_id"]
+                rows.append(dict(section_id=preamble_id, text=page["text"][match.start("condition"):].strip(),
+                                 scope_quote=page["scope_quote"], role="easa_context"))
+            context.append(preamble_id)
+        for other, fragments in pieces.items():
+            if other == number:
+                continue
+            text = directive_words("\n".join(part["text"] for part in fragments)).partition("Ref. Publications:")[0].strip()
+            independent = parse_action_deadline(text)
+            if independent and independent.action != deadline.action:
+                continue
+            alternative = METHOD.fullmatch(text)
+            if alternative and alternative[1] == number and not re.search(
+                    r"\b(within|until|except|unless|no later|deadline|instead of|months?|days?)\b", text, re.I):
+                for part in fragments:
+                    if part["text"].partition("Ref. Publications:")[0].strip():
+                        part["role"] = "easa_alternative"
+                        context.append(part["section_id"])
+                    if "Ref. Publications:" in part["text"]:
+                        break
+            else:
+                # Another unparsed operative clause may qualify this deadline.
+                clear = False
+                context.append(other)
+        row["role"] = "easa_action_limit" if clear else "easa_uncertain_action_limit"
+        row["context_sections"] = context
+
 
 def other_limits(pieces, number, credit):
     references = re.compile(r"\bparagraphs?\s+((?:\([\d.]+\)(?:\s*(?:,|and|or)\s*)?)+)", re.I)
@@ -54,7 +114,7 @@ def other_limits(pieces, number, credit):
     for key, parts in pieces.items():
         if key == number or parts is credit:
             continue
-        body = compact(" ".join(row["text"] for row in parts)).partition("Ref. Publications:")[0].strip()
+        body = directive_words("\n".join(row["text"] for row in parts)).partition("Ref. Publications:")[0].strip()
         if RECORDING.fullmatch(body):
             continue
         linked = any(f"({number})" in ref[1] for ref in references.finditer(body))
@@ -65,7 +125,7 @@ def other_limits(pieces, number, credit):
 
 def easa_record(text, name):
     headers = list(HEADER.finditer(text))
-    if not headers or text[:headers[0].start()].strip():
+    if not headers or directive_words(text[:headers[0].start()]):
         return None
     ids = {m[1].upper() for m in headers}
     if len(ids) != 1:
@@ -111,16 +171,17 @@ def easa_record(text, name):
                 field_id = f"document-scope-page-{page_id}"
                 applicability.append(field_id)
                 scope = field[1].strip()
-                if not MODELS.fullmatch(compact(scope)):
+                if not MODELS.fullmatch(directive_words(scope)):
                     unclear_preamble = True
                 rows.append(dict(section_id=field_id, text=field[0].split("Definitions:")[0].strip(),
                                  scope_quote=label[1], role="easa_context"))
-            if previous := PREVIOUS_SOURCE.search(content):
+            structure = STAMP_LINE.sub(lambda m: " " * len(m[0]), content)
+            if previous := PREVIOUS_SOURCE.search(structure):
                 context_id = f"applicability-page-{page_id}"
                 heading = "Required Action(s) and Compliance Time(s):"
                 intro = content.rsplit(heading, 1)
-                following = compact(content[previous.end():])
-                known_intro = len(intro) == 2 and not intro[-1].split(previous[0], 1)[0].strip()
+                following = directive_words(content[previous.end():])
+                known_intro = len(intro) == 2 and not directive_words(content[content.rfind(heading) + len(heading):previous.start()])
                 if not known_intro or following not in {"", "Maintenance Tasks and Replacement of Life Limited Parts:"}:
                     unclear_preamble = True
                 rows.append(dict(section_id=context_id, text=intro[-1].strip(), scope_quote=label[1], role="easa_context"))
@@ -130,8 +191,9 @@ def easa_record(text, name):
     if not complete:
         rows = [dict(section_id="unverified-document", text=text.strip(), role="easa_text")]
     else:
+        mark_action_deadlines(pieces, rows, applicability)
         def clause_text(parts):
-            return re.sub(r"\s+(?:Credit|Recording AD Compliance):$", "", compact(" ".join(p["text"] for p in parts)))
+            return re.sub(r"\s+(?:Credit|Recording AD Compliance):$", "", directive_words("\n".join(p["text"] for p in parts)))
 
         credits = {}
         for parts in pieces.values():

@@ -1,7 +1,7 @@
 """Application-owned read and extraction contracts."""
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from .domain import Address, Claim
 from .review import ReviewPolicy
@@ -20,6 +20,7 @@ class Entry:
     source_version: str = ""
     requirement_id: str = ""
     scope_quote: str = ""
+    effective_quote: str = ""
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,11 @@ class Snapshot(Protocol):
     def read(self, address: Address) -> Section:
         """Return the advertised section, raising KeyError or OSError if unavailable."""
         ...
+
+
+@runtime_checkable
+class EditionArchive(Protocol):
+    def previous_edition(self, document: str, version: str) -> Snapshot | None: ...
 
 
 class Extractor(Protocol):

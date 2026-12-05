@@ -2,6 +2,7 @@
 import re
 
 from . import easa
+from .action_deadlines import parse_action_deadline
 from .domain import Claim
 from .natural import object_name
 
@@ -39,12 +40,22 @@ def scope_id(label):
 
 
 def extract_english(section):
-    text = easa.compact(section.text)
+    if section.role == "easa_alternative":
+        return Claim("context", section.object_id, quote=section.text.partition("Ref. Publications:")[0].strip(),
+                     parameter="alternative_method")
+    if section.role in {"easa_action_limit", "easa_uncertain_action_limit"}:
+        deadline = parse_action_deadline(easa.directive_words(section.text))
+        if deadline:
+            return Claim("general", section.object_id, parameter=deadline.parameter, amount=deadline.amount,
+                         unit=deadline.unit, operator="le", quote=section.text.strip(),
+                         condition="уточнено действие остальных условий директивы" if
+                         section.role == "easa_uncertain_action_limit" else "", context_sections=section.context_sections)
+        return Claim("unknown", section.object_id, quote=section.text.strip(), parameter="unknown")
     if section.role == "easa_context":
         return Claim("context", section.object_id, quote=section.text.strip(), parameter="applicability")
     if section.role in {"easa_text", "easa_limit", "easa_unresolved_limit"}:
         if section.role in {"easa_limit", "easa_unresolved_limit"}:
-            limit = easa.LIMIT.match(text)
+            limit = easa.LIMIT.match(easa.directive_words(section.text))
             if limit:
                 return Claim("general", section.object_id, quote=re.sub(r"\s+Credit:$", "", section.text.strip()), parameter=easa.PARAMETER,
                              amount=limit[1], operator="le", unit="calendar_month",
@@ -54,12 +65,17 @@ def extract_english(section):
         return Claim("unknown", section.object_id, quote=section.text.strip(), parameter="unknown")
     if section.role not in {"general", "instruction"}:
         return None
+    text = easa.compact(section.text)
     basis = easa.compact(section.basis)
     ad = AMP_REFERENCE.fullmatch(basis)
     if section.role == "instruction" and re.search(r"\bEASA AD\b", basis, re.I) and not ad:
         return Claim("instruction", quote=section.text.strip(), parameter=easa.PARAMETER)
     if ad and section.role == "instruction":
         doc = ad[1].upper()
+        action = parse_action_deadline(text)
+        if action and not (section.variant or section.uncertain_header or section.object_id or section.condition):
+            return Claim("instruction", doc, parameter=action.parameter, amount=action.amount, unit=action.unit,
+                         operator="le", quote=section.text.strip(), references=(doc,), reference_section=ad[2])
         deadline = AMP_DEADLINE.match(text)
         claim = dict(quote=section.text.strip(), parameter=easa.PARAMETER, references=(doc,), reference_section=ad[2])
         if deadline:

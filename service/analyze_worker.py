@@ -6,7 +6,8 @@ from dataclasses import asdict
 from pathlib import Path
 
 from agent.__main__ import snapshot, transcript
-from agent.adapters import GrammarExtractor, ScopeSearch, read_knowledge
+from agent.adapters import ScopeSearch, read_knowledge
+from agent.model_extraction import annotate_extraction, configured_extractor
 from agent.domain import Address, Claim, Evidence, Finding
 from agent.ports import Entry
 from agent.review import ExpertReview
@@ -34,6 +35,7 @@ def load_run(path: Path) -> Run:
         run.entries[address] = Entry(address=address, **entry)
         for field in ("references", "excluded_variants", "items", "exception_references", "context_sections"):
             claim[field] = tuple(claim.get(field, ()))
+        claim["extraction_spans"] = tuple(tuple(pair) for pair in claim.get("extraction_spans", ()))
         run.claims[address] = Claim(**claim)
         run.source_texts[address] = text
         if case:
@@ -47,7 +49,13 @@ def load_run(path: Path) -> Run:
 
 def analyze(args: list[str]) -> dict:
     current, day, destination, *base = args
-    engine = Analyzer(read_knowledge(Path("docs/agent")), GrammarExtractor(), ScopeSearch)
+    extractor = configured_extractor()
+    knowledge = read_knowledge(Path("docs/agent"))
+    engine = Analyzer(knowledge, extractor, ScopeSearch)
+    search_config = None
+    if base[:1] == ["--search"]:
+        search_config = json.loads(Path(base[1]).read_text(encoding="utf-8"))
+        base = base[2:]
     old = None
     reused = False
     if base:
@@ -57,9 +65,24 @@ def analyze(args: list[str]) -> dict:
             reused = True
         else:
             old = engine.analyze(snapshot(Path(old_input), old_day))
+            extractor = configured_extractor()
+            engine = Analyzer(knowledge, extractor, ScopeSearch)
     source = snapshot(Path(current), day)
-    run = engine.analyze(source, old)
+    if search_config:
+        from .elastic import Elasticsearch
+        from .hybrid import RunSearch
+        retrieval = search_config["retrieval"]
+        index = Elasticsearch(search_config["endpoint"])
+        def candidates(claims):
+            return RunSearch(source, index, retrieval, claims)
+        engine = Analyzer(knowledge, extractor, candidates)
+    run = engine.analyze(source, old if not search_config else None,
+                         norm_files=set(retrieval["uploads"]) if search_config else None)
     report = transcript(run, source)
+    annotate_extraction(extractor, report, run)
+    if search_config:
+        report["retrieval"] = retrieval
+        report["warnings"].extend(retrieval["warnings"])
     if old is not None:
         report["alerts"] = [asdict(item) for item in alerts(old, run)]
         report["work"]["previous_run_reused"] = reused

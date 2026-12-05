@@ -1,10 +1,13 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import date
+from functools import lru_cache
 from typing import Protocol
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+from threading import Lock
 
-from .domain import Analysis, Conflict, IndexUnavailable, Missing, Source, Submission, cards, preview_cards
+from .domain import Unavailable, Analysis, Conflict, IndexUnavailable, Missing, Source, Submission, cards, preview_cards
+from .comparison import combined_files, pinned_corpus, scope_report
 from .decisions import Decision, review_case
 
 
@@ -14,6 +17,7 @@ class Registry(Protocol):
     def operation(self, key: UUID, fingerprint: str) -> dict | None: ...
     def run(self, run_id: UUID) -> dict: ...
     def sources(self, run_id: UUID) -> tuple[Source, ...]: ...
+    def analysis_state(self, run_id: UUID) -> bytes | None: ...
     def publish(self, job: Submission, set_id: UUID, files: tuple[Source, ...], result: Analysis) -> dict: ...
     def sets(self) -> list[dict]: ...
     def files(self, run_id: UUID) -> list[dict]: ...
@@ -24,8 +28,11 @@ class Registry(Protocol):
 
 
 class Agent(Protocol):
+    def excerpt(self, source: Source, page: int | None = None) -> dict: ...
+    extractor_version: str
+
     def analyze(self, files: tuple[Source, ...], day: date, previous: tuple[Source, ...],
-                old_day: date | None) -> Analysis: ...
+                old_day: date | None, *, search_key=None, index=None, uploads=(), prior_state=None) -> Analysis: ...
 
 
 class MaterialSearch(Protocol):
@@ -33,26 +40,76 @@ class MaterialSearch(Protocol):
 
 
 class SearchIndex(MaterialSearch, Protocol):
-    def write(self, run_id: UUID, materials: list[dict]) -> None: ...
+    def restore(self, run_id: UUID, materials: list[dict], vector: bool) -> None: ...
+    def write(self, run_id: UUID, materials: list[dict], vector: bool = False) -> None: ...
+    def discard(self, run_id: UUID) -> None: ...
+
+
+class Corpus(Protocol):
+    def publication(self) -> str: ...
+    def originals(self, publication: str) -> tuple[Source, ...]: ...
+    def read_original(self, key: str, digest: str) -> bytes: ...
 
 
 class Demo:
-    def __init__(self, registry: Registry, agent: Agent, index: SearchIndex):
+    def __init__(self, registry: Registry, agent: Agent, index: SearchIndex, corpus: Corpus | None = None):
         self.registry = registry
         self.agent = agent
         self.index = index
+        self.corpus = corpus
+        self._corpus_lock = Lock()
+
+    def current_corpus(self):
+        if self.corpus is None:
+            raise Missing("Источник sites не подключён к этому стенду.")
+        with self._corpus_lock:
+            publication = self.corpus.publication()
+            return self._open_publication(publication, date.today(), self.agent.extractor_version)
+
+    @lru_cache(maxsize=1)
+    def _open_publication(self, publication, day, extractor_version):
+        files = self.corpus.originals(publication)
+        operation = uuid5(NAMESPACE_URL, f"aviahack/sites/{publication}/{day}/{extractor_version}")
+        run, _ = self.submit(Submission(operation, day, files, name="Корпус sites"))
+        return dict(run_id=run["run_id"], publication=publication, analysis_date=day)
+
+    def _replay(self, summary: dict) -> tuple[dict, bool]:
+        # A concurrent caller can see the commit before the first index sync finishes.
+        if summary["index_status"] == "pending" and summary["index_error"] is None:
+            summary = self.sync(summary["run_id"])
+        return summary, False
 
     def submit(self, job: Submission) -> tuple[dict, bool]:
         replay = self.registry.operation(job.operation_id, job.fingerprint())
         if replay:
-            return replay, False
-        files, analysis = self._analyze(job)
-        run = self.registry.publish(job, job.set_id or uuid4(), files, analysis)
+            return self._replay(replay)
+        key = uuid4()
+        files, analysis = self._analyze(job, search_key=key)
+        staged = analysis.report.get("retrieval", {}).get("indexed", False)
+        try:
+            run = self.registry.publish(job, job.set_id or uuid4(), files, analysis)
+        except Exception:
+            if staged:
+                # A lost commit acknowledgement must not remove the winning run's index.
+                try:
+                    winner = self.registry.operation(job.operation_id, job.fingerprint())
+                except Conflict:
+                    winner = None
+                if not winner or str(winner["run_id"]) != str(key):
+                    self.index.discard(key)
+            raise
+        if not run["created"]:
+            if staged:
+                self.index.discard(key)
+            return self._replay(self.registry.operation(job.operation_id, job.fingerprint()))
+        if run.get("prepared"):
+            return self.registry.operation(job.operation_id, job.fingerprint()), run["created"]
         return self.sync(run["run_id"]), run["created"]
 
-    def _analyze(self, job: Submission, require_current=False):
+    def _analyze(self, job: Submission, require_current=False, search_key=None):
         previous = ()
         old_day = None
+        prior_report = {}
         if job.base_run_id is not None:
             base = self.registry.run(job.base_run_id)
             if base["set_id"] != job.set_id:
@@ -61,8 +118,24 @@ class Demo:
                 raise Conflict("Комплект уже изменился. Обновите список редакций.")
             previous = self.registry.sources(job.base_run_id)
             old_day = base["analysis_date"]
-        files = job.snapshot(previous)
-        analysis = self.agent.analyze(files, job.analysis_date, previous, old_day)
+            prior_report = base["report"]
+        prior_scope = prior_report.get("comparison")
+        if job.include_corpus or prior_scope:
+            prior_uploads = tuple(f for f in previous if f.name in prior_scope["uploads"]) if prior_scope else ()
+            uploads = job.snapshot(prior_uploads)
+            publication, originals, error = pinned_corpus(self.corpus, prior_scope, previous)
+            files, info = combined_files(uploads, publication, originals, error)
+            try:
+                prior_state = self.registry.analysis_state(job.base_run_id) if prior_scope else None
+                analysis = self.agent.analyze(files, job.analysis_date, previous, old_day, search_key=search_key,
+                                              index=self.index, uploads=info["uploads"], prior_state=prior_state)
+                scope_report(analysis.report, info, prior_report)
+            except Exception:
+                self.index.discard(search_key)
+                raise
+        else:
+            files = job.snapshot(previous)
+            analysis = self.agent.analyze(files, job.analysis_date, previous, old_day)
         if job.base_run_id is not None:
             published = {f["case_id"]: f for f in base["report"]["findings"]}
             for alert in analysis.report.get("alerts", ()):
@@ -72,7 +145,10 @@ class Demo:
         return files, analysis
 
     def preview(self, job: Submission) -> dict:
-        _, analysis = self._analyze(job, require_current=True)
+        key = uuid4()
+        _, analysis = self._analyze(job, require_current=True, search_key=key)
+        if analysis.report.get("retrieval", {}).get("indexed"):
+            self.index.discard(key)
         base = self.registry.run(job.base_run_id)
         names = {job.replace_name, job.files[0].name}
         docs = {f["doc_id"] for f in self.registry.files(job.base_run_id) if f["name"] == job.replace_name}
@@ -81,9 +157,10 @@ class Demo:
                     warnings=analysis.report.get("warnings", []), coverage=analysis.report.get("coverage"))
 
     def sync(self, run_id: UUID) -> dict:
+        retrieval = self.registry.run(run_id)["report"].get("retrieval", {})
         with self.registry.index_job(run_id) as (materials, finish):
             try:
-                self.index.write(run_id, materials)
+                self.index.restore(run_id, materials, bool(retrieval.get("e5")))
             except IndexUnavailable as error:
                 return finish(str(error))
             return finish(None)
@@ -93,12 +170,56 @@ class Demo:
             raise IndexUnavailable("Индекс ожидает синхронизации.")
         return self.index.search(run_id, query)
 
-    def report(self, run_id: UUID) -> dict:
+    def original(self, run_id, name):
         run = self.registry.run(run_id)
+        scope = run["report"].get("comparison", {})
+        ref = next((r for r in scope.get("corpus_files", ()) if r["key"] == name), None)
+        if self.corpus and ref and ref.get("storage_key") and name not in scope["uploads"]:
+            try:
+                data = self.corpus.read_original(ref["storage_key"], ref["sha256"])
+                return Source(ref["name"], data)
+            except Unavailable:
+                pass  # The identical, verified bytes were archived with this run.
+        archived = self.registry.source(run_id, name)
+        if self.corpus and not scope and archived.storage_key:
+            try:
+                return Source(name, self.corpus.read_original(archived.storage_key, archived.digest))
+            except Unavailable:
+                pass
+        return archived
+
+    def run_with_documents(self, run_id: UUID, files: list[dict] | None = None) -> dict:
+        run = self.registry.run(run_id)
+        if files is None:
+            files = self.registry.files(run_id)
+        by_name = {f["name"]: f for f in files}
+        for document in run["report"].get("documents", []):
+            source = by_name.get(document.get("source_file"))
+            if source:
+                for field in ("sha256", "provenance_kind", "title", "source_url", "observed_at", "collection", "original_name"):
+                    if field in source:
+                        document[field] = source[field]
+        return run
+
+    @lru_cache(maxsize=8)
+    def reading_coverage(self, run_id: UUID) -> dict:
+        run = self.registry.run(run_id)
+        stored = run["report"].get("coverage") or {}
+        if "recognized" in stored or run["report"]["findings"]:
+            return dict(coverage=stored, reconstructed=False)
+        files = self.registry.sources(run_id)
+        if not files:
+            return dict(coverage=stored, reconstructed=False)
+        analysis = self.agent.analyze(files, run["analysis_date"], (), None)
+        return dict(coverage=analysis.report["coverage"], reconstructed=True)
+
+    def report(self, run_id: UUID) -> dict:
+        files = self.registry.files(run_id)
+        run = self.run_with_documents(run_id, files)
         return {
             "schema_version": 1,
             "run_id": run["run_id"], "set_id": run["set_id"], "parent_run_id": run["parent_run_id"],
-            "analysis_date": run["analysis_date"], "files": self.registry.files(run_id), "report": run["report"],
+            "analysis_date": run["analysis_date"], "files": files, "report": run["report"],
             "decisions": self.registry.decisions(run_id),
         }
 

@@ -4,13 +4,14 @@ import re
 from collections import Counter
 from html import escape
 from io import BytesIO
-from urllib.parse import urlsplit
 
 from docx import Document
 from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
+
+from .provenance import is_web_url
 
 MEDIA_TYPES = {
     "json": "application/json",
@@ -48,6 +49,11 @@ def paragraphs(saved):
         yield "p", "Прогон " + str(saved["run_id"])
     if date := saved.get("analysis_date"):
         yield "p", "Дата анализа: " + str(date)
+    if comparison := report.get("comparison"):
+        yield "p", f"Сверка внутри загрузки и с корпусом. Файлов загрузки: {len(comparison['uploads'])}."
+        yield "p", "Публикация корпуса: " + (comparison.get("publication") or "недоступна")
+        for source in comparison["corpus_files"]:
+            yield "source", f"Корпус · {source['name']} · SHA-256 {source['sha256']} · файл прогона {source['key']}"
     if generation := report.get("snapshot"):
         yield "p", "Снимок источников: " + generation
     if parent := saved.get("parent_run_id"):
@@ -56,12 +62,21 @@ def paragraphs(saved):
     findings = report.get("findings", [])
     counts = Counter(f.get("verdict") for f in findings)
     yield "h2", "Результат"
+    if report.get("llm_extraction", {}).get("provider"):
+        llm = report["llm_extraction"]
+        yield "p", (f"Разбор DeepSeek ({llm['model']}). Запросов: {llm['calls']}. "
+                    f"Пунктов с проверенными полями модели: {len(llm['verified'])}.")
     yield "p", " · ".join(f"{label(code)} — {counts[code]}" for code in ("conflict", "compatible", "needs_expert"))
     coverage = report.get("coverage") or {}
     if "total_sections" in coverage:
         yield "p", f"Пунктов в комплекте: {coverage['total_sections']}"
     if coverage.get("empty_reason"):
         yield "p", coverage["empty_reason"]
+    for fact in coverage.get("recognized", []):
+        yield "p", f"{fact['source_file']} · п. {fact['section_id']} · {fact['scope_quote']} — {fact['description']}"
+        if fact.get("condition"):
+            yield "p", fact["condition"]
+        yield "quote", fact["quote"]
     for row in coverage.get("unprocessed", []):
         yield "p", f"Требует разбора: {row.get('source_file') or row.get('doc_id')}, {location_label(row)}. {row.get('reason') or ''}"
     for warning in report.get("warnings", []):
@@ -80,10 +95,17 @@ def paragraphs(saved):
             yield "p", " · ".join(filter(None, (str(doc_id or ""), "Редакция " + str(version) if version else "")))
         if doc.get("title"):
             yield "p", str(doc["title"])
+        if doc.get("provenance_kind") == "user":
+            yield "p", "Сведения об источнике указаны при загрузке."
         if url := doc.get("source_url"):
             yield "url", str(url)
         if observed := doc.get("observed_at"):
             yield "p", "Источник зафиксирован: " + str(observed)
+        if str(name).lower().endswith(".pdf"):
+            if not url:
+                yield "p", "Адрес источника не указан."
+            if not observed:
+                yield "p", "Время наблюдения не указано."
         if digest := doc.get("sha256"):
             yield "p", "SHA-256: " + str(digest)
 
@@ -135,14 +157,6 @@ def paragraphs(saved):
         yield "p", "После решения: " + event["after_text"]
         if event["question"]:
             yield "p", "Вопрос эксперту: " + event["question"]
-
-
-def is_web_url(value):
-    try:
-        parts = urlsplit(value)
-        return parts.scheme in {"http", "https"} and bool(parts.hostname)
-    except ValueError:
-        return False
 
 
 def html_report(blocks):

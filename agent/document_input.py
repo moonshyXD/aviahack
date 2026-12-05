@@ -26,6 +26,7 @@ class DocumentSection(Section):
     ambiguous_variant: str = ""
     context_sections: tuple[str, ...] = ()
     uncertain_header: bool = False
+    version_quote: str = ""
 
 
 DOCUMENT_TYPES = {
@@ -147,7 +148,7 @@ def amendment_actions(line: str, fields: dict) -> bool:
 
 
 def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]]]:
-    fields = dict(doc_id="", version="", effective_from="", effective_until="", edition_text="",
+    fields = dict(doc_id="", version="", effective_from="", effective_until="", edition_text="", effective_quote="",
                   amendment_base="", removed=(), retained=(), amendment_uncertain=False,
                   role="", priority=0, object_id="", variant="", basis="", heading="", metadata_quotes=[])
     remaining = []
@@ -187,6 +188,7 @@ def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]
             if "." in value:
                 value = "-".join(reversed(value.split(".")))
             fields["effective_from"] = date.fromisoformat(value).isoformat()
+            fields["effective_quote"] = line
             consumed = True
         dated = single_date(line)
         if dated and re.match(r"^(?:effective_to\s*[:=]|действует\s+(?:до|по)\b)", line, re.I):
@@ -195,6 +197,7 @@ def header_metadata(header: str, path: Path) -> tuple[dict, list[tuple[int, str]
         if re.match(r"^(?:опубликован[оа]?\b|дата публикации\s*:|(?:с\s+.+?\s+)?полностью заменяет\s+)", line, re.I):
             if dated and re.match(r"^с\s+", line, re.I):
                 fields["effective_from"] = dated[0].isoformat()
+                fields["effective_quote"] = line
             consumed = True
         amendment = re.search(r"\b(?:дополняет|вносит изменения в)\s+редакцию\s*[№:]?\s*(\d+(?:\.\d+)*)", line, re.I)
         if amendment:
@@ -306,7 +309,8 @@ def document_record(path: Path) -> tuple[dict, list[str]]:
     context.update(identity, source_file=path.name)
     rows = []
     if meta["edition_text"]:
-        rows.append(dict(context, section_id="@edition", text=meta["edition_text"], role="edition"))
+        rows.append(dict(context, section_id="@edition", text=header.strip() if meta["effective_quote"] else meta["edition_text"],
+                         role="edition", version_quote=meta["edition_text"], effective_quote=meta["effective_quote"]))
     for number, line in remaining:
         rows.append(dict(context, section_id=f"абзац-{number}", text=line.strip()))
     for item in body_rows:

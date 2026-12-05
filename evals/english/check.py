@@ -85,6 +85,24 @@ def challenge(pages, client):
             failed += 1
         else:
             print("PASS", name)
+    for name, directive in [
+        ("stamp-before-heading", "SUPERSEDED\n" + raw),
+        ("stamp-inside-limit", raw.replace("Within 12 months", "Within\nSUPERSEDED\n12 months", 1)),
+    ]:
+        assert directive != raw
+        report = analyze({"directive.txt": directive, "manual.txt": target}, day, client)
+        try:
+            card, = report["findings"]
+            assert card["verdict"] == "conflict", card["reason"]
+            limit, = [e for e in card["evidence"] if e["doc_id"] == f"EASA AD {ad}" and e["section_id"] == "3"]
+            assert limit["scope_quote"] == "Page 3 of 4" and limit["quote"] in directive
+            if name == "stamp-inside-limit":
+                assert "Within\nSUPERSEDED\n12 months" in limit["quote"]
+        except (ValueError, AssertionError) as error:
+            print("FAIL", name, str(error)[:200])
+            failed += 1
+        else:
+            print("PASS", name)
     return failed
 
 def main():

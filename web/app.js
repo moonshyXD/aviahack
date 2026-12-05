@@ -184,7 +184,7 @@ async function showForm(next) {
   el("form-title").textContent = isNew ? "Загрузить комплект" : "Новая редакция";
   el("name-row").hidden = !isNew; el("set-name").required = isNew;
   el("old-row").hidden = isNew;
-  el("old-file").replaceChildren(...state.files.map(f => new Option("Заменить " + f.name, f.name)),
+  el("old-file").replaceChildren(...state.files.filter(f => f.collection !== "corpus").map(f => new Option("Заменить " + f.name, f.name)),
     new Option("Добавить отдельный файл поправки и сохранить прежнюю редакцию", ""));
   el("files").multiple = isNew;
   const today = new Date();
@@ -223,7 +223,7 @@ async function submitForm(e) {
     let done;
     if (mode === "new") {
       const files = await Promise.all(Array.from(el("files").files, encodeFile));
-      done = await api("/sets","POST",{operation_id:operation,name:el("set-name").value.trim(),analysis_date:el("as-of").value,files});
+      done = await api("/sets","POST",{operation_id:operation,name:el("set-name").value.trim(),analysis_date:el("as-of").value,files,include_corpus:true});
     } else {
       const base = "/sets/" + part(state.set);
       if (!proposed) {

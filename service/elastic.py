@@ -1,4 +1,5 @@
 import json
+import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -21,16 +22,27 @@ class Elasticsearch:
                 reason = json.loads(error.read()).get("error", {}).get("type")
             except (ValueError, AttributeError):
                 reason = None
+            if method == "DELETE" and error.code == 404:
+                return None
             if method == "PUT" and reason == "resource_already_exists_exception":
                 return None
             raise IndexUnavailable(f"Elasticsearch вернул HTTP {error.code}.") from error
         except (URLError, OSError, ValueError) as error:
             raise IndexUnavailable("Нет ответа Elasticsearch. Можно повторить синхронизацию.") from error
 
-    def write(self, run_id, materials):
+    def discard(self, run_id):
+        try:
+            self._request("DELETE", f"/trout-{run_id}")
+        except IndexUnavailable:
+            logging.warning("Could not remove temporary search index %s", run_id)
+
+    def write(self, run_id, materials, vector=False):
         index = f"/trout-{run_id}"
         properties = {key: {"type": "keyword"} for key in ("source_file", "section_id", "doc_id", "version")}
         properties["text"] = {"type": "text", "analyzer": "russian"}
+        if vector:
+            properties["embedding"] = {"type": "dense_vector", "dims": 384, "index": True, "similarity": "cosine"}
+        properties["collection"] = {"type": "keyword"}
         self._request("PUT", index, {"settings": {"number_of_replicas": 0},
                                     "mappings": {"properties": properties}})
         for offset in range(0, len(materials), 200):
@@ -45,9 +57,22 @@ class Elasticsearch:
         if refresh["_shards"]["failed"]:
             raise IndexUnavailable("Elasticsearch не подтвердил обновление индекса.")
 
+    def restore(self, run_id, materials, vector):
+        if vector:
+            from .hybrid import add_vectors
+            try:
+                add_vectors(materials)
+            except Exception as error:
+                raise IndexUnavailable(f"Не удалось восстановить векторы E5 ({type(error).__name__}).") from error
+        self.write(run_id, materials, vector=vector)
+
     def search(self, run_id, query):
         body = {"size": 50, "query": {"match": {"text": query}}}
+        return [item["_source"] for item in self.hits(run_id, body)]
+
+    def hits(self, run_id, body):
+        body["_source"] = {"excludes": ["embedding"]}
         result = self._request("POST", f"/trout-{run_id}/_search?allow_partial_search_results=false", body)
         if result.get("timed_out") or result["_shards"]["failed"]:
             raise IndexUnavailable("Elasticsearch вернул неполную выдачу.")
-        return [item["_source"] for item in result["hits"]["hits"]]
+        return result["hits"]["hits"]

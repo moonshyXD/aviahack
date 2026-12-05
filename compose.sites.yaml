@@ -1,0 +1,23 @@
+services:
+  api:
+    build:
+      dockerfile: service/Dockerfile.hybrid
+      additional_contexts:
+        sites: ${LUMO_SITES_DIR:-../sites}
+    volumes:
+      - ${LUMO_MODELS_DIR:-../sites/.venv/corpus-models}/e5:/models/e5:ro
+    env_file:
+      - ${LUMO_SITES_READER_ENV:-${HOME}/.config/aviahack/sites-lumo.env}
+    environment:
+      DATABASE_URL: postgresql://registry:local-demo@${COMPOSE_PROJECT_NAME:-aviahack-lumo-ts}-db-1/registry
+      ELASTICSEARCH_URL: http://${COMPOSE_PROJECT_NAME:-aviahack-lumo-ts}-search-1:9200
+      SITES_READER_URL: http://sites-corpus-search-reader-1:8080
+      SITES_S3_URL: http://sites-s3-1:9000
+      SITES_BUCKET: aviation-corpus
+      CORPUS_MODELS_DIR: /models
+      AWS_EC2_METADATA_DISABLED: "true"
+    networks: [default, sites]
+networks:
+  sites:
+    external: true
+    name: sites_default

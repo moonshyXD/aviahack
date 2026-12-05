@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+import json
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -15,6 +16,17 @@ RUN_SUMMARY = """id AS run_id, set_id, index_status, index_error,
 
 ALERTS = """SELECT a.*, r.set_id FROM alerts a JOIN runs r ON r.id=a.run_id
             WHERE recipient='editor'"""
+
+EASA_ORIGINALS = json.loads(Path(__file__).with_name("easa_originals.json").read_text(encoding="utf-8"))
+
+
+def file_metadata(digest, source_url=None, observed_at=None, corpus_title=None):
+    if corpus_title is not None:
+        return dict(provenance_kind="corpus", title=corpus_title, source_url=source_url, observed_at=observed_at)
+    if digest in EASA_ORIGINALS:
+        return dict(provenance_kind="corpus", **EASA_ORIGINALS[digest])
+    return dict(provenance_kind="user" if source_url or observed_at else "unknown",
+                title=None, source_url=source_url, observed_at=observed_at)
 
 
 def required(row, message):
@@ -59,9 +71,18 @@ class Postgres:
 
     def sources(self, run_id):
         with self.connection() as conn:
-            rows = conn.execute("""SELECT name, content FROM run_files JOIN originals USING (sha256)
+            rows = conn.execute("""SELECT name, content, provenance->>'source_url' AS source_url,
+                                          provenance->>'observed_at' AS observed_at,
+                                          CASE WHEN provenance->>'provenance_kind'='corpus' THEN provenance->>'title' END AS corpus_title
+                                   FROM run_files JOIN originals USING (sha256)
                                    WHERE run_id=%s ORDER BY name""", (run_id,))
-            return tuple(Source(row["name"], bytes(row["content"])) for row in rows)
+            return tuple(Source(row["name"], bytes(row["content"]), row["source_url"], row["observed_at"], row["corpus_title"])
+                         for row in rows)
+
+    def analysis_state(self, run_id):
+        with self.connection() as conn:
+            row = conn.execute("SELECT analysis_state FROM runs WHERE id=%s", (run_id,)).fetchone()
+            return required(row, "Прогон не найден.")["analysis_state"]
 
     def decisions(self, run_id):
         with self.connection() as conn:
@@ -107,24 +128,37 @@ class Postgres:
 
             if job.base_run_id is None:
                 conn.execute("INSERT INTO sets (id,name) VALUES (%s,%s)", (set_id, job.name))
-            run_id = uuid4()
+            retrieval = result.report.get("retrieval", {})
+            prepared = bool(retrieval.get("indexed"))
+            run_id = retrieval["index_id"] if prepared else uuid4()
             head = conn.execute("""UPDATE sets SET head=%s WHERE id=%s
                                    AND head IS NOT DISTINCT FROM %s RETURNING id""",
                                 (run_id, set_id, job.base_run_id)).fetchone()
             if head is None:
                 raise Conflict("Комплект уже изменился. Обновите список редакций.")
             conn.execute("""INSERT INTO runs
-                (id,set_id,parent_id,operation_id,fingerprint,analysis_date,report,materials)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (run_id, set_id, job.base_run_id, key,
-                    fingerprint, job.analysis_date, Jsonb(result.report), Jsonb(result.materials)))
+                (id,set_id,parent_id,operation_id,fingerprint,analysis_date,report,materials,index_status,analysis_state)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", (run_id, set_id, job.base_run_id, key,
+                    fingerprint, job.analysis_date, Jsonb(result.report), Jsonb(result.materials),
+                    "ready" if prepared else "pending", result.state))
+            scope = result.report.get("comparison", {})
+            upload_names = set(scope.get("uploads", ()))
+            corpus_refs = {r["key"]: r for r in scope.get("corpus_files", ())}
             for source in files:
                 digest = source.digest
                 conn.execute("""INSERT INTO originals VALUES (%s,%s)
                                 ON CONFLICT (sha256) DO NOTHING""", (digest, source.data))
                 doc_id, version = result.versions[source.name]
-                conn.execute("""INSERT INTO run_files (run_id,name,doc_id,version,sha256)
-                                VALUES (%s,%s,%s,%s,%s)""",
-                             (run_id, source.name, doc_id, version, digest))
+                metadata = file_metadata(digest, source.source_url, source.observed_at, source.corpus_title)
+                if source.storage_key:
+                    metadata["storage_key"] = source.storage_key
+                if scope:
+                    metadata["collection"] = "upload" if source.name in upload_names else "corpus"
+                    if source.name in corpus_refs:
+                        metadata["original_name"] = corpus_refs[source.name]["name"]
+                conn.execute("""INSERT INTO run_files (run_id,name,doc_id,version,sha256,provenance)
+                                VALUES (%s,%s,%s,%s,%s,%s)""",
+                             (run_id, source.name, doc_id, version, digest, Jsonb(metadata)))
             for event in result.report.get("alerts", []):
                 finding = event["after"] or event["before"]
                 sources = finding["evidence"]
@@ -134,7 +168,7 @@ class Postgres:
                          VALUES (%s,'editor',%s,%s,%s,%s,%s)""", (uuid4(), run_id,
                          event["case_id"], event["reason"], evidence.get("source_file", ""),
                          evidence.get("section_id", event["case_id"])))
-            return dict(run_id=run_id, created=True)
+            return dict(run_id=run_id, created=True, prepared=prepared)
 
     @contextmanager
     def index_job(self, run_id):
@@ -158,16 +192,25 @@ class Postgres:
 
     def files(self, run_id):
         with self.connection() as conn:
-            rows = conn.execute("""SELECT name, doc_id, version, sha256, octet_length(content) AS size
+            rows = conn.execute("""SELECT name, doc_id, version, sha256, provenance, octet_length(content) AS size
                 FROM run_files JOIN originals USING (sha256) WHERE run_id=%s ORDER BY name""",
                                 (run_id,)).fetchall()
-            return required(rows or None, "Прогон не найден.")
+            required(rows or None, "Прогон не найден.")
+            for row in rows:
+                row.update(row.pop("provenance") or file_metadata(row["sha256"]))
+            return rows
 
     def source(self, run_id, name):
         with self.connection() as conn:
-            row = conn.execute("""SELECT content FROM run_files JOIN originals USING (sha256)
+            row = conn.execute("""SELECT content, sha256, provenance
+                                  FROM run_files JOIN originals USING (sha256)
                                   WHERE run_id=%s AND name=%s""", (run_id, name)).fetchone()
-            return Source(name, bytes(required(row, "Файл не найден.")["content"]))
+            required(row, "Файл не найден.")
+            meta = row["provenance"] or {}
+            storage_key = meta.get("storage_key")
+            if not storage_key and meta.get("provenance_kind") == "corpus":
+                storage_key = "originals/sha256/" + row["sha256"] + Path(name).suffix.lower()
+            return Source(name, bytes(row["content"]), storage_key=storage_key)
 
     def alerts(self):
         with self.connection() as conn:

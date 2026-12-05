@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.convertors import UUIDConvertor, register_url_convertor
 from starlette.exceptions import HTTPException
@@ -20,6 +20,7 @@ from starlette.staticfiles import StaticFiles
 
 from .domain import Conflict, Invalid, Missing, Source, Submission, Unavailable, filename
 from .reports import MEDIA_TYPES, render_report
+from .provenance import is_web_url, observation_time
 from .decisions import Decision
 from .usecases import Demo
 
@@ -90,8 +91,8 @@ def attachment(item: Source, request: Request) -> Response:
     return Response(item.data[start:end], status_code=206, media_type="application/octet-stream", headers=headers)
 
 
-def fields(value, expected):
-    if not isinstance(value, dict) or set(value) != set(expected):
+def fields(value, expected, optional=()):
+    if not isinstance(value, dict) or not expected <= value.keys() <= expected.union(optional):
         raise Invalid("Ожидаются поля: " + ", ".join(sorted(expected)) + ".")
     return value
 
@@ -114,7 +115,7 @@ def identifier(value):
 
 
 def source(value):
-    fields(value, {"name", "content_base64"})
+    fields(value, {"name", "content_base64"}, {"source_url", "observed_at"})
     name = filename(value["name"])
     try:
         data = base64.b64decode(value["content_base64"], validate=True)
@@ -122,14 +123,17 @@ def source(value):
         raise Invalid("Содержимое файла должно быть в base64.") from error
     if not data:
         raise Invalid("Файл пуст.")
-    return Source(name, data)
+    if "source_url" in value and not is_web_url(value["source_url"]):
+        raise Invalid("Укажите полный HTTP(S) URL источника без логина и пароля.")
+    observed = observation_time(value["observed_at"]) if "observed_at" in value else None
+    return Source(name, data, value.get("source_url"), observed)
 
 
 def submission(data, set_id=None, preview=False):
     if preview and isinstance(data, dict):
         data.setdefault("operation_id", str(uuid4()))
     expected = {"operation_id", "analysis_date"}
-    fields(data, expected | ({"base_run_id", "file", "replace_name"} if set_id else {"name", "files"}))
+    fields(data, expected | ({"base_run_id", "file", "replace_name"} if set_id else {"name", "files"}), optional=() if set_id else ("include_corpus",))
     try:
         raw = data["analysis_date"]
         day = date.fromisoformat(raw)
@@ -145,7 +149,11 @@ def submission(data, set_id=None, preview=False):
                           replace_name=filename(replaced) if replaced is not None else None)
     if not isinstance(data["files"], list) or not 1 <= len(data["files"]) <= 32:
         raise Invalid("Укажите от 1 до 32 файлов.")
-    return Submission(key, day, tuple(source(f) for f in data["files"]), name=text(data["name"], 160))
+    include = data.get("include_corpus", False)
+    if not isinstance(include, bool):
+        raise Invalid("include_corpus должен быть логическим значением.")
+    return Submission(key, day, tuple(source(f) for f in data["files"]), name=text(data["name"], 160),
+                      include_corpus=include)
 
 
 def create_app(demo: Demo, web: Path):
@@ -191,9 +199,13 @@ def create_app(demo: Demo, web: Path):
 
     @app.api_route("/api/runs/{run_id:canonical_uuid}", methods=read_methods)
     def run(run_id: UUID):
-        row = demo.registry.run(run_id)
+        row = demo.run_with_documents(run_id)
         row.pop("head")
         return row
+
+    @app.get("/api/runs/{run_id:canonical_uuid}/coverage")
+    def reading_coverage(run_id: UUID):
+        return demo.reading_coverage(run_id)
 
     @app.api_route("/api/runs/{run_id:canonical_uuid}/files", methods=read_methods)
     def files(run_id: UUID):
@@ -226,7 +238,11 @@ def create_app(demo: Demo, web: Path):
 
     @app.api_route("/api/runs/{run_id:canonical_uuid}/files/{name}", methods=read_methods)
     def download(run_id: UUID, name: str, request: Request):
-        return attachment(demo.registry.source(run_id, name), request)
+        return attachment(demo.original(run_id, name), request)
+
+    @app.get("/api/runs/{run_id:canonical_uuid}/files/{name}/text")
+    def read_original_text(run_id: UUID, name: str, page: int | None = None):
+        return demo.agent.excerpt(demo.original(run_id, name), page)
 
     @app.api_route("/api/runs/{run_id:canonical_uuid}/cards", methods=read_methods)
     def cards(run_id: UUID):
@@ -254,6 +270,10 @@ def create_app(demo: Demo, web: Path):
         terms = request.query_params.getlist("q")
         return {"items": demo.search(run_id, text(terms[0] if terms else None, 500))}
 
+    @app.get("/api/corpus/current")
+    def current_corpus():
+        return demo.current_corpus()
+
     @app.options("/{asset:path}")
     def options(request: Request):
         return Response(headers=allow(request), media_type="text/html")
@@ -262,6 +282,10 @@ def create_app(demo: Demo, web: Path):
     async def static_asset(asset: str, request: Request):
         if asset.startswith("api/"):
             raise Missing("Ресурс API не найден.")
+        if (not asset and request.query_params.get("view") == "corpus"
+                and "run" not in request.query_params and demo.corpus is not None):
+            current = await run_in_threadpool(demo.current_corpus)
+            return RedirectResponse("/?run=" + str(current["run_id"]), headers={"Cache-Control": "no-store"})
         return await static.get_response(asset or "index.html", request.scope)
 
     return app

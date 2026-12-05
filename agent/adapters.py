@@ -13,7 +13,7 @@ from .compound import operation, requirement_key, split_requirements
 from .document_input import DocumentSection
 from .domain import Address, Claim
 from .english import extract_english
-from .natural import SECTION_LINK, explicit_references, extract_natural, normalized, object_name
+from .natural import SECTION_LINK, explicit_references, extract_natural, object_name, variant_name
 from .ports import Entry, Knowledge, Section
 from .review import ReviewPolicy
 
@@ -67,8 +67,10 @@ def read_knowledge(directory: Path) -> Knowledge:
 
 
 class LocalSnapshot:
-    def __init__(self, data: object, *, natural: bool = False, warnings=()):
+    def __init__(self, data: object, *, natural: bool = False, warnings=(), archive=None):
         self.warnings = tuple(warnings)
+        self._archive = archive or {}
+        self._archive_views = {}
         self.documents = {}
         if not isinstance(data, dict) or not isinstance(data.get("sections"), list):
             raise ValueError("Ожидается объект JSON с массивом sections.")
@@ -100,6 +102,9 @@ class LocalSnapshot:
                 metadata["columns"] = tuple(row.get("columns", ()))
                 metadata["context_sections"] = tuple(row.get("context_sections", ()))
                 metadata["uncertain_header"] = row.get("uncertain_header", False)
+                metadata["version_quote"] = row.get("version_quote", "")
+                if address.section_id == "@edition" and address.doc_id in self._archive:
+                    context["history"] = self._archive[address.doc_id]
                 prior_versions = tuple(v for v in row.get("prior_versions", ()) if v != "не указана")
                 context.update(metadata, source_file=row["source_file"], prior_versions=prior_versions, scope_quote=row.get("scope_quote", ""))
                 if address.doc_id not in self.documents or address.section_id == "@edition":
@@ -110,7 +115,7 @@ class LocalSnapshot:
                 case_id = "/".join(quote(part, safe="") for part in (address.doc_id, address.section_id))
                 entry = Entry(address, version, digest([row["text"], context]),
                               case_id=case_id, source_file=row["source_file"], prior_versions=prior_versions, scope_quote=row.get("scope_quote", ""),
-                              source_version=row.get("source_version", ""))
+                              source_version=row.get("source_version", ""), effective_quote=row.get("effective_quote", ""))
                 section = DocumentSection(entry, row["text"], **metadata)
                 parts = split_requirements(section)
                 if not parts:
@@ -138,6 +143,15 @@ class LocalSnapshot:
     def read(self, address: Address) -> Section:
         return self._sections[address]
 
+    def previous_edition(self, document: str, version: str):
+        key = (document, version)
+        rows = self._archive.get(document, {}).get(version)
+        if rows is None:
+            return None
+        if key not in self._archive_views:
+            self._archive_views[key] = LocalSnapshot({"analysis_date": self.analysis_date, "sections": rows}, natural=True)
+        return self._archive_views[key]
+
 
 MONTHS = r"(?P<months>[0-9]+)\s+месяц(?:а|ев)?"
 NAME = r"(?:[^.]|\.(?=[^\s.]))+?"
@@ -156,7 +170,7 @@ PATTERNS = [(kind, re.compile(pattern, re.I)) for kind, pattern in GRAMMAR.items
 
 
 class GrammarExtractor:
-    version = "local-bilingual-requirements-v12"
+    version = "local-bilingual-requirements-v15"
 
     def extract(self, section: Section, knowledge: Knowledge) -> Claim:
         text = section.text.strip()
@@ -184,10 +198,10 @@ class GrammarExtractor:
                     ):
                         return extract_natural(section, knowledge.duration_patterns)
                     return replace(claim, object_id=object_name(claim.object_id),
-                                   variant=normalized(claim.variant or section.variant), priority=section.priority,
+                                   variant=variant_name(claim.variant or section.variant), priority=section.priority,
                                    condition=section.condition, context_sections=section.context_sections,
                                    ambiguous_variant=section.ambiguous_variant)
-                return claim
+                return claim if variant_name(claim.variant) or not claim.variant else replace(claim, variant="")
         if isinstance(section, DocumentSection):
             return extract_natural(section, knowledge.duration_patterns)
         partial = re.match(OBJECT + VARIANT, text, re.I)

@@ -120,6 +120,14 @@ def normalized(text: str) -> str:
     return " ".join(text.casefold().replace("ё", "е").strip(" .«»\"").split())
 
 
+def variant_name(token: str) -> str:
+    value = normalized(token)
+    if re.fullmatch(r"[?—–-]+|н/?д|нет данных|не(?:извест\w*|определ\w*)|утрачен\w*|"
+                    r"не\s+(?:указан\w*|определ\w*|установлен\w*|задан\w*|извест\w*)", value):
+        return ""
+    return value
+
+
 def object_name(text: str) -> str:
     identifier = MODEL_ID.search(text)
     if identifier:
@@ -130,7 +138,7 @@ def object_name(text: str) -> str:
 def identify_scope(text: str, section: DocumentSection) -> tuple[str, str]:
     variant_match = VARIANT.search(text) or VARIANT.search(section.heading)
     token = variant_match[1] if variant_match else section.variant
-    variant = normalized(token)
+    variant = variant_name(token)
     if variant_match and not (len(token) == 1 and token.isupper()) and variant in {
         "на", "не", "для", "в", "при", "по", "без", "и", "с", "от", "под",
         "неизвестно", "неизвестен", "неизвестна", "утрачено",
@@ -352,7 +360,7 @@ def table_fields(section: DocumentSection) -> tuple[str, str, str, str]:
         if re.search(r"объект|изделие|узел|агрегат|модель", label, re.I):
             scope = object_name(value)
         elif re.search(r"исполнение|модификация|вариант", label, re.I):
-            variant = normalized(value)
+            variant = variant_name(value)
         elif re.search(r"основание|ссылк|источник|документ", label, re.I):
             basis = value
         elif not re.search(r"пункт|^№|^номер|" + unit_label, label, re.I):
@@ -367,7 +375,7 @@ def table_fields(section: DocumentSection) -> tuple[str, str, str, str]:
 def extract_natural(section: DocumentSection, duration_patterns: tuple[tuple[str, str], ...]) -> Claim:
     text = section.text.strip()
     if section.role == "edition":
-        return Claim("edition", quote=text, parameter="revision", amount=section.entry.version,
+        return Claim("edition", quote=section.version_quote or text, parameter="revision", amount=section.entry.version,
                      priority=section.priority)
     table_text, table_object, table_variant, table_basis = table_fields(section)
     refs, ref_version = explicit_references(text)

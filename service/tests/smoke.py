@@ -241,7 +241,7 @@ def real_demo(http, compose):
     with ThreadPoolExecutor(max_workers=2) as pool:
         first, replay = list(pool.map(lambda _: submit(), range(2)))
     assert first["run_id"] == replay["run_id"] and counts() == "2|3|1|4"
-    assert first["index_status"] == "pending" and first["index_error"]
+    assert all(result["index_status"] == "pending" and result["index_error"] for result in (first, replay))
     run2 = "/api/runs/" + first["run_id"]
     http.request("GET", run2 + query, expected=503)
     original_path = "/files/" + quote(change["replace_name"])

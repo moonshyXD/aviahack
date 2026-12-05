@@ -9,7 +9,7 @@ import json
 
 from .domain import Address, Claim, Evidence, Finding, SourceFact, align_cases, compare_interval
 from .norms import compare_norms, norm_scope
-from .ports import CandidateSearch, Entry, Extractor, Knowledge, Section, Snapshot
+from .ports import CandidateSearch, EditionArchive, Entry, Extractor, Knowledge, Section, Snapshot
 from .review import ReviewPolicy
 
 
@@ -94,6 +94,19 @@ class Reader:
     def __init__(self, snapshot: Snapshot, run: Run):
         self.snapshot = snapshot
         self.run = run
+        self._archives: dict[tuple[str, str], Reader] = {}
+
+    def previous_edition(self, document: str, version: str) -> "Reader | None":
+        if not isinstance(self.snapshot, EditionArchive):
+            return None
+        key = (document, version)
+        if key not in self._archives:
+            snapshot = self.snapshot.previous_edition(document, version)
+            if snapshot is None:
+                return None
+            archived = Run(self.run.context_key, index_manifest(snapshot.manifest()), trace=self.run.trace)
+            self._archives[key] = Reader(snapshot, archived)
+        return self._archives[key]
 
     def read(self, address: Address, tool: str) -> Section:
         expected = self.run.entries.get(address)
@@ -228,7 +241,9 @@ def check_instruction(
                 for section_id in basis.context_sections:
                     locator = Address(candidate.doc_id, section_id)
                     if locator in run.claims:
-                        unreadable.append(reader.evidence(locator, run.claims[locator].quote, "applicability_context"))
+                        context = run.claims[locator]
+                        role = "alternative_method" if context.parameter == "alternative_method" else "applicability_context"
+                        unreadable.append(reader.evidence(locator, context.quote, role))
                     else:
                         gaps.append(BasisGap(candidate.doc_id, section_id=section_id))
                 for doc in basis.references:
@@ -289,9 +304,7 @@ def check_instruction(
                         and coefficient.covers(replace(claim, parameter="unit:tick"))):
                     calibration.append(source_fact(key, run, reader))
     finding = compare_interval(target, tuple(general), tuple(exceptions), tuple(g.description() for g in gaps),
-                               policy, tuple(supporting), overridden, tuple(calibration))
-    if unreadable:
-        finding = replace(finding, evidence=(*finding.evidence, *unreadable))
+                               policy, tuple(supporting), overridden, tuple(calibration), tuple(unreadable))
     if not general and different_parameters and not unreadable:
         question = ("Какой пункт устанавливает интервал проверки для этого объекта?" if claim.parameter == "interval"
                     else "Какой пункт нормирует именно тот параметр, который указан в инструкции?")
@@ -332,7 +345,10 @@ def check_revision(address: Address, run: Run, reader: Reader,
             reason = f"Ссылка указывает на выбранную редакцию {reference} {expected}."
         elif expected in record.prior_versions:
             verdict, rule, severity, confidence = "conflict", "obsolete_reference", "high", "high"
-            reason = f"В ссылке редакция {expected}; на дату анализа действует {record.version}."
+            reason = f"В ссылке редакция {expected}. На дату анализа действует редакция {record.version}."
+            if record.effective_quote:
+                sources.append(reader.evidence(heading, record.effective_quote, "effective_date"))
+                reason += f" Дата вступления в силу указана в источнике: «{record.effective_quote}»."
             proposal = f"Проверить применимость пункта и обновить ссылку на {reference}, редакцию {record.version}."
         else:
             reason = f"Выбрана редакция {record.version}; статус указанной редакции {expected} не подтверждён."
@@ -341,6 +357,31 @@ def check_revision(address: Address, run: Run, reader: Reader,
     finding = Finding(case_id, verdict, rule, None, tuple(sources), reason, "revision", severity,
                       confidence, proposal, review)
     return Checked(finding, frozenset((reference,)))
+
+
+def check_obsolete_requirement(claim: Claim, reference: Checked, current: Checked, reader: Reader,
+                               extractor: Extractor, knowledge: Knowledge) -> Checked:
+    old_evidence = []
+    archive = reader.previous_edition(claim.references[0], claim.reference_version)
+    if archive:
+        for address in archive.run.entries:
+            if address.doc_id != claim.references[0] or (claim.reference_section and address.section_id != claim.reference_section):
+                continue
+            if address not in archive.run.claims:
+                section = archive.read(address, "read_previous_edition")
+                archive.run.claims[address] = extractor.extract(section, knowledge)
+            old = archive.run.claims[address]
+            if (old.kind == "general" and old.covers(claim) and claim.variant not in old.excluded_variants
+                    and (not old.condition or old.condition.casefold() == claim.condition.casefold())):
+                old_evidence.append(archive.evidence(address, old.quote, "previous_requirement"))
+
+    revision, content = reference.finding, current.finding
+    evidence = tuple(dict.fromkeys((*revision.evidence, *old_evidence, *content.evidence)))
+    proposal = " ".join(p for p in (revision.proposal, content.proposal) if p)
+    review = content.expert_review if content.expert_review and content.expert_review.required else revision.expert_review
+    finding = replace(revision, evidence=evidence, reason=f"{revision.reason} {content.reason}",
+                      proposal=proposal, recommended_months=content.recommended_months, expert_review=review)
+    return Checked(finding, reference.watched_docs | current.watched_docs, reference.gaps | current.gaps)
 
 
 @dataclass(frozen=True)
@@ -368,7 +409,7 @@ class Impact:
                 new.version, new.prior_versions, new.source_version
             ):
                 impact.editions.add(address.doc_id)
-            if old and new and old.content_key == new.content_key:
+            if old and new and old.content_key == new.content_key and previous.claims[address] == current.claims[address]:
                 continue
             impact.addresses.add(address)
             before, after = previous.claims.get(address), current.claims.get(address)
@@ -417,19 +458,31 @@ class Impact:
 
 
 def refresh(prior: Checked, reader: Reader) -> Checked:
-    evidence = tuple(
-        reader.evidence(e.address, reader.run.claims[e.address].quote if e.role == "different_parameter" else e.quote, e.role)
-        for e in prior.finding.evidence
-    )
-    return replace(prior, finding=replace(prior.finding, evidence=evidence))
+    evidence = []
+    for e in prior.finding.evidence:
+        source = reader
+        if e.role == "previous_requirement":
+            target = next(item for item in prior.finding.evidence if item.role == "target_instruction")
+            source = reader.previous_edition(e.doc_id, reader.run.claims[target.address].reference_version)
+            if source is None:
+                raise ValueError(f"Недоступна указанная в карточке редакция {e.doc_id}.")
+        quote = reader.run.claims[e.address].quote if e.role == "different_parameter" else e.quote
+        evidence.append(source.evidence(e.address, quote, e.role))
+    return replace(prior, finding=replace(prior.finding, evidence=tuple(evidence)))
 
 
-def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, policy: ReviewPolicy) -> None:
-    groups = defaultdict(list)
+def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, policy: ReviewPolicy,
+                           search: CandidateSearch, norm_files: set[str] | None) -> None:
+    groups = defaultdict(set)
     for address, claim in sorted(run.claims.items()):
         scope = norm_scope(claim)
-        if scope is not None:
-            groups[scope].append(address)
+        if scope is None or (norm_files is not None and run.entries[address].source_file not in norm_files):
+            continue
+        groups[scope].add(address)
+        if norm_files is not None:
+            for hit in search.search(claim):
+                if hit in run.claims and norm_scope(run.claims[hit]) == scope:
+                    groups[scope].add(hit)
 
     covered_by = defaultdict(set)
     for case in run.results():
@@ -437,7 +490,8 @@ def check_standalone_norms(run: Run, previous: Run | None, reader: Reader, polic
             if item.role == "general_requirement":
                 covered_by[item.address].add(case.finding.case_id)
 
-    for scope, addresses in groups.items():
+    for scope, members in groups.items():
+        addresses = sorted(members)
         documents = frozenset(a.doc_id for a in addresses)
         if len(documents) < 2 or set.intersection(*(covered_by[a] for a in addresses)):
             continue
@@ -464,10 +518,10 @@ class Analyzer:
         self.extractor = extractor
         self.search_factory = search_factory
 
-    def analyze(self, snapshot: Snapshot, previous: Run | None = None) -> Run:
+    def analyze(self, snapshot: Snapshot, previous: Run | None = None, *, norm_files: set[str] | None = None) -> Run:
         key = (
             snapshot.analysis_date, self.knowledge.fingerprint, self.knowledge.catalog_version,
-            self.extractor.version, "document-policy-v10",
+            self.extractor.version, "document-policy-v11",
         )
         if previous and previous.context_key[1:] != key[1:]:
             previous = None
@@ -477,7 +531,7 @@ class Analyzer:
         for address, entry in sorted(run.entries.items()):
             documents[address.doc_id].append(address)
             old_entry = previous.entries.get(address) if previous else None
-            if old_entry and old_entry.content_key == entry.content_key:
+            if old_entry and old_entry.content_key == entry.content_key and not previous.claims[address].retry_extraction:
                 run.source_texts[address] = previous.source_texts[address]
                 run.claims[address] = previous.claims[address]
                 run.work.reused_extractions += 1
@@ -507,7 +561,12 @@ class Analyzer:
                 reference = None
                 if claim.reference_version or claim.reference_section or claim.parameter == "revision":
                     reference = check_revision(address, run, reader, documents, case_id, self.knowledge.review_policy)
-                if reference and (claim.parameter == "revision" or reference.finding.verdict != "compatible"):
+                if (reference and reference.finding.rule_id == "obsolete_reference" and claim.parameter != "revision"
+                        and (claim.months is not None or claim.amount)):
+                    checked = check_instruction(address, run, reader, search, documents, self.knowledge.review_policy)
+                    run.cases[address] = check_obsolete_requirement(claim, reference, checked, reader,
+                                                                     self.extractor, self.knowledge)
+                elif reference and (claim.parameter == "revision" or reference.finding.verdict != "compatible"):
                     run.cases[address] = reference
                 else:
                     checked = check_instruction(address, run, reader, search, documents, self.knowledge.review_policy)
@@ -520,7 +579,7 @@ class Analyzer:
             checked = run.cases[address]
             identity = run.entries[address].requirement_id or case_id
             run.cases[address] = replace(checked, finding=replace(checked.finding, requirement_id=identity))
-        check_standalone_norms(run, previous, reader, self.knowledge.review_policy)
+        check_standalone_norms(run, previous, reader, self.knowledge.review_policy, search, norm_files)
         return run
 
 
@@ -538,6 +597,9 @@ def supporting_facts(run: Run, finding: Finding) -> set:
     instruction = run.claims[target.address] if target else None
     for evidence in finding.evidence:
         if evidence.role == "target_instruction":
+            continue
+        if evidence.role in {"previous_requirement", "effective_date"}:
+            facts.add((evidence.doc_id, evidence.section_id, evidence.role, evidence.version, evidence.quote))
             continue
         claim = run.claims[evidence.address]
         if evidence.role == "different_parameter":
