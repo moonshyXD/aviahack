@@ -1,4 +1,5 @@
 import { newOperationId } from "./operation-id";
+import { bindTutorial } from "./tutorial";
 import { guidedSubject, leaveGuided, showGuided, syncGuidedWording } from "./guided-review";
 import { z } from "zod";
 import * as api from "./agent";
@@ -46,7 +47,7 @@ import {
 const storageKey = "lumo-editor-session-v1";
 const route = new URLSearchParams(location.search);
 const requestedRun = route.get("run");
-const demoMode = route.get("demo") === "1" && !requestedRun;
+let demoMode = route.get("demo") === "1" && !requestedRun;
 const stateSchema = z.object({
   opened: z.boolean(),
   active: z.uuid().optional(),
@@ -978,6 +979,33 @@ bindResults(savedInChat, (run, ev, caseId) => {
   reply.focus();
   void perform("Готовлю ответ…", signal => replyInRun(run, question, signal, finding));
 });
+function canUseTutorialExample() {
+  return !requestedRun && !currentRun();
+}
+
+bindTutorial({
+  hasRun: () => Boolean(currentRun()),
+  isBusy: () => Boolean(controller),
+  canUseExample: canUseTutorialExample,
+  openExample: () => {
+    if (!canUseTutorialExample() || controller) return;
+    if (!demoMode) {
+      demoMode = true;
+      history.replaceState(null, "", session.opened ? "?demo=1&chat=1" : "?demo=1");
+    }
+    const question = "Какой срок проверки у Кедра?";
+    if (session.opened) answer(question);
+    else start(question);
+  },
+  openUpload: () => openUpload(),
+  canPreviewExampleRevision: () => demoMode && Boolean(revisionBase()) && !session.revised && !proposed,
+  previewExampleRevision: previewRevision,
+  openReport: tab => {
+    const run = currentRun();
+    if (run && !controller) void openResults(run, undefined, tab);
+  },
+});
+
 if (requestedRun) {
   openChat(false);
   void perform("Открываю сохранённую сверку…", async (signal) => {

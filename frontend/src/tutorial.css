@@ -1,0 +1,195 @@
+.lumo-tour-launcher {
+  position: fixed;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  padding: 5px;
+  border: 1px solid #c9b0e2;
+  border-radius: 50%;
+  background: #f0e5ff;
+  box-shadow: 0 5px 16px #38245029;
+  cursor: pointer;
+}
+.lumo-tour-launcher[hidden] { display: none; }
+.lumo-tour-launcher:hover { background: #e8d7fc; }
+.lumo-tour-launcher img { display: block; width: 100%; height: 100%; object-fit: contain; }
+body.in-chat .lumo-tour-launcher,
+#results .lumo-tour-launcher { bottom: max(86px, calc(70px + env(safe-area-inset-bottom))); }
+@media (max-width: 899px) {
+  .lumo-tour-launcher { width: 58px; height: 58px; right: max(12px, env(safe-area-inset-right)); }
+  #results .lumo-tour-launcher { bottom: max(102px, calc(86px + env(safe-area-inset-bottom))); }
+}
+
+.lumo-tour-launcher.lumo-tour-launcher--ledger {
+  left: max(10px, env(safe-area-inset-left));
+  right: auto;
+  width: 72px;
+  height: auto;
+  aspect-ratio: 1402 / 1122;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
+}
+.lumo-tour-launcher--ledger:hover img { filter: drop-shadow(0 3px 4px #4e34694d); }
+@media (min-width: 1240px) {
+  body:has(> .lumo-tour-launcher--ledger) .chat[data-view="conversation"] {
+    background-image: linear-gradient(transparent, transparent), var(--chat-sky);
+  }
+  body.in-chat:has(#chat[data-view="conversation"]) > .lumo-tour-launcher--ledger {
+    bottom: 24px;
+    width: min(13vw, 210px);
+  }
+  body.in-chat:has(#results[open]):has(#chat[data-view="conversation"]) > .lumo-tour-launcher--ledger {
+    width: clamp(110px, 8.5vw, 150px);
+  }
+}
+
+#lumo-tour {
+  --tour-safe-left: env(safe-area-inset-left, 0px);
+  --tour-safe-top: env(safe-area-inset-top, 0px);
+  --tour-safe-right: env(safe-area-inset-right, 0px);
+  --tour-safe-bottom: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+#lumo-tour::backdrop { background: transparent; pointer-events: none; }
+.lumo-tour-ring {
+  position: absolute;
+  border: 3px solid #7145b4;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px #fff;
+}
+.lumo-tour-card {
+  position: absolute;
+  width: min(358px, var(--tour-width, calc(100vw - 24px)));
+  max-height: var(--tour-height, calc(100dvh - 24px));
+  overflow: auto;
+  pointer-events: auto;
+  padding: 12px 14px;
+  border: 1px solid #d5c1e9;
+  border-radius: 18px;
+  background: #fff;
+  color: #281e3c;
+  box-shadow: 0 9px 28px #39294c30;
+  font: 500 17px/1.26 "Source Sans 3", sans-serif;
+  text-align: left;
+}
+.lumo-tour-header, .lumo-tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lumo-tour-header { justify-content: space-between; margin-block-end: 4px; }
+.lumo-tour-count { margin: 0; color: #624784; font-weight: 650; font-size: 15px; }
+.lumo-tour-content {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.lumo-tour-pose { display: block; width: 76px; height: 73px; object-fit: contain; }
+#lumo-tour-title {
+  margin: 0 0 5px;
+  font: 750 19px/1.15 Inter, sans-serif;
+  letter-spacing: -.025em;
+}
+.lumo-tour-text { margin: 0; }
+.lumo-tour-card--farewell .lumo-tour-text {
+  position: relative;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f0e7f9;
+}
+.lumo-tour-card--farewell .lumo-tour-text::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.lumo-tour-actions { justify-content: flex-end; flex-wrap: wrap; margin-block-start: 10px; }
+#lumo-tour .lumo-tour-card button {
+  width: auto;
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: #efe7f8;
+  color: #493063;
+  font: 650 16px/1.15 "Source Sans 3", sans-serif;
+  cursor: pointer;
+}
+#lumo-tour .lumo-tour-card .lumo-tour-close {
+  min-height: 34px;
+  min-width: 36px;
+  margin-inline-start: auto;
+  padding: 0;
+  background: transparent;
+  font-size: 24px;
+}
+#lumo-tour .lumo-tour-card :is(.lumo-tour-next, .lumo-tour-example, .lumo-tour-preview) {
+  background: #5e3895;
+  color: #fff;
+}
+#lumo-tour .lumo-tour-card button:hover:enabled { filter: brightness(.94); }
+#lumo-tour .lumo-tour-card button:disabled { opacity: .58; cursor: default; }
+#lumo-tour .lumo-tour-card button[hidden] { display: none; }
+.lumo-tour-launcher:focus-visible, #lumo-tour button:focus-visible {
+  outline: 3px solid #7444b8;
+  outline-offset: 3px;
+}
+.lumo-tour-card--phone {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  width: min(440px, var(--tour-width));
+  padding: 5px 12px 9px;
+  overflow: hidden;
+  font-size: 16px;
+}
+.lumo-tour-card--phone .lumo-tour-header { margin: 0; }
+.lumo-tour-card--phone .lumo-tour-content {
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 9px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lumo-tour-card--phone .lumo-tour-pose { width: 54px; height: 52px; }
+.lumo-tour-card--phone .lumo-tour-actions { margin-block-start: 2px; }
+.lumo-tour-card--phone .lumo-tour-back { margin-inline-end: auto; }
+#lumo-tour .lumo-tour-card--phone .lumo-tour-example { flex: 1 1 99px; }
+#lumo-tour .lumo-tour-card--phone button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#lumo-tour .lumo-tour-card--phone button:active:enabled { filter: brightness(.9); }
+#lumo-tour .lumo-tour-card--phone .lumo-tour-close {
+  min-height: 44px;
+  margin-inline-end: -4px;
+}
+#lumo-tour .lumo-tour-card--phone .lumo-tour-next { min-width: 86px; }
+@media (max-width: 520px) {
+  #results .lumo-tour-launcher { bottom: max(150px, calc(134px + env(safe-area-inset-bottom))); }
+}
