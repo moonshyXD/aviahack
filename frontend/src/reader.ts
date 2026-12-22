@@ -90,10 +90,17 @@ function library(run: Snapshot) {
 }
 export function setSnapshots(runs: Snapshot[], display: Snapshot) {
   choices = runs;
-  const initial = display.files.find((f) => f.doc_id?.startsWith("D")) || display.files[0];
-  if (initial) void openDocument(display, initial.name);
-  else { resetReader(); choices = runs; library(display); }
+  selected = "";
+  library(display);
 }
+
+select("#document-reader").addEventListener("close", () => {
+  if (!select<HTMLDialogElement>("#document-reader").open) {
+    readRequest?.abort();
+    readRequest = null;
+  }
+});
+
 function paragraphs(text: string) {
   const lines = text.split(/\r?\n/);
   const items: { id: string; text: string }[] = [];
@@ -115,6 +122,7 @@ export async function openDocument(
   if (from) {
     origin = from;
     setView("reader");
+    select("#document-reader").scrollTop = 0;
   }
   readRequest?.abort();
   const f = run.files.find(
@@ -189,7 +197,7 @@ export async function openDocument(
       ${blocks || (raw?.trim() ? "<blockquote>" + e(raw) + "</blockquote>" : "")}
       <div class="reader-actions">${download}${ref ? `<a href="https://ad.easa.europa.eu/ad/${ref}" target="_blank" rel="noopener noreferrer">Карточка EASA ↗</a>` : ""}</div>
       ${pdf ? pdfDetails(f) : ""}</article>`;
-    if (from) {
+    if (from && select<HTMLDialogElement>("#document-reader").open) {
       const target = pane.querySelector<HTMLElement>(".is-cited") || select<HTMLElement>("h3", pane);
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "nearest" });

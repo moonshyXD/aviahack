@@ -10,6 +10,7 @@ after(async () => browser?.close());
 test("Старый выбор шаблона не блокирует загрузку через DeepSeek", async t => {
   const page = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 } });
   t.after(() => page.close());
+  await page.addInitScript(() => localStorage.setItem("lumo-tutorial-seen", "1"));
   await page.addInitScript(() => sessionStorage.setItem("lumo-analysis-mode", "template"));
   await page.route("**/api/sets", route => route.fulfill({ status: 503, json: { detail: "Тестовый ответ" } }));
   await page.goto("/");
@@ -34,6 +35,7 @@ test("Старый выбор шаблона не блокирует загру�
 test("Чат открывается при входе по ссылке с HTTP-логином", async t => {
   const page = await browser.newPage({ baseURL: origin });
   t.after(() => page.close());
+  await page.addInitScript(() => localStorage.setItem("lumo-tutorial-seen", "1"));
   const entry = new URL("/?chat=1", origin);
   entry.username = "test-reader";
   entry.password = "fixture";
@@ -48,6 +50,7 @@ test("Сверка DeepSeek, предпросмотр и публикация р
 }, async t => {
   const page = await browser.newPage({ baseURL: origin });
   t.after(() => page.close());
+  await page.addInitScript(() => localStorage.setItem("lumo-tutorial-seen", "1"));
   const checks = [];
   page.on("request", req => {
     if (req.method() === "POST") checks.push([new URL(req.url()).pathname, req.headers()["x-analysis-mode"]]);
@@ -89,6 +92,7 @@ test("Сверка DeepSeek, предпросмотр и публикация р
 test("Маскот и повтор запроса при недоступном DeepSeek", async t => {
   const page = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
   t.after(() => page.close());
+  await page.addInitScript(() => localStorage.setItem("lumo-tutorial-seen", "1"));
   let pending;
   await page.route("**/api/sets", route => {
     if (route.request().method() === "POST") {

@@ -61,7 +61,7 @@ function reviewReason(f: Finding) {
   };
   return why[f.expert_review?.reason_code || ""] || f.reason;
 }
-export function expertScoreHelp(f: Finding, label = "Скор участия эксперта") {
+export function expertScoreHelp(f: Finding, label = "Скор участия эксперта", showThreshold = false) {
   const review = f.expert_review;
   if (!review) return termHelp(label, "Нет оценки", "В этой сверке балл и порог не сохранены. Пункт можно проверить по цитатам.");
   let calculation = "В отчёте сохранён итоговый балл.";
@@ -73,7 +73,8 @@ export function expertScoreHelp(f: Finding, label = "Скор участия э�
   if (review.scale_max != null && review.scale_max !== 1) {
     calculation += ` Исходный балл ${review.score.toLocaleString("ru-RU", { maximumFractionDigits: 8 })} из ${review.scale_max.toLocaleString("ru-RU")} переводим на шкалу 0–100.`;
   }
-  return termHelp(label, scoreText(review.score, review.scale_max) + " из 100",
+  return termHelp(label, scoreText(review.score, review.scale_max) + " из 100" +
+    (showThreshold ? " · Порог " + scoreText(review.threshold, review.scale_max) : ""),
     calculation + " " + reviewReason(f) + " Граница очереди эксперта по правилам этой сверки — "
     + scoreText(review.threshold, review.scale_max) + " из 100 включительно. Балл показывает, насколько нужна проверка специалиста.");
 }
@@ -262,13 +263,4 @@ export function changeSummary(c: Change) {
   const before = c.before ? verdictText(c.before) : "Пункта не было";
   const after = c.after ? verdictText(c.after) : "Пункт снят";
   return `<p><strong>${e(c.case_id)}</strong> · ${e(before)} → ${e(after)}</p>`;
-}
-export function choices(f: Finding) {
-  const accept = f.verdict === "conflict" && !f.expert_review?.required;
-  return (
-    '<div class="actions decision-actions">' +
-    (accept ? action("accept", "Принять правку", true) : "") +
-    action("refer", "Передать эксперту", !accept) +
-    "</div>"
-  );
 }

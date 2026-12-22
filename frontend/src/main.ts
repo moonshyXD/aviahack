@@ -5,12 +5,11 @@ import { z } from "zod";
 import * as api from "./agent";
 import { bindResults, openResults } from "./results";
 import { attachFiles, openUpload } from "./upload";
-import { prepareDecision, saveDecision, decisionLabels } from "./editorial";
+import { refreshJournal } from "./editorial";
 import { cedar, frost, nextAppendix, type Sample } from "./fixtures";
 import {
   advice,
   changeSummary,
-  choices,
   diagnostics,
   emptyReport,
   docTitle,
@@ -19,7 +18,6 @@ import {
   months,
   relatedFinding,
   sourceButtons,
-  target,
   verdictText,
 } from "./presentation";
 import { backToConversation, openDocument, resetReader, retrySource, runLabel, setSnapshots } from "./reader";
@@ -145,8 +143,6 @@ function activateRun(run: api.Snapshot) {
     retire(
       "retry",
       "reload-head",
-      "accept",
-      "refer",
       "preview",
       "publish",
       "cancel-preview",
@@ -156,7 +152,10 @@ function activateRun(run: api.Snapshot) {
     session.active = run.run_id;
     save();
   }
-  select("#set-caption").textContent = runLabel(run);
+  const count = run.files.length;
+  const plural = new Intl.PluralRules("ru").select(count);
+  const files = plural === "one" ? "файл" : plural === "few" ? "файла" : "файлов";
+  select("#set-caption").textContent = (run.set_name || "Комплект") + " · " + count + " " + files;
 }
 function showRun(run: api.Snapshot) {
   activateRun(run);
@@ -207,6 +206,9 @@ async function perform(label: string, job: Job) {
   } finally {
     indicator.remove();
     if (controller === owner) {
+      if (thread.children.length === 2 && thread.firstElementChild?.matches(".user-message")) {
+        select("#chat-scroll").scrollTop = 0;
+      }
       controller = null;
       setBusy(false);
     }
@@ -218,8 +220,8 @@ function nextActions(run: api.Snapshot, f: api.Finding) {
     ...(run.report.comparison ? [action("upload-revision", "Загрузить новую редакцию")] : []));
   if (run.run_id === session.frost) {
     return commands(
-      ...(decision?.action !== "referred"
-        ? [action("refer", "Передать эксперту", f.expert_review?.required || f.verdict === "needs_expert")]
+      ...(!decision
+        ? [action("results", "Разобрать пункт", true, run.run_id)]
         : []),
       action("files", "Посмотреть комплект", false, run.run_id),
       action("restart", "Пройти демо сначала"),
@@ -234,7 +236,7 @@ function nextActions(run: api.Snapshot, f: api.Finding) {
   if (proposed) return commands(action("publish", "Применить новую редакцию", true));
   if (decision || (f.verdict === "compatible" && !f.expert_review?.required))
     return commands(action("preview", "Проверить новую редакцию P84", true));
-  return choices(f);
+  return commands(action("results", "Разобрать правки", true, run.run_id));
 }
 function dialogFinding(run: api.Snapshot, f: api.Finding) {
   const title = !f.evidence.length || f.expert_review?.required || f.verdict === "needs_expert"
@@ -260,31 +262,30 @@ function report(run: api.Snapshot) {
     );
     return;
   }
-  if (!demoMode) {
-    agentSays(dialogFinding(run, f));
+  const actionable = run.journal.cases.some(item => item.actions.length > 0);
+  if (!actionable) {
+    agentSays(dialogFinding(run, f) + documentLinks(run));
     return;
   }
-  const warnings = diagnostics(run.report, run.run_id);
-  const sibling = run.report.findings
-    .filter((row) => row !== f)
-    .map((row) => relatedFinding(row, run.run_id))
-    .join("");
-  const note =
-    run.index_status === "pending"
-      ? "<p>Поисковый индекс ещё не готов. Сверка документов завершена.</p>"
-      : "";
-  const decision = api.lastDecision(run, f.case_id);
-  const receipt = decision
-    ? "<p><strong>" +
-      e(decision.action === "referred" ? "Вы сохранили вопрос эксперту" : decisionLabels[decision.action]) +
-      "</strong> · " +
-      e(f.case_id) +
-      ". Решение записано в серверный журнал.</p>"
-    : "";
-  agentSays(dialogFinding(run, f) + nextActions(run, f) +
-    `<details class="review-details"><summary>Подробности сверки</summary>${advice(f)}${warnings}${note}${sibling}</details>` +
-    receipt + commands(action("results", "Результаты сверки", false, run.run_id)));
+  showGuided(run, {
+    extras: finding => reviewExtras(run, finding),
+    finish: () => {
+      const receipt = api.lastDecision(run, f.case_id);
+      const note = receipt?.action === "referred" ? "<p>Вы сохранили вопрос эксперту</p>" : "";
+      return note + (demoMode ? nextActions(run, f) : "");
+    },
+  });
 }
+
+function reviewExtras(run: api.Snapshot, finding: api.Finding) {
+  if (!demoMode) {
+    return "";
+  }
+  const related = run.report.findings.filter(row => row !== finding).map(row => relatedFinding(row, run.run_id)).join("");
+  const note = run.index_status === "pending" ? "<p>Поисковый индекс ещё не готов. Сверка документов завершена.</p>" : "";
+  return sourceButtons(run.run_id, finding.evidence) + diagnostics(run.report, run.run_id) + note + related;
+}
+
 function analyzeCedar() {
   if (!demoMode || session.base || controller) return;
   void perform("Сверяю инструкцию, регламент и приложение…", async (signal) => {
@@ -317,7 +318,7 @@ function savedInChat(run: api.Snapshot, event: api.DecisionEvent) {
     return;
   }
   if (currentRun()?.run_id !== run.run_id) return;
-  retire("accept", "refer", "preview", "frost", "latest");
+  retire("preview", "frost", "latest");
   const f = primary(run);
   const titles: Record<api.DecisionAction, string> = {
     accepted: "Правка принята",
@@ -335,28 +336,6 @@ function savedInChat(run: api.Snapshot, event: api.DecisionEvent) {
       ${text ? `<p class="receipt-label">${label}</p>${referred ? `<blockquote>${e(text)}</blockquote>` : savedWording(text)}` : ""}
     </div>` + (f ? nextActions(run, f) : ""),
   );
-}
-function decide(kind: "accepted" | "referred") {
-  const run = currentRun();
-  if (!run || controller) return;
-  const f = primary(run);
-  if (!f) return;
-  const c = run.journal.cases.find((item) => item.case_id === f.case_id);
-  if (!c?.actions.includes(kind) || api.lastDecision(run, f.case_id)?.action === kind) return;
-  const request = prepareDecision(run, f.case_id, kind);
-  userSays((kind === "accepted" ? "Принять правку" : "Передать эксперту") + " · " + f.case_id);
-  void perform("Сохраняю решение редактора…", async (signal) => {
-    try {
-      const event = await saveDecision(run, request, signal);
-      savedInChat(run, event);
-    } catch (err) {
-      if (!(err instanceof api.RequestError) || err.status !== 409) throw err;
-      run.journal = await api.loadJournal(run.run_id, signal);
-      signal.throwIfAborted();
-      retire("accept", "refer");
-      agentSays("<p>" + e(err.message) + "</p>" + commands(action("full-report", "Посмотреть журнал", true, run.run_id)));
-    }
-  });
 }
 function previewRevision() {
   const base = revisionBase();
@@ -412,6 +391,7 @@ function publish() {
     const run = await remember(ref.run_id, signal);
     signal.throwIfAborted();
     proposed = undefined;
+    base.journal.head_id = run.run_id;
     session.revised = run.run_id;
     save();
     retire("publish", "preview", "cancel-preview");
@@ -524,10 +504,6 @@ function openNotice(id: string) {
         (f && fileRun ? findingCard(f, fileRun.run_id) : "") +
         (f ? nextActions(run, f) : ""),
     );
-    const evidence = f && target(f);
-    if (evidence) {
-      if (fileRun) void openDocument(fileRun, evidence.source_file || evidence.doc_id, evidence.section_id);
-    }
     message.querySelector<HTMLElement>("[data-case]")?.focus({ preventScroll: true });
     if (!note.read_at) {
       const read = await api.readNotice(id, signal);
@@ -547,7 +523,7 @@ function startGuided(run: api.Snapshot) {
   history.replaceState(null, "", url);
   leaveGuided();
   void perform("Открываю решения по пунктам…", async signal => {
-    run.journal = await api.loadJournal(run.run_id, signal);
+    await refreshJournal(run, signal);
     signal.throwIfAborted();
     showGuided(run);
   });
@@ -597,6 +573,7 @@ function restart() {
   history.replaceState(null, "", homeUrl);
   select("#report-options").hidePopover();
   select("#report-actions").hidden = true;
+  select("#set-caption").textContent = "Документы";
   controller?.abort();
   controller = null;
   retry = undefined;
@@ -752,7 +729,12 @@ async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal,
   const explain = /почему|эксперт|оценк|индекс|балл|порог|основан|скоринг/i.test(text);
   const citations = /источник|цитат|пункт|документ/i.test(text);
   if (!demoMode && !explain && !citations && (address || subject || /срок|провер|месяц|свер|интервал|расхожден|правк/i.test(text))) {
-    agentSays(dialogFinding(run, f));
+    const item = run.journal.cases.find(row => row.case_id === f.case_id);
+    if (!subject && item?.actions.length && !api.lastDecision(run, f.case_id)) {
+      showGuided(run, { preferred: f.case_id });
+    } else {
+      agentSays(dialogFinding(run, f));
+    }
     return;
   }
   let body = explain
@@ -767,7 +749,7 @@ async function replyInRun(run: api.Snapshot, text: string, signal?: AbortSignal,
     agentSays(`<div data-case="${e(f.case_id)}">${body}</div>`);
     return;
   }
-  retire("accept", "refer", "preview", "frost", "publish");
+  retire("preview", "frost", "publish");
   agentSays(body + nextActions(run, f));
 }
 function fileButtons(run: api.Snapshot, files: api.SourceFile[]) {
@@ -801,7 +783,10 @@ async function restore(signal: AbortSignal) {
     );
 }
 const actions: Record<string, () => void> = {
-  upload: () => openUpload(),
+  upload: () => {
+    setView("conversation");
+    openUpload();
+  },
   "attach-files": attachFiles,
   "upload-revision": () => { const run = currentRun(); if (run) openUpload(run); },
   results: () => {
@@ -818,8 +803,6 @@ const actions: Record<string, () => void> = {
   restart: confirmRestart,
   reset: restart,
   analyze: analyzeCedar,
-  accept: () => decide("accepted"),
-  refer: () => decide("referred"),
   preview: previewRevision,
   publish,
   frost: analyzeFrost,
@@ -947,14 +930,38 @@ document.addEventListener("change", (event) => {
   }
   activateRun(run);
   setSnapshots(allRuns(), run);
-  report(run);
-  select("#library-pack").focus();
+  leaveGuided();
+  select("#library-pack").focus({ preventScroll: true });
+  void perform("Открываю решения по пунктам…", async signal => {
+    await refreshJournal(run, signal);
+    signal.throwIfAborted();
+    report(run);
+  });
 });
 bindComposer(select<HTMLFormElement>("#entry-form"), entry, select<HTMLButtonElement>("#first-send"), start);
 bindComposer(select<HTMLFormElement>("#reply-form"), reply, select<HTMLButtonElement>("#reply-send"), answer);
 resetReader();
 renderAlerts();
 const reportOptions = select("#report-options");
+const compactHeader = matchMedia("(max-width: 700px)");
+const reportButton = select("#open-results");
+function arrangeHeader() {
+  if (reportOptions.matches(":popover-open")) {
+    reportOptions.hidePopover();
+  }
+  const host = compactHeader.matches ? reportOptions : select("#report-actions");
+  host.prepend(reportButton);
+}
+arrangeHeader();
+compactHeader.addEventListener("change", arrangeHeader);
+select("#mobile-notices").onclick = () => {
+  reportOptions.hidePopover();
+  select("#bell").click();
+};
+select("#mobile-tour").onclick = () => {
+  reportOptions.hidePopover();
+  select(".lumo-tour-launcher").click();
+};
 function openReportTab(tab: "findings" | "history" | "questions") {
   reportOptions.hidePopover();
   const run = currentRun();
@@ -969,7 +976,7 @@ bindResults(savedInChat, (run, ev, caseId) => {
     run,
     ev.source_file || ev.doc_id,
     ev.section_id,
-    select<HTMLButtonElement>("#open-results"),
+    select<HTMLButtonElement>(compactHeader.matches ? "#report-more" : "#open-results"),
     ev.version,
     { caseId, evidence: ev },
   );

@@ -36,11 +36,38 @@ export function prepareDecision(
     wording,
   };
 }
-export async function saveDecision(run: api.Snapshot, request: api.DecisionRequest, signal: AbortSignal) {
+let sequence = 0;
+const applied = new WeakMap<api.Snapshot, number>();
+
+export async function refreshJournal(run: api.Snapshot, signal: AbortSignal) {
+  const request = ++sequence;
+  const journal = await api.loadJournal(run.run_id, signal);
+  signal.throwIfAborted();
+  if (request < (applied.get(run) ?? 0)) {
+    return;
+  }
+  if (journal.set_id !== run.set_id || (run.journal.head_id !== run.run_id && journal.head_id === run.run_id)) {
+    throw Error("Получен журнал другой редакции.");
+  }
+  run.journal = journal;
+  applied.set(run, request);
+}
+
+export async function sendDecision(run: api.Snapshot, request: api.DecisionRequest, signal: AbortSignal) {
   const event = await api.recordDecision(run.run_id, request, signal);
   signal.throwIfAborted();
-  if (event.run_id !== run.run_id || event.case_id !== request.case_id || event.id !== request.operation_id)
+  if (event.run_id !== run.run_id || event.case_id !== request.case_id || event.id !== request.operation_id ||
+      event.action !== request.action || event.previous_id !== request.previous_id) {
     throw Error("Сервис подтвердил решение для другого пункта.");
-  if (!run.journal.items.some((item) => item.id === event.id)) run.journal.items.push(event);
+  }
+  return event;
+}
+
+export async function saveDecision(run: api.Snapshot, request: api.DecisionRequest, signal: AbortSignal) {
+  const event = await sendDecision(run, request, signal);
+  if (!run.journal.items.some(item => item.id === event.id)) {
+    run.journal.items.push(event);
+    applied.set(run, ++sequence);
+  }
   return event;
 }

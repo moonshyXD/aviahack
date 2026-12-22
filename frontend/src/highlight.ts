@@ -7,7 +7,7 @@ const quantity =
   /(?<![\p{L}\p{N}.,])(?:[≤≥<>]=?\s*|не (?:более|менее)\s+)?\d+(?:[.,]\d+)?[ \t\u00a0]*(?:мг|г|кг|мм|см|м|мл|л|мс|мин|ч|%|mg|g|kg|mm|cm|m|ml|l|ms|min|h)(?![\p{L}\p{N}])/giu;
 const valuePatterns: Record<string, RegExp> = { dates: months, numeric: quantity, units: quantity };
 
-function singleValue(text: string, type: string) {
+export function singleValue(text: string, type: string) {
   const pattern = valuePatterns[type];
   const matches = pattern ? Array.from(text.matchAll(pattern)) : [];
   return matches.length === 1 ? matches[0][0] : undefined;

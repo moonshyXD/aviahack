@@ -61,6 +61,7 @@ async function open(t, run, width = 1440) {
     viewport: { width, height: width < 500 ? 780 : 960 },
     reducedMotion: "reduce",
   });
+  await page.addInitScript(() => localStorage.setItem("lumo-tutorial-seen", "1"));
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.after(async () => {
@@ -138,6 +139,7 @@ test("Фильтры, цитаты, три решения и полный экс
     await page.locator(".is-cited blockquote").innerText(),
     original.report.findings[0].evidence.find((ev) => ev.doc_id === "P84").quote,
   );
+  await page.keyboard.press("Escape");
   await page.locator("#open-results").click();
   await like.press("Enter");
   await saved(page);
@@ -250,8 +252,19 @@ test("Фильтры, цитаты, три решения и полный экс
   );
   for (const screen of [page, mobile]) {
     const footer = screen.locator(".results-footer");
-    const tops = await footer.locator("button:visible,select:visible,a:visible").evaluateAll(items => items.map(el => el.getBoundingClientRect().top));
-    assert.ok(Math.max(...tops) - Math.min(...tops) <= 1);
+    const buttons = await footer.locator("button:visible,select:visible,a:visible").evaluateAll(items =>
+      items.map(el => el.getBoundingClientRect().toJSON()));
+    const [download, format, upload] = buttons;
+    assert.ok(buttons.every(box => box.height >= 44 && box.x >= 0 && box.right <= screen.viewportSize().width));
+    assert.equal(download.top, format.top);
+    assert.ok(download.right <= format.left);
+    if (screen === mobile) {
+      assert.ok(upload.top > download.bottom);
+      assert.equal(upload.left, download.left);
+    } else {
+      assert.equal(upload.top, download.top);
+      assert.ok(upload.left > format.right);
+    }
     const header = await screen.locator(".results-header").boundingBox();
     const title = await screen.locator("#results-title").boundingBox();
     assert.ok(Math.abs((title.x + title.width / 2) - (header.x + header.width / 2)) <= 1);
@@ -267,8 +280,12 @@ test("Фильтры, цитаты, три решения и полный экс
   assert.equal(await mobile.locator(".journal-row dd").nth(1).textContent(), wording);
   const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
   const history = mobile.locator(".journal-row").first();
+  assert.equal(await fontSize(history.locator("dd").first()), 16);
+  assert.equal(await fontSize(history.locator(".event-meta")), 16);
+  await mobile.setViewportSize({ width: 1440, height: 900 });
   assert.ok(await fontSize(history.locator("dd").first()) >= 20);
   assert.ok(await fontSize(history.locator(".event-meta")) >= 17);
+  await mobile.setViewportSize({ width: 320, height: 780 });
   await mobile.keyboard.press("Escape");
   assert.equal(await mobile.locator("#results").isVisible(), false);
 });
@@ -407,7 +424,11 @@ test("Спорный адрес подсвечивает пункт целико
   assert.equal(await entry.evaluate(el => el === document.activeElement), true);
   assert.equal(await entry.locator(":scope > details").getAttribute("open"), "");
   assert.equal(await entry.locator("blockquote").innerText(), event.before_text);
-  assert.ok(await entry.locator("blockquote").evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20));
+  const quoteSize = () => entry.locator("blockquote").evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  assert.ok(Math.abs((await quoteSize()) - 390 * .043) < .01);
+  await review.setViewportSize({ width: 1440, height: 900 });
+  assert.ok(await quoteSize() >= 20);
+  await review.setViewportSize({ width: 390, height: 780 });
   await entry.locator(".result-sources > summary").click();
   await entry.locator(".result-sources button:visible").first().click();
   await review.locator("#document-reader").waitFor();
@@ -450,19 +471,21 @@ test("Пошаговая сверка в чате восстанавливает
   await page.getByRole("button", { name: "Результаты сверки", exact: true }).click();
   const current = page.locator(".guided-case:has(.guided-controls)");
   const first = await current.getAttribute("data-case");
-  const tools = current.locator('[data-choice="referred"], .guided-resources button');
+  const tools = current.locator(".guided-options button");
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 780 });
     const styles = await tools.evaluateAll(buttons => buttons.map(button => {
       const css = getComputedStyle(button);
       return [css.height, css.borderRadius, css.padding, css.font, css.backgroundColor, css.color];
     }));
-    assert.equal(styles.length, 3);
+    assert.equal(styles.length, 4);
+    assert.deepEqual(styles[2], styles[3]);
     assert.deepEqual(styles[0], styles[1]);
     assert.deepEqual(styles[1], styles[2]);
   }
   assert.equal(await current.locator('[data-choice="accepted"] svg, [data-choice="rejected"] svg, [data-choice="modified"] svg').count(), 3);
   const proposal = current.locator(".guided-proposal blockquote");
+  await current.locator(".review-details > summary").click();
   await proposal.waitFor();
   assert.ok((await proposal.innerText()).trim());
   assert.equal(await current.getByText("Принять эту правку?").count(), 0);
@@ -470,9 +493,9 @@ test("Пошаговая сверка в чате восстанавливает
   await current.getByRole("button", { name: "Источники", exact: true }).click();
   const sources = page.locator("#detail[open] .source-queue");
   await sources.waitFor();
-  const firstSource = await sources.locator("footer button").getAttribute("data-doc");
-  await sources.getByRole("button", { name: "Следующий источник" }).click();
-  assert.notEqual(await sources.locator("footer button").getAttribute("data-doc"), firstSource);
+  const firstSource = await sources.locator("footer [data-doc]").getAttribute("data-doc");
+  await sources.locator('.source-switch button[aria-pressed="false"]').first().click();
+  assert.notEqual(await sources.locator("footer [data-doc]").getAttribute("data-doc"), firstSource);
   assert.ok((await sources.locator("blockquote").innerText()).trim().length > 0);
   await page.keyboard.press("Escape");
   await current.locator(".guided-score summary").press("Enter");
@@ -570,7 +593,7 @@ test("Чат повторяет недоставленное решение с �
   await step.getByText("Не удалось подтвердить запись. Повторите сохранение.").waitFor();
   await page.reload();
   await button.click();
-  await page.getByText(/Принято\. Решение сохранено/).waitFor();
+  await page.locator('.vote-receipt[data-vote="accepted"]').filter({ hasText: "Принято" }).waitFor();
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[0], sent[1]);
   assert.deepEqual((await request("/runs/" + run.run_id + "/decisions")).items.map(i => i.id), [sent[0].operation_id]);
@@ -685,7 +708,267 @@ test("Меню отчёта и переход из принятого решен
     await menu.locator("select").selectOption("html");
     const [download] = await Promise.all([page.waitForEvent("download"), menu.getByRole("link", { name: "Скачать отчёт" }).click()]);
     assert.match(download.suggestedFilename(), /\.html$/i);
+    if (width <= 700) await menuButton.click();
     await page.locator("#open-results").click();
     await page.locator('#results[open] [data-review="findings"][aria-pressed=true]').waitFor();
+  }
+});
+
+async function touchReview(t, reducedMotion, existing) {
+  const run = existing ?? await createRun();
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion,
+  });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  await page.addInitScript(() => localStorage.setItem("lumo-tutorial-seen", "1"));
+  await page.goto(origin + "/?chat=1&review=1&run=" + run.run_id);
+  const step = page.locator(".guided-case:has(.guided-controls)");
+  await step.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const client = await page.context().newCDPSession(page);
+  const dispatch = (type, x, y) => client.send("Input.dispatchTouchEvent", {
+    type, touchPoints: x === undefined ? [] : [{ x, y, id: 1 }],
+  });
+  async function drag(dx, dy = 0, x = 195) {
+    const box = await step.locator(".review-paper").boundingBox();
+    const y = Math.round(box.y + 151);
+    await dispatch("touchStart", x, y);
+    for (let i = 1; i <= 6; i++) {
+      await dispatch("touchMove", Math.round(x + dx * i / 6), Math.round(y + dy * i / 6));
+    }
+  }
+  return { page, run, step, drag, end: () => dispatch("touchEnd"), cancel: () => dispatch("touchCancel") };
+}
+
+test("Свайп отменяется при прокрутке, коротком движении и touchcancel. Вправо принять, влево отклонить", async t => {
+  const { page, run, step, drag, end, cancel } = await touchReview(t, "no-preference");
+  const path = "/runs/" + run.run_id + "/decisions";
+  const writes = [];
+  page.on("request", r => {
+    if (r.method() === "POST" && r.url().endsWith(path)) writes.push(r.postDataJSON());
+  });
+  const card = step.locator(".review-paper");
+  assert.equal(await step.getAttribute("data-case"), "D17/41");
+  await drag(56);
+  assert.equal(await step.getAttribute("data-ready"), null);
+  await end();
+  await drag(-124);
+  assert.equal(await step.getAttribute("data-direction"), "rejected");
+  await cancel();
+  await drag(135, 0, 20);
+  await end();
+  await step.locator(".review-details summary").first().click();
+  await page.locator("#chat-scroll").evaluate(el => el.scrollTop = 0);
+  await drag(8, -102);
+  await end();
+  await page.waitForFunction(() => document.querySelector("#chat-scroll").scrollTop > 0);
+  await step.locator(".review-details summary").first().click();
+  await page.locator("#chat-scroll").evaluate(el => el.scrollTop = 0);
+  assert.equal(writes.length, 0);
+  await drag(128);
+  assert.equal(await step.getAttribute("data-direction"), "accepted");
+  assert.equal(await step.getAttribute("data-ready"), "");
+  assert.notEqual(await card.evaluate(el => getComputedStyle(el).transform), "none");
+  if (process.env.LUMO_QA_OUTPUT) await page.screenshot({path: join(process.env.LUMO_QA_OUTPUT, "swipe-right.png")});
+  await end();
+  await page.locator('.guided-case[data-case="D17/47"] .guided-controls').waitFor();
+  await page.waitForFunction(() => document.querySelector('.guided-case[data-case="D17/47"]')?.inert === false);
+  assert.equal(await step.locator("h2").first().evaluate(h => h === document.activeElement), true);
+  assert.equal(writes.length, 1);
+  await drag(-139);
+  if (process.env.LUMO_QA_OUTPUT) await page.screenshot({path: join(process.env.LUMO_QA_OUTPUT, "swipe-left.png")});
+  await end();
+  await page.locator(".review-finish").waitFor();
+  assert.equal(await step.count(), 0);
+  assert.deepEqual(writes.map(r => [r.case_id, r.action]), [["D17/41", "accepted"], ["D17/47", "rejected"]]);
+  assert.deepEqual((await request(path)).items.map(item => item.id), writes.map(r => r.operation_id));
+});
+
+test("После 409 и сбоя чтения свайп заблокирован, повтор обновляет только журнал. При reduced motion карточка неподвижна", async t => {
+  const { page, run, step, drag, end } = await touchReview(t, "reduce");
+  const path = "/runs/" + run.run_id + "/decisions";
+  await request(path, decision("rejected"), 201);
+  const methods = [];
+  await page.route("**/decisions", async route => {
+    const method = route.request().method();
+    methods.push(method);
+    if (method === "GET" && methods.length === 2) return route.abort("connectionreset");
+    const result = await route.fetch();
+    assert.equal(result.status(), method === "POST" ? 409 : 200);
+    await route.fulfill({ response: result });
+  });
+  await drag(132);
+  assert.equal(await step.getAttribute("data-ready"), "");
+  assert.equal(await step.locator(".review-paper").evaluate(el => getComputedStyle(el).transform), "none");
+  await end();
+  const retry = step.locator("[data-refresh]");
+  await retry.waitFor();
+  await drag(-140);
+  await end();
+  assert.ok(await step.locator('[data-choice="accepted"]').isDisabled());
+  await retry.press("Enter");
+  await step.locator("[data-keep]").waitFor();
+  assert.deepEqual(methods, ["POST", "GET", "GET"]);
+  await step.locator("[data-keep]").press("Enter");
+  assert.equal(await step.getAttribute("data-case"), "D17/47");
+  assert.equal((await request(path)).items.length, 1);
+});
+
+test("После смены прав черновик остаётся у своего пункта, соседняя правка получает новую операцию", async t => {
+  const run = await createRun();
+  const page = await open(t, run, 390);
+  const old = decision("modified", null, "Формулировка для пункта 41");
+  await page.evaluate(([runId, pending]) => {
+    sessionStorage.setItem("lumo-guided-pending:" + runId, JSON.stringify(pending));
+  }, [run.run_id, old]);
+  const sent = [];
+  await page.route("**/decisions", async route => {
+    if (route.request().method() === "POST") {
+      sent.push(route.request().postDataJSON());
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    const json = await response.json();
+    json.cases.find(item => item.case_id === old.case_id).actions = [];
+    await route.fulfill({ response, json });
+  });
+  await page.goto(origin + "/?chat=1&review=1&run=" + run.run_id);
+  const current = page.locator(".guided-case:has(.guided-controls)");
+  assert.equal(await current.getAttribute("data-case"), "D17/47");
+  const draft = page.getByLabel("Ваш черновик · D17/41");
+  assert.equal(await draft.inputValue(), old.wording);
+  assert.equal(await draft.isEditable(), false);
+  await current.locator('[data-choice="modified"]').click();
+  assert.notEqual(await current.locator("textarea").inputValue(), old.wording);
+  await current.locator("textarea").fill(old.wording);
+  await current.locator('[type="submit"]').click();
+  await page.locator(".review-finish").waitFor();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].case_id, "D17/47");
+  assert.notEqual(sent[0].operation_id, old.operation_id);
+  await page.reload();
+  assert.equal(await draft.inputValue(), old.wording);
+});
+
+test("Задержанный ответ отчёта не возвращает уже решённый пункт", async t => {
+  const run = await createRun();
+  const page = await open(t, run);
+  await page.goto(origin + "/?chat=1&review=1&run=" + run.run_id);
+  const step = page.locator(".guided-case:has(.guided-controls)");
+  await step.waitFor();
+  const stale = Promise.withResolvers();
+  const sent = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let hold = true;
+  await page.route("**/decisions", async route => {
+    if (route.request().method() === "POST") {
+      sent.resolve();
+      await stale.promise;
+    } else if (hold) {
+      hold = false;
+      const response = await route.fetch();
+      stale.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+      return;
+    }
+    await route.continue();
+  });
+  await step.locator('[data-choice="accepted"]').press("Space");
+  await sent.promise;
+  await page.locator("#open-results").click();
+  await page.locator('.guided-case[data-case="D17/47"] .guided-controls').waitFor();
+  release.resolve();
+  await card(page).locator(".saved-choice").filter({hasText: "Принято"}).waitFor();
+  await control(page, "close").click();
+  await step.locator('[data-choice="rejected"]').press("Enter");
+  await page.locator(".review-finish").waitFor();
+  assert.equal((await request("/runs/" + run.run_id + "/decisions")).items.length, 2);
+});
+
+test("Источники возвращают фокус, поздний текст файла не сбрасывает чат", async t => {
+  const { page, step } = await touchReview(t, "reduce");
+  const source = step.locator('[data-panel="sources"]');
+  const reply = page.locator("#reply");
+  const text = "Зачем проверять этот пункт?";
+  await reply.fill(text);
+  await source.press("Enter");
+  const selected = page.locator('.source-switch [aria-pressed="true"]');
+  const name = await selected.textContent();
+  await selected.press("ArrowRight");
+  assert.notEqual(await selected.textContent(), name);
+  await page.keyboard.press("Escape");
+  assert.ok(await source.evaluate(el => el === document.activeElement));
+  const read = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const delivered = Promise.withResolvers();
+  await page.route("**/files/P84.txt", async route => {
+    const response = await route.fetch();
+    read.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+    delivered.resolve();
+  });
+  await source.tap();
+  await page.locator(".source-queue [data-doc]").tap();
+  await read.promise;
+  await page.keyboard.press("Escape");
+  await page.locator("#document-reader").waitFor({state: "hidden"});
+  await reply.focus();
+  const scroll = () => page.locator("#chat-scroll").evaluate(el => el.scrollTop);
+  const top = await scroll();
+  release.resolve();
+  await delivered.promise;
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.equal(await scroll(), top);
+  assert.ok(await reply.evaluate(el => el === document.activeElement));
+  assert.equal(await reply.inputValue(), text);
+});
+
+test("Обязательное участие эксперта исключает оба свайпа и оставляет доступ к источникам", async t => {
+  const run = await request("/sets", {
+    name: "Иней · проверка жестов", operation_id: randomUUID(), analysis_date: "2026-04-01",
+    files: [file("D53.txt", await sample("D53.txt")), file("R42.txt", await sample("R42.txt"))],
+  }, 201);
+  const { page, step, drag, end } = await touchReview(t, "reduce", run);
+  const choices = await step.locator("[data-choice]").evaluateAll(buttons => buttons.map(button => button.dataset.choice));
+  assert.deepEqual(choices, ["referred"]);
+  for (const distance of [-124, 124]) {
+    await drag(distance);
+    assert.equal(await step.getAttribute("data-direction"), null);
+    await end();
+  }
+  assert.equal((await request("/runs/" + run.run_id + "/decisions")).items.length, 0);
+  await step.locator("[data-panel=sources]").tap();
+  await page.locator("#detail[open] blockquote").first().waitFor();
+  await page.keyboard.press("Escape");
+  await step.locator('[data-choice="referred"]').tap();
+  await page.locator(".review-finish").waitFor();
+  assert.deepEqual((await request("/runs/" + run.run_id + "/decisions")).items.map(event => event.action), ["referred"]);
+});
+
+test("Вкладка папки и действия остаются внутри окна на границах мобильной вёрстки", async t => {
+  const { page, step } = await touchReview(t, "reduce");
+  for (const width of [320, 390, 697, 700, 701, 768, 830, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await step.evaluate(card => {
+      const area = document.querySelector("#chat-scroll");
+      const targets = [...card.querySelectorAll(".paper-tab button, .guided-options button")];
+      return {
+        overflow: area.scrollWidth - area.clientWidth,
+        clipped: targets.some(el => {
+          const box = el.getBoundingClientRect();
+          return box.left < 0 || box.right > innerWidth || box.height < 44;
+        }),
+      };
+    });
+    assert.deepEqual(dimensions, { overflow: 0, clipped: false }, String(width));
   }
 });

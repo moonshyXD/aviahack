@@ -67,11 +67,11 @@ const example: Step = {
   example: true,
 };
 
-const citationSelector = "#thread .cite[data-doc^=P84], #thread .dialog-finding .cite, #thread .cite";
+const citationSelector = "#thread [data-panel=sources], #thread .cite[data-doc^=P84], #thread .dialog-finding .cite, #thread .cite";
 const source: Step = {
   title: "Открыть источник",
-  text: "Нажми на документ под ответом. Я открою нужный пункт именно в той редакции, на которую сослался.",
-  mobileText: "Коснись источника под ответом. Я открою нужный пункт документа.",
+  text: "Нажми «Источники» под ответом. Я открою нужный пункт именно в той редакции, на которую сослался.",
+  mobileText: "Коснись кнопки «Источники». Я открою нужный пункт документа.",
   screen: "question",
 };
 const quoteMobile: Step = {
@@ -83,13 +83,13 @@ const quoteMobile: Step = {
 };
 const quoteDesktop: Step = {
   ...quoteMobile,
-  text: "Справа открыт текст источника с выделенным пунктом. Слева можно переключиться на другой документ.",
+  text: "Справа открыт текст источника с выделенным пунктом. Кнопка «К списку документов» вернёт тебя к файлам.",
 };
 const report: Step = {
   title: "Полный отчёт",
   text: "Здесь открываются все результаты сверки, журнал решений и вопросы, переданные эксперту.",
-  mobileText: "Коснись значка отчёта вверху чата, чтобы увидеть все пункты.",
-  target: "#open-results",
+  mobileText: "Открой меню «•••» вверху чата и выбери «Полный отчёт».",
+  target: "#open-results, #report-more",
   screen: "question",
 };
 const filters: Step = {
@@ -268,8 +268,12 @@ export function bindTutorial(site: TutorialSite) {
     if (step.screen === "source" && chat.dataset.view !== "reader") {
       setView("conversation");
       const link = citation();
-      if (link) link.click();
-      else {
+      if (link) {
+        link.click();
+        if (link.dataset.panel === "sources") {
+          visible(".source-queue footer button[data-doc]")?.click();
+        }
+      } else {
         setView("library");
         visible("#library-list .library-file")?.click();
       }
@@ -295,7 +299,9 @@ export function bindTutorial(site: TutorialSite) {
     count.hidden = offering;
     count.textContent = `${phone ? "" : "Компьютер · "}${index + 1} из ${steps.length}`;
     title.textContent = step.title;
-    text.textContent = phone ? step.mobileText ?? step.text : step.text;
+    text.textContent = step === farewell && site.hasRun()
+      ? "Подсказки можно открыть снова в меню отчёта. Выбери «Обучение Lumo»."
+      : phone ? step.mobileText ?? step.text : step.text;
     card.classList.toggle("lumo-tour-card--phone", phone);
     card.classList.toggle("lumo-tour-card--farewell", step === farewell);
     back.hidden = !offering && index === 0;
@@ -359,7 +365,7 @@ export function bindTutorial(site: TutorialSite) {
 
   function getTarget(step: Step, dialog: HTMLDialogElement | undefined) {
     const scope = dialog && dialog !== reportDialog ? dialog : document;
-    if (step === source) return citation(scope) || visible('.workspace-nav [data-view="library"]', scope);
+    if (step === source) return citation(scope) || visible(".pack-picker", scope);
     if (!step.target) return;
     if (step === decision) return visible(step.target, scope) || visible("#results .finding-details", scope);
     // The quote is narrower than its block, and should be preferred wherever present.

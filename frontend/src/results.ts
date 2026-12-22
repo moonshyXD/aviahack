@@ -1,7 +1,7 @@
 import { types, severities, findingTerms } from "./finding-terms";
 import { openUpload } from "./upload";
 import * as api from "./agent";
-import { decisionLabels, prepareDecision, reviewWording, saveDecision } from "./editorial";
+import { decisionLabels, prepareDecision, refreshJournal, reviewWording, saveDecision } from "./editorial";
 import { highlightedQuote, highlightedProposal, wordingDiff } from "./highlight";
 import { citationLocation, changeSummary, documentCoverage, emptyReport, docTitle, explainFinding, findingAddress, expertScoreHelp, comparisonNotice, target } from "./presentation";
 import { escapeHtml as e, icon, select } from "./ui";
@@ -233,9 +233,8 @@ function failure(error: unknown) {
   return error instanceof Error ? error.message : "Не удалось выполнить запрос.";
 }
 async function refresh(run: api.Snapshot, signal: AbortSignal) {
-  const journal = await api.loadJournal(run.run_id, signal);
+  await refreshJournal(run, signal);
   signal.throwIfAborted();
-  run.journal = journal;
   journalReady = true;
 }
 export function syncOpenResults(run: api.Snapshot) {

@@ -16,6 +16,11 @@ let finishDeparture: (() => void) | null = null;
 let busy = false;
 
 const icons: Record<string, string> = {
+  folder: '<path d="M3 7V5.8a2 2 0 0 1 2-2h5l2 2.7h7a2 2 0 0 1 2 2v9.7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>',
+  book: '<path d="M12 6c-3-1.6-6.5-2-10-1v14c3.5-1 7-.6 10 1 3-1.6 6.5-2 10-1V5c-3.5-1-7-.6-10 1Zm0 0v14"/>',
+  expert: '<circle cx="9.5" cy="7.5" r="4"/><path d="M2.5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M19 6v6M16 9h6"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   file: '<path d="M6 3h7l5 5v13H6z"/><path d="M13 3v6h5M9 13h6m-6 3h5"/>',
   sheet: '<path fill="white" d="M5 1.8h9l6.5 6.5v12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V3.8A2 2 0 0 1 5 1.8Z"/>' +
     '<path fill="var(--tile)" d="M14 1.8v4.5a2 2 0 0 0 2 2h4.5Z"/><path d="M7.5 12.5h9m-9 4h6"/>',
@@ -41,10 +46,36 @@ document.querySelectorAll<HTMLElement>("[data-icon]").forEach((node) => {
   node.innerHTML = icon(node.dataset.icon || "");
 });
 
+const libraryPanel = select<HTMLDialogElement>("#document-library");
+const readerPanel = select<HTMLDialogElement>("#document-reader");
+
 export function setView(view: string) {
   select("#chat").dataset.view = view;
-  document.querySelectorAll<HTMLElement>(".workspace-nav [data-view]").forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.view === (view === "reader" ? "library" : view)));
+  for (const [panel, name] of [[libraryPanel, "library"], [readerPanel, "reader"]] as const) {
+    if (name !== view && panel.open) {
+      panel.close();
+    }
+  }
+  const next = view === "library" ? libraryPanel : view === "reader" ? readerPanel : null;
+  if (next && !next.open) {
+    next.showModal();
+  }
+}
+
+for (const panel of [libraryPanel, readerPanel]) {
+  panel.addEventListener("click", event => {
+    if (event.target !== panel) {
+      return;
+    }
+    const box = panel.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      setView("conversation");
+    }
+  });
+  panel.addEventListener("close", () => {
+    if (!readerPanel.open && !libraryPanel.open) {
+      setView("conversation");
+    }
   });
 }
 
@@ -95,9 +126,11 @@ export function userSays(text: string) {
 
 function scrollToReply(message: HTMLElement) {
   if (!chatScroll.clientHeight) return;
-  const top =
-    message.getBoundingClientRect().top - chatScroll.getBoundingClientRect().top + chatScroll.scrollTop;
-  chatScroll.scrollTop = top - 60;
+  const previous = message.previousElementSibling;
+  const receipt = previous?.matches(".receipt-message") ? previous : null;
+  const anchor = receipt ?? message;
+  const top = anchor.getBoundingClientRect().top - chatScroll.getBoundingClientRect().top + chatScroll.scrollTop;
+  chatScroll.scrollTop = top - (receipt ? 14 : 60);
 }
 
 function runOffscreen(from: DOMRect) {
@@ -311,6 +344,7 @@ export function openChat(animate = true) {
 export function resetShell() {
   finishDeparture?.();
   dialog.close();
+  setView("conversation");
   thread.replaceChildren();
   select("#chat").hidden = true;
   select("#dock").hidden = true;
